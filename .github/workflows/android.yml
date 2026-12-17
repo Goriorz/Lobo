@@ -117,7 +117,7 @@ jobs:
         run: |
           if [ -n "$LOBO_KEYSTORE_BASE64" ]; then
             mkdir -p keystore
-            printf '%s' "$LOBO_KEYSTORE_BASE64" | base64 --decode > keystore/release.keystore
+            printf '%s' "$LOBO_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > keystore/release.keystore
             {
               echo 'storeFile=release.keystore'
               echo "storePassword=$LOBO_KEYSTORE_PASSWORD"
@@ -125,6 +125,7 @@ jobs:
               echo "keyPassword=$LOBO_KEY_PASSWORD"
             } > keystore/keystore.properties
             chmod 600 keystore/*
+            keytool -list -keystore keystore/release.keystore -storepass "$LOBO_KEYSTORE_PASSWORD" -alias "$LOBO_KEY_ALIAS"
           elif [[ "$GITHUB_REF_NAME" != *-* ]]; then
             echo "::error::Stable releases require LOBO_KEYSTORE_BASE64, LOBO_KEYSTORE_PASSWORD, LOBO_KEY_ALIAS, and LOBO_KEY_PASSWORD secrets."
             exit 1

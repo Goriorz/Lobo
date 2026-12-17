@@ -61,7 +61,12 @@ android {
         // CI release builds pass the tag's version (-PappVersionName / -PappVersionCode).
         versionCode = rootProject.extra["reveraVersionCode"] as Int
         versionName = version
-        val updateBaseUrl = if (automixLab) "" else ((findProperty("updateBaseUrl") as String?) ?: "")
+        val defaultUpdateUrl = projectUrl.trimEnd('/').let { trimmed ->
+            if (trimmed.startsWith("https://github.com/")) {
+                "https://api.github.com/repos/" + trimmed.removePrefix("https://github.com/")
+            } else ""
+        }
+        val updateBaseUrl = if (automixLab) "" else ((findProperty("updateBaseUrl") as String?) ?: defaultUpdateUrl)
         val loboJamRelayUrl = (findProperty("loboJamRelayUrl") as String?) ?: System.getenv("LOBO_JAM_RELAY_URL") ?: ""
         buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
         buildConfigField("String", "PROJECT_URL", "\"$projectUrl\"")

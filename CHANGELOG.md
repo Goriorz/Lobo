@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.4
+- Signed with Lobo's persistent release signing key so all future updates install cleanly in-place without uninstalling or losing app data/login.
+- Enabled **In-App Auto-Update** directly from `Goriorz/Lobo` GitHub Releases (tap **Update** inside Lobo whenever a new version drops, or check manually in Settings > About).
+- Includes the complete **Lobo Band** tab (Metronome + AI Beat Grid + 4-Stem DSP/ONNX Separator + WAV Export + LAN Band Sync) and **Lobo Jam**.
+
 ## 1.0.0-beta.3
 - Added **Lobo Band** bottom tab (**Metronome + 4-Stem Separator + Band Sync**), automatically matching the active **Classic** or **Immersive** (Liquid Glass / Frost) design style.
 - Added **"Send to Lobo Band" / "Masukkan ke Lobo Band"** inside every song's `...` options menu (Playlists, Albums, Search, Downloads, Player, and Local Files) plus in-tab library & device file picker.

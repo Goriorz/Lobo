@@ -121,4 +121,24 @@ class UpdateCheckerTest {
         val stable = list + rel("v1.0.0", false, "Orpheon-1.0.0-ARMv8.apk")
         assertEquals("1.0.0", UpdateChecker.newest(stable, beta = false, abis = arm64, name = "Orpheon")?.version)
     }
+
+    @Test fun githubReleasesApiAndLoboBetaSelectionWork() {
+        val url = UpdateChecker.releasesApiUrl("https://api.github.com/repos/Goriorz/Lobo", force = false)
+        assertEquals("https://api.github.com/repos/Goriorz/Lobo/releases?per_page=20", url)
+
+        val projectUrl = app.myspoti.engine.BuildConfig.PROJECT_URL.trimEnd('/')
+        val apkUrl = "$projectUrl/releases/download/v1.0.0-beta.5/Lobo-Beta-1.0.0-beta.5-ARMv8.apk"
+        val rel = org.json.JSONObject()
+            .put("tag_name", "v1.0.0-beta.5")
+            .put("prerelease", true)
+            .put("html_url", "$projectUrl/releases/tag/v1.0.0-beta.5")
+            .put("body", "- Fixed sync\n\n### Direct APK Downloads\n| File | Best for |")
+            .put("assets", org.json.JSONArray().put(
+                org.json.JSONObject().put("name", "Lobo-Beta-1.0.0-beta.5-ARMv8.apk").put("browser_download_url", apkUrl),
+            ))
+        val found = UpdateChecker.newest(listOf(rel), beta = true, abis = arm64, name = "Lobo", directBase = projectUrl)
+        assertEquals("1.0.0-beta.5", found?.version)
+        assertEquals(apkUrl, found?.apkUrl)
+        assertEquals("• Fixed sync", found?.notes)
+    }
 }

@@ -62,7 +62,7 @@ object AppUpdater {
         val app = context.applicationContext
         if (!canInstall(app)) { _state.value = State.NeedsPermission; return }
         _state.value = State.Downloading(-1f)
-        val apk = File(File(app.cacheDir, "updates"), "myspoti-${release.version}.apk")
+        val apk = File(File(app.cacheDir, "updates"), "lobo-${release.version}.apk")
         val result = runCatching {
             download(release, apk)
             install(app, apk)
@@ -83,7 +83,11 @@ object AppUpdater {
     private suspend fun download(release: UpdateChecker.Release, file: File): Unit = withContext(Dispatchers.IO) {
         val dir = file.parentFile!!.apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        http.newCall(Request.Builder().url(release.apkUrl).build()).execute().use { r ->
+        val req = Request.Builder()
+            .url(release.apkUrl)
+            .header("User-Agent", "Lobo/${app.myspoti.engine.BuildConfig.VERSION_NAME} (+${app.myspoti.engine.BuildConfig.PROJECT_URL})")
+            .build()
+        http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
             val total = r.body.contentLength()
             if (total > MAX_APK_BYTES) throw java.io.IOException("the download is too big ($total bytes)")

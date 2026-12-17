@@ -93,23 +93,30 @@ object UpdateChecker {
         e.apply()
     }
 
-    private fun fetch(repo: String, force: Boolean): Fetch = try {
-        // Stable builds follow "latest", which never includes pre-releases. A beta build
-        // reads the list: the newest beta, compared with [isNewer].
-        // Both channels read the list: the repository also carries Myspoti's releases (2.x, whose
-        // "latest" is one of them), never this app's.
+    internal fun releasesApiUrl(repo: String, force: Boolean = false): String {
+        val clean = repo.trimEnd('/')
         val bust = if (force) "&_=${System.currentTimeMillis()}" else ""
-        val url = "$repo/api/v1/repos/carunodev/Revera/releases?limit=20$bust"
-        val request = Request.Builder().url(url).header("Accept", "application/json")
+        return if (clean.startsWith("https://api.github.com/repos/")) {
+            "$clean/releases?per_page=20$bust"
+        } else {
+            "$clean/api/v1/repos/carunodev/Revera/releases?limit=20$bust"
+        }
+    }
+
+    private fun fetch(repo: String, force: Boolean): Fetch = try {
+        val cleanRepo = repo.trimEnd('/')
+        val isGitHub = cleanRepo.startsWith("https://api.github.com/repos/")
+        val url = releasesApiUrl(cleanRepo, force)
+        val request = Request.Builder().url(url)
+            .header("Accept", if (isGitHub) "application/vnd.github+json" else "application/json")
+            .header("User-Agent", "Lobo/${BuildConfig.VERSION_NAME} (+${BuildConfig.PROJECT_URL})")
             .apply { if (force) { header("Cache-Control", "no-cache, no-store, max-age=0"); header("Pragma", "no-cache") } }.build()
         http.newCall(request).execute().use { r ->
             if (!r.isSuccessful) return@use Fetch.Err(r.code == 429 || (r.code == 403 && r.header("x-ratelimit-remaining") == "0"))
             val text = r.body.string()
             val list = org.json.JSONArray(text).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-            // Betas and releases are two apps (different package names, one cannot update the
-            // other): each one is offered its own channel only.
-            // A pre-release that is not a version of the app (a test build's tag) is never offered.
-            Fetch.Ok(newest(list, directBase = repo))
+            val assetBase = if (isGitHub) BuildConfig.PROJECT_URL else cleanRepo
+            Fetch.Ok(newest(list, directBase = assetBase))
         }
     } catch (e: Exception) { Fetch.Err(false) }
 
@@ -191,6 +198,7 @@ object UpdateChecker {
      * without GitHub's generated part, Markdown emphasis or link syntax.
      */
     fun cleanNotes(body: String): String = body
+        .substringBefore("### Direct APK Downloads")
         .substringBefore("**Full Changelog**").substringBefore("## What's Changed")
         .lines().map { it.trimEnd() }
         .filter { it.isNotBlank() }
