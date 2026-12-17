@@ -118,14 +118,22 @@ jobs:
           if [ -n "$LOBO_KEYSTORE_BASE64" ]; then
             mkdir -p keystore
             printf '%s' "$LOBO_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > keystore/release.keystore
+            ACTUAL_ALIAS="$LOBO_KEY_ALIAS"
+            if ! keytool -list -keystore keystore/release.keystore -storepass "$LOBO_KEYSTORE_PASSWORD" -alias "$ACTUAL_ALIAS" >/dev/null 2>&1; then
+              ACTUAL_ALIAS="$(keytool -list -keystore keystore/release.keystore -storepass "$LOBO_KEYSTORE_PASSWORD" | awk -F',' '/PrivateKeyEntry/{gsub(/^[ \t]+|[ \t]+$/, "", $1); print $1; exit}')"
+            fi
+            if [ -z "$ACTUAL_ALIAS" ]; then
+              echo "::error::Could not find PrivateKeyEntry in release.keystore"
+              exit 1
+            fi
             {
               echo 'storeFile=release.keystore'
               echo "storePassword=$LOBO_KEYSTORE_PASSWORD"
-              echo "keyAlias=$LOBO_KEY_ALIAS"
+              echo "keyAlias=$ACTUAL_ALIAS"
               echo "keyPassword=$LOBO_KEY_PASSWORD"
             } > keystore/keystore.properties
             chmod 600 keystore/*
-            keytool -list -keystore keystore/release.keystore -storepass "$LOBO_KEYSTORE_PASSWORD" -alias "$LOBO_KEY_ALIAS"
+            keytool -list -keystore keystore/release.keystore -storepass "$LOBO_KEYSTORE_PASSWORD" -alias "$ACTUAL_ALIAS"
           elif [[ "$GITHUB_REF_NAME" != *-* ]]; then
             echo "::error::Stable releases require LOBO_KEYSTORE_BASE64, LOBO_KEYSTORE_PASSWORD, LOBO_KEY_ALIAS, and LOBO_KEY_PASSWORD secrets."
             exit 1
