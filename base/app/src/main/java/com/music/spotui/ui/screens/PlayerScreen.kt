@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -737,6 +738,7 @@ fun PlayerScreen(navController: NavController) {
                 )
                 // Buttons from extensions (player.buttons), under the player's own controls.
                 val extTrack = androidx.compose.runtime.remember(songTitle, songSinger) { com.music.spotui.extensions.Extensions.currentTrack() }
+                com.music.spotui.jam.ui.LoboJamLiveBanner(Modifier.align(Alignment.CenterHorizontally))
                 com.music.spotui.extensions.MirrorIndicator()
                 com.music.spotui.extensions.ExtensionPlayerButtons(extTrack)
                 // 8dp card margin + the Connect row's lower half (24 dp) + this = the official 37dp
@@ -1549,6 +1551,21 @@ fun PlayerConnectRow(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val loboJamState by com.music.spotui.jam.LoboJamManager.state.collectAsStateWithLifecycle()
+            Icon(
+                imageVector = androidx.compose.material.icons.Icons.Default.Groups,
+                tint = if (loboJamState.isConnected) com.music.spotui.ui.theme.AppAccent else Color.White,
+                modifier = Modifier
+                    .size(com.music.spotui.ui.components.MinTouch)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { com.music.spotui.jam.LoboJamManager.openSheet() }
+                    .wrapContentSize()
+                    .size(24.dp),
+                contentDescription = stringResource(R.string.lobo_jam_title),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
             var shareMenu by remember { mutableStateOf(false) }
             val shareScope = androidx.compose.runtime.rememberCoroutineScope()
             Box {

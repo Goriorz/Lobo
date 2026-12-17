@@ -37,7 +37,7 @@ jobs:
       # testDebugUnitTest, the JVM modules (extensions, api-spotify, host-cdp) run test.
       # The live tests in host-cdp skip themselves without a browser to drive.
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest :host-android:testDebugUnitTest :extensions:test :api-spotify:test :host-cdp:test
+        run: ./gradlew :app:testDebugUnitTest :host-android:testDebugUnitTest :extensions:test :api-spotify:test :host-cdp:test :jam:test
 
       - name: Test reports
         if: ${{ failure() }}
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         with:
-          name: myspoti-debug
+          name: lobo-debug
           path: base/app/build/outputs/apk/debug/*.apk
           retention-days: 14
 

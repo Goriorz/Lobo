@@ -1,8 +1,17 @@
 # Fork notes
 
-**Revera** (`caruno-git/Revera`) is a modified GPL-3.0 fork of [Myspoti](https://github.com/kota-zo/myspoti) / [kota-zo/Orpheon](https://github.com/kota-zo/Orpheon), named as the origin per the project's GPL-3.0 notice (`LICENSE`, `AGENTS.md`).
+**Lobo** (`Goriorz/Lobo`, `app.lobo.music`) is a GPL-3.0 community fork of [Revera](https://github.com/caruno-git/Revera), which itself is a GPL-3.0 fork of [Myspoti](https://github.com/kota-zo/myspoti) / [kota-zo/Orpheon](https://github.com/kota-zo/Orpheon). All original copyright notices, credits, and GPL-3.0 licensing terms (`LICENSE`, `AGENTS.md`, `THIRD_PARTY_NOTICES.md`) are preserved.
 
-Modifications in this fork:
+Modifications in **Lobo**:
+
+- Rebranded app label and Package ID to **Lobo** (`app.lobo.music` across debug, release, and Wear OS builds) so it can be installed side by side with Revera and Orpheon.
+- Added **Lobo Jam** (`:jam` pure-Kotlin module + Android integration + `tools/jam-relay/` server):
+  - **Hybrid connectivity**: Online listen-together rooms over WebSocket relay (`wss://`) with shareable 6-character room codes, `lobo://jam` deep links, and QR codes, PLUS zero-server **LAN / Wi-Fi / Hotspot** rooms with mDNS (`_lobo-jam._tcp.`) auto-discovery.
+  - **Flexible host permissions**: Host can switch live between **Collaborative** (everyone controls playback & queue), **Queue Only** (host controls playback, guests can queue), and **Host Only** (guests listen in sync).
+  - **Cross-source sync**: Participants on Spotify, YouTube Music, or third-party audio extensions jam in the same room via ISRC / track-ID / catalog-match resolution and NTP-style clock/drift synchronization.
+  - Deployable zero-dependency Node.js WebSocket relay server and Cloudflare Workers + Durable Objects relay included in `tools/jam-relay/`.
+
+Upstream **Revera** modifications inherited by this fork:
 
 - Rebranded package and app labels to **Revera** (`app.revera.dev` across all debug and release builds, updates via `caruno-git/Revera`; APK signing cert `CN=Android Debug, O=Android, C=US`, alias `androiddebugkey`, `SHA-256: 2168918614771421e3247050597896923591cf147edd0ee23bdbd96768a24dac`).
 - Visible downloads saved in `Download/Revera` (with backwards-compatible reading of `Download/Orpheon` and `Music/Orpheon`).

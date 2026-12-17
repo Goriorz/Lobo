@@ -31,8 +31,8 @@ val ABI_NAMES = mapOf("arm64-v8a" to "ARMv8", "armeabi-v7a" to "ARMv7")
  * so their update check, which installs only its own package, opens the release page for these
  * instead of trying an APK it cannot install over itself.
  */
-val APK_NAME = "Revera"
-val projectUrl = "https://revera.caruno.wtf/carunodev/Revera"
+val APK_NAME = "Lobo"
+val projectUrl = (findProperty("projectUrl") as String?) ?: "https://github.com/Goriorz/Lobo"
 
 android {
     testOptions {
@@ -52,8 +52,8 @@ android {
     // "-beta" as in UpdateChecker.isBeta, one predicate for the app id, the label and the log stripping.
     val beta = findProperty("appVersionName") == null || version.contains("-beta")
     defaultConfig {
-        applicationId = if (automixLab) "app.revera.automixlab" else "app.revera.dev"
-        manifestPlaceholders["appLabel"] = if (automixLab) "Revera Mix Lab" else "Revera"
+        applicationId = if (automixLab) "app.lobo.automixlab" else "app.lobo.music"
+        manifestPlaceholders["appLabel"] = if (automixLab) "Lobo Mix Lab" else "Lobo"
         // The adb command line (com.music.spotui.cli): betas and debug builds only.
         manifestPlaceholders["cliEnabled"] = beta.toString()
         minSdk = 29
@@ -61,9 +61,12 @@ android {
         // CI release builds pass the tag's version (-PappVersionName / -PappVersionCode).
         versionCode = rootProject.extra["reveraVersionCode"] as Int
         versionName = version
-        buildConfigField("String", "UPDATE_BASE_URL", "\"${if (automixLab) "" else "https://dl.caruno.wtf:8443"}\"")
+        val updateBaseUrl = if (automixLab) "" else ((findProperty("updateBaseUrl") as String?) ?: "")
+        val loboJamRelayUrl = (findProperty("loboJamRelayUrl") as String?) ?: System.getenv("LOBO_JAM_RELAY_URL") ?: ""
+        buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
         buildConfigField("String", "PROJECT_URL", "\"$projectUrl\"")
         buildConfigField("String", "APK_NAME", "\"$APK_NAME\"")
+        buildConfigField("String", "LOBO_JAM_RELAY_URL", "\"$loboJamRelayUrl\"")
         val badgeServerUrl = (findProperty("badgeServerUrl") as String?) ?: System.getenv("MYSPOTI_BADGE_SERVER_URL") ?: "https://gta.caruno.wtf:8788"
         val badgePublicKey = (findProperty("badgePublicKey") as String?) ?: System.getenv("MYSPOTI_BADGE_PUBLIC_KEY") ?: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErM7FKDnQvgklsfDMvNIt9A95Z8ypT5xShhCWLxDHUkTsGbBRczIvwBx0TLNhn8ywTs7y8rNUi060fMN9zIzRlg=="
         buildConfigField("String", "BADGE_SERVER_URL", "\"$badgeServerUrl\"")
@@ -120,7 +123,7 @@ android {
     buildTypes {
         debug {
             versionNameSuffix = "+${rootProject.extra["reveraGitCommit"]}"
-            manifestPlaceholders["appLabel"] = if (automixLab) "Revera Mix Lab" else "Revera dev"
+            manifestPlaceholders["appLabel"] = if (automixLab) "Lobo Mix Lab" else "Lobo dev"
             manifestPlaceholders["cliEnabled"] = "true"
         }
         release {
@@ -130,7 +133,7 @@ android {
             // -PoverDev: the optimised build under the dev app's id, to measure the speed of a
             // beta on the test phone without replacing the signed beta installed there.
             if (findProperty("overDev") != null && !automixLab) {
-                manifestPlaceholders["appLabel"] = "Revera dev"
+                manifestPlaceholders["appLabel"] = "Lobo dev"
             }
             // The Mix Lab stays drivable from the CLI in its optimised build, as in its debug one.
             if (automixLab) manifestPlaceholders["cliEnabled"] = "true"
@@ -190,6 +193,8 @@ dependencies {
     implementation(project(":catalog"))
     // Passing the setup to another of the user's devices by QR code, over the local network.
     implementation(project(":pass"))
+    // Lobo Jam: hybrid Online WebSocket + LAN listen-together room engine & protocol.
+    implementation(project(":jam"))
     // The queue's drag and drop (Apache-2.0): the row carried stays in the list, auto-scroll at the edges.
     implementation("sh.calvin.reorderable:reorderable:3.1.0")
     // Jam: scan the invite QR code (Google code scanner, no camera permission).

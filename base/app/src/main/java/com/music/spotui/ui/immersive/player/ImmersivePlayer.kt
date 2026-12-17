@@ -1316,13 +1316,14 @@ private fun PlayerControlsBlock(
         VolumeRow(volume)
         Spacer(Modifier.height(6.dp))
     }
+    val loboJamState by com.music.spotui.jam.LoboJamManager.state.collectAsStateWithLifecycle()
     PlayerActionRow(
         lyricsOpen = lyricsOpen,
         queueOpen = queueOpen,
         shuffleEnabled = state.shuffle || state.smart,
         smartEnabled = state.smart,
         repeatMode = state.repeatMode,
-        deviceActive = state.deviceName != null,
+        deviceActive = state.deviceName != null || loboJamState.isConnected,
         onToggleLyrics = onToggleLyrics,
         onToggleQueue = onToggleQueue,
         onToggleShuffle = actions.toggleShuffle,
@@ -1331,6 +1332,9 @@ private fun PlayerControlsBlock(
     )
     // Buttons from extensions (player.buttons), under the player's own controls.
     val extTrack = remember(state.title, state.artist) { com.music.spotui.extensions.Extensions.currentTrack() }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        com.music.spotui.jam.ui.LoboJamLiveBanner()
+    }
     com.music.spotui.extensions.MirrorIndicator()
     com.music.spotui.extensions.ExtensionPlayerButtons(extTrack)
     Spacer(Modifier.height(18.dp))

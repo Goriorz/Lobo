@@ -1,26 +1,12 @@
-# Revera
+# Lobo
 
-Revera is an independent GPL-3.0 community fork of Orpheon. Original credits and licensing notices are preserved.
+Lobo (`app.lobo.music`) is an independent GPL-3.0 community fork of [Revera](https://github.com/caruno-git/Revera) and [Myspoti / Orpheon](https://github.com/kota-zo/myspoti). Original credits and GPL-3.0 licensing notices are preserved (see [`FORK.md`](FORK.md) and [`LICENSE`](LICENSE)).
 
-Download releases from [revera.caruno.wtf](https://revera.caruno.wtf/carunodev/Revera/releases/latest) or report bugs in [Issues](https://github.com/caruno-git/Revera/issues).
-
-[![Download latest](https://img.shields.io/badge/Revera-download_latest-blue)](https://revera.caruno.wtf/carunodev/Revera/releases/latest)
-[![License: GPL-3.0](https://img.shields.io/github/license/caruno-git/Revera)](LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/BkXrRARCMf)
-[![Support](https://img.shields.io/badge/Support-Donate-F57507)](https://dalink.to/revera_spotify)
-
-**A modular music player for Android, Android TV, and Wear OS.** Features Classic and Immersive UI layouts, local audio playback, synced word-by-word lyrics, internet radio, and sandboxed third-party extensions.
-
-<p align="center">
-  <img src="docs/screenshots/banner.jpg" alt="Revera in its two looks: the Immersive home and player, the Classic player and an artist page" width="100%">
-</p>
-
-<p align="center">
-  <a href="https://revera.caruno.wtf/carunodev/Revera/releases/latest"><b>Download Revera (ARM64 / ARMv7 / TV APKs)</b></a>
-</p>
+**A modular music player for Android, Android TV, and Wear OS with Lobo Jam.** Features hybrid Online + LAN listen-together jamming between Lobo users across Spotify, YouTube Music, and audio extensions, Classic and Immersive UI layouts, local audio playback, synced word-by-word lyrics, internet radio, and sandboxed third-party extensions.
 
 ## Features
 
+- **Lobo Jam (Listen Together)**: jam with other Lobo users either **online** (via a lightweight WebSocket relay server included in [`tools/jam-relay/`](tools/jam-relay/)) or **locally on Wi-Fi / Hotspot** with zero server via automatic mDNS discovery. Supports QR/deep-link invites (`lobo://jam`), flexible host permissions (Collaborative / Queue Only / Host Only), shared queue, NTP-style drift sync, and **cross-source track matching** across Spotify, YouTube Music, and audio extensions.
 - **Two visual layouts**: switch between Classic and Immersive (mesh backdrop, glass sheets, adaptive cover sizing) in Settings, Display.
 - **Local library and offline playback**: play local device audio files and manage offline libraries stored in `Download/Revera`.
 - **Playback tools**: 10-band equalizer with presets, playback speed (0.5x to 2x), skip silence, A-B loop, crossfade, sleep timer, and Stats for nerds.

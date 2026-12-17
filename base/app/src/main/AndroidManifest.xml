@@ -130,6 +130,15 @@
                     android:scheme="orpheon"
                     android:host="pass" />
             </intent-filter>
+            <!-- Lobo Jam invite links (lobo://jam?...): opens the join confirmation / room directly. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="lobo"
+                    android:host="jam" />
+            </intent-filter>
             <!-- The pass codes of before (orpheon-pass:1?…, the desktop app's until it shows the link
                  above): opened the same way where a scanner offers it. -->
             <intent-filter>

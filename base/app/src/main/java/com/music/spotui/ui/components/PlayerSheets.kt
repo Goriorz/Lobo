@@ -285,6 +285,8 @@ fun DevicesSheet(onDismiss: () -> Unit) {
             com.music.spotui.connect.LanDeviceRows()
             // Cast devices, for Myspoti's own songs (Spotify's go through Spotify Connect above).
             com.music.spotui.cast.CastDeviceRows(onDismiss)
+            // Lobo Jam: hybrid Online + LAN listen-together between Lobo users across sources.
+            com.music.spotui.jam.ui.LoboJamDeviceCard(onDismiss)
             JamSection(onDismiss)
             // Bluetooth: pair or pick headphones and speakers in the system settings.
             Column(

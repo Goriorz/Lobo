@@ -20,10 +20,21 @@ import kotlinx.coroutines.withContext
 object SongQueue {
     /** Whether [song] can be queued at all: a Spotify song, or one of another provider to look up. */
     fun canQueue(song: SongsModel): Boolean =
-        song.spotifyTrackId.isNotBlank() || song.url.startsWith(CatalogRuntime.PLAY_PREFIX)
+        song.spotifyTrackId.isNotBlank() ||
+            song.url.startsWith(CatalogRuntime.PLAY_PREFIX) ||
+            song.url.removePrefix("catalog:").startsWith("ytmusic:track:") ||
+            (com.music.spotui.jam.LoboJamManager.isConnected && song.title.isNotBlank())
 
     /** Queues [song] (after the song playing when [next]) and says so; a song Spotify lacks says that instead. */
     fun add(context: Context, song: SongsModel, next: Boolean = false) {
+        if (com.music.spotui.jam.LoboJamManager.isConnected) {
+            val st = com.music.spotui.jam.LoboJamManager.state.value
+            com.music.spotui.jam.LoboJamManager.enqueueSong(song, playNext = next)
+            if (st.canModifyQueue) {
+                Toast.makeText(context, R.string.lobo_jam_queued_toast, Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         if (song.url.removePrefix("catalog:").startsWith("ytmusic:track:")) {
             SongPlayer.queueSongs(listOf(song), next) { count ->
                 Toast.makeText(context, if (count > 0) R.string.snackbar_added_to_queue else R.string.queue_list_none, Toast.LENGTH_SHORT).show()

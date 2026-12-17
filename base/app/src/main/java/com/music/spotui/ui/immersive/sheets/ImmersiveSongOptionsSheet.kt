@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -333,6 +334,14 @@ fun ImmersiveSongOptionsSheet(
             SpotifyCode.copyLink(context, "spotify:track:${song.spotifyTrackId}"); onDismiss()
         }
         if (nowPlaying) {
+            ImmersiveSheetRow(
+                Icons.Rounded.Groups,
+                stringResource(R.string.lobo_jam_title),
+                tint = if (com.music.spotui.jam.LoboJamManager.isConnected) LocalImmersiveSheetTint.current.accent else null,
+            ) {
+                onDismiss()
+                com.music.spotui.jam.LoboJamManager.openSheet()
+            }
             ImmersiveSheetRow(
                 Icons.Rounded.Bedtime,
                 stringResource(R.string.context_menu_sleep_timer),

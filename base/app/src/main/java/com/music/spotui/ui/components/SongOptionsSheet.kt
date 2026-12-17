@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.ArrowCircleDown
 import androidx.compose.material.icons.outlined.Person
@@ -352,6 +353,14 @@ fun SongOptionsSheet(
                 SpotifyCode.copyLink(context, "spotify:track:${song.spotifyTrackId}"); onDismiss()
             }
             if (nowPlaying) {
+                MenuRow(
+                    Icons.Default.Groups,
+                    stringResource(R.string.lobo_jam_title),
+                    tint = if (com.music.spotui.jam.LoboJamManager.isConnected) MenuGreen else MenuIconColor,
+                ) {
+                    onDismiss()
+                    com.music.spotui.jam.LoboJamManager.openSheet()
+                }
                 val active = SongPlayer.sleepEndsAt.value != null
                 MenuRow(
                     Icons.Default.Bedtime,

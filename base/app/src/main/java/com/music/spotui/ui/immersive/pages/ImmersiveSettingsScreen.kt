@@ -1414,6 +1414,24 @@ private fun AccountsPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
     var passReceive by remember { mutableStateOf(false) }
     if (passSend) com.music.spotui.pass.PassSendFlow { passSend = false }
     if (passReceive) com.music.spotui.pass.PassReceiveDialog { passReceive = false }
+    var editJamName by remember { mutableStateOf(false) }
+    var editJamRelay by remember { mutableStateOf(false) }
+    if (editJamName) com.music.spotui.jam.ui.LoboJamTextSettingDialog(
+        title = stringResource(R.string.lobo_jam_display_name_label),
+        initialValue = com.music.spotui.jam.JamPreferences.displayName,
+        placeholder = android.os.Build.MODEL.orEmpty().ifBlank { "Lobo User" },
+        helper = stringResource(R.string.lobo_jam_settings_name_detail),
+        onDismiss = { editJamName = false },
+        onSave = { com.music.spotui.jam.JamPreferences.setDisplayName(ctx, it) },
+    )
+    if (editJamRelay) com.music.spotui.jam.ui.LoboJamTextSettingDialog(
+        title = stringResource(R.string.lobo_jam_relay_url_label),
+        initialValue = com.music.spotui.jam.JamPreferences.relayUrl,
+        placeholder = "wss://your-relay.workers.dev",
+        helper = stringResource(R.string.lobo_jam_relay_hint),
+        onDismiss = { editJamRelay = false },
+        onSave = { com.music.spotui.jam.JamPreferences.setRelayUrl(ctx, it) },
+    )
     val isTv = remember { ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
     ImmersivePage(title = stringResource(R.string.accounts_title), onBack = back) {
         // The account provider: where extension plays are counted and the library is read from (one at a time).
@@ -1473,6 +1491,40 @@ private fun AccountsPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
             // A TV has no camera: it only receives.
             if (!isTv) row { ImmersiveGroupRow(stringResource(R.string.pass_send), detail = stringResource(R.string.pass_send_detail), chevron = true, onClick = { passSend = true }) }
             row { ImmersiveGroupRow(stringResource(R.string.pass_receive), detail = stringResource(R.string.pass_receive_detail), chevron = true, onClick = { passReceive = true }) }
+        }
+        immersiveGroup("lobo-jam", headerRes = R.string.lobo_jam_settings_section) {
+            row {
+                ImmersiveGroupRow(
+                    stringResource(R.string.lobo_jam_open),
+                    detail = stringResource(R.string.lobo_jam_settings_open_detail),
+                    chevron = true,
+                    onClick = { com.music.spotui.jam.LoboJamManager.openSheet() },
+                )
+            }
+            row {
+                ImmersiveGroupRow(
+                    stringResource(R.string.lobo_jam_display_name_label),
+                    detail = com.music.spotui.jam.JamPreferences.displayName,
+                    chevron = true,
+                    onClick = { editJamName = true },
+                )
+            }
+            row {
+                ImmersiveGroupRow(
+                    stringResource(R.string.lobo_jam_relay_url_label),
+                    detail = com.music.spotui.jam.JamPreferences.relayUrl.ifBlank { stringResource(R.string.lobo_jam_relay_not_set) },
+                    chevron = true,
+                    onClick = { editJamRelay = true },
+                )
+            }
+            row {
+                ImmersiveSwitchRow(
+                    stringResource(R.string.lobo_jam_settings_drift_title),
+                    checked = com.music.spotui.jam.JamPreferences.driftSyncEnabled,
+                    onChecked = { com.music.spotui.jam.JamPreferences.setDriftSyncEnabled(ctx, it) },
+                    detail = stringResource(R.string.lobo_jam_settings_drift_detail),
+                )
+            }
         }
     }
 }

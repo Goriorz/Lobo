@@ -54,6 +54,8 @@ object Graph {
         com.music.spotui.radio.RadioFavoritesStore.init(application)
         // SponsorBlock for podcasts: idle until turned on in the settings.
         com.music.spotui.podcast.SponsorSkip.init()
+        // Lobo Jam: hybrid Online + LAN listen-together session manager.
+        com.music.spotui.jam.LoboJamManager.init(application)
     }
 
     val api: Api by lazy { Api(app) }

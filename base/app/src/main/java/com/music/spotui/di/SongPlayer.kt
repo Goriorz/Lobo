@@ -2715,6 +2715,7 @@ object SongPlayer {
 
     /** [by]: who asked, for the diagnostic (the app's screens, the media session, an extension...). */
     fun play(by: String = "user") {
+        if (com.music.spotui.jam.LoboJamManager.onUserPlay(by)) return
         AppLog.d("play asked by $by")
         if (by != BY_CALL) callPause.userActed()
         userActed()
@@ -2805,6 +2806,7 @@ object SongPlayer {
     }
 
     fun pause(by: String = "user") {
+        if (com.music.spotui.jam.LoboJamManager.onUserPause(by)) return
         if (by != BY_CALL) callPause.userActed()
         AppLog.d("pause asked by $by")
         lastPlayableTailUri = ""
@@ -2857,6 +2859,7 @@ object SongPlayer {
      * (reported: "Next does not move").
      */
     fun next(by: String = "user") {
+        if (com.music.spotui.jam.LoboJamManager.onUserNext(by)) return
         Log.d(TAG, "next tapped")
         AppLog.d("next asked by $by")
         userActed()
@@ -3111,6 +3114,7 @@ object SongPlayer {
     }
 
     fun previous(by: String = "user") {
+        if (com.music.spotui.jam.LoboJamManager.onUserPrevious(by)) return
         AppLog.d("previous asked by $by")
         userActed()
         Haptics.click()
@@ -3530,6 +3534,7 @@ object SongPlayer {
     private fun seekHeld(uri: String) = uri == seekUri && SystemClock.elapsedRealtime() < seekUntil
 
     fun seekTo(ms: Long) {
+        if (com.music.spotui.jam.LoboJamManager.onUserSeek(ms)) return
         if (YtmWebPlayback.active) { YtmWebPlayback.seek(ms); return }
         invalidateHandoff()
         if (LocalPlayer.active.value) { LocalPlayer.seekTo(ms); return }

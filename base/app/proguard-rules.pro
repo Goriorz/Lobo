@@ -54,6 +54,7 @@
 # Native UI (Spotui port) + Spotify data layer
 -keep class com.metrolist.spotify.models.** { *; }
 -keep class com.music.spotui.data.entity.** { *; }
+-keep class app.lobo.jam.** { *; }
 -keepclassmembers @kotlinx.serialization.Serializable class ** { *; }
 -dontwarn org.slf4j.**
 -dontwarn org.conscrypt.**

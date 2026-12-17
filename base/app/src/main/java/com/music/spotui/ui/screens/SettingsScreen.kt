@@ -666,6 +666,48 @@ fun SettingsScreen(navController: NavController) {
                 Text(stringResource(R.string.pass_receive), color = AppText, fontSize = 16.sp)
                 Text(stringResource(R.string.pass_receive_detail), color = AppMuted, fontSize = 12.sp)
             }
+            Divider()
+            Section(R.string.lobo_jam_settings_section)
+            var editJamName by remember { mutableStateOf(false) }
+            var editJamRelay by remember { mutableStateOf(false) }
+            if (editJamName) com.music.spotui.jam.ui.LoboJamTextSettingDialog(
+                title = stringResource(R.string.lobo_jam_display_name_label),
+                initialValue = com.music.spotui.jam.JamPreferences.displayName,
+                placeholder = android.os.Build.MODEL.orEmpty().ifBlank { "Lobo User" },
+                helper = stringResource(R.string.lobo_jam_settings_name_detail),
+                onDismiss = { editJamName = false },
+                onSave = { com.music.spotui.jam.JamPreferences.setDisplayName(ctx, it) },
+            )
+            if (editJamRelay) com.music.spotui.jam.ui.LoboJamTextSettingDialog(
+                title = stringResource(R.string.lobo_jam_relay_url_label),
+                initialValue = com.music.spotui.jam.JamPreferences.relayUrl,
+                placeholder = "wss://your-relay.workers.dev",
+                helper = stringResource(R.string.lobo_jam_relay_hint),
+                onDismiss = { editJamRelay = false },
+                onSave = { com.music.spotui.jam.JamPreferences.setRelayUrl(ctx, it) },
+            )
+            Column(Modifier.fillMaxWidth().clickable { com.music.spotui.jam.LoboJamManager.openSheet() }.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Text(stringResource(R.string.lobo_jam_open), color = AppText, fontSize = 16.sp)
+                Text(stringResource(R.string.lobo_jam_settings_open_detail), color = AppMuted, fontSize = 12.sp)
+            }
+            Column(Modifier.fillMaxWidth().clickable { editJamName = true }.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Text(stringResource(R.string.lobo_jam_display_name_label), color = AppText, fontSize = 16.sp)
+                Text(com.music.spotui.jam.JamPreferences.displayName, color = AppMuted, fontSize = 12.sp)
+            }
+            Column(Modifier.fillMaxWidth().clickable { editJamRelay = true }.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Text(stringResource(R.string.lobo_jam_relay_url_label), color = AppText, fontSize = 16.sp)
+                Text(
+                    com.music.spotui.jam.JamPreferences.relayUrl.ifBlank { stringResource(R.string.lobo_jam_relay_not_set) },
+                    color = AppMuted,
+                    fontSize = 12.sp,
+                )
+            }
+            OptionRow(
+                label = stringResource(R.string.lobo_jam_settings_drift_title),
+                detail = stringResource(R.string.lobo_jam_settings_drift_detail),
+                checked = com.music.spotui.jam.JamPreferences.driftSyncEnabled,
+                onChecked = { com.music.spotui.jam.JamPreferences.setDriftSyncEnabled(ctx, it) },
+            )
             }
             // Clear of the mini player and the navigation bar, as every other page (96 dp left the
             // last rows, "Restart the player" among them, under the mini player).

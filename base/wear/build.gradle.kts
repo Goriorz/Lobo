@@ -23,7 +23,7 @@ android {
 
     val version = rootProject.extra["reveraVersionName"] as String
     defaultConfig {
-        applicationId = if (automixLab) "app.revera.automixlab" else "app.revera.dev"
+        applicationId = if (automixLab) "app.lobo.automixlab" else "app.lobo.music"
         minSdk = 30
         targetSdk = 36
         versionCode = rootProject.extra["reveraVersionCode"] as Int

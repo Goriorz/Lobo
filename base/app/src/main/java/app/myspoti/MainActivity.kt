@@ -204,6 +204,10 @@ class MainActivity : AppCompatActivity() {
                         }
                         // A pass QR code scanned with the camera: the yes before sending this phone's setup.
                         if (signedIn) com.music.spotui.pass.PassLinkHost()
+                        // A lobo://jam invite link opened from a message or QR scanner.
+                        com.music.spotui.jam.LoboJamLinkHost()
+                        // Global Lobo Jam modal sheet (openable from player, devices sheet, settings, or deep links).
+                        com.music.spotui.jam.ui.LoboJamSheetHost()
                         // "Ask each time": the download quality question, above every screen.
                         com.music.spotui.ui.components.DownloadAskHost()
                         // An extension about to change the Spotify account waits for the user's yes.
@@ -698,6 +702,8 @@ class MainActivity : AppCompatActivity() {
                 val link = intent.data?.toString() ?: return
                 // A pass QR code opened by the camera (orpheon://pass?…): its confirmation, never a send on its own.
                 if (com.music.spotui.pass.PassLinks.offer(this, link, signedIn)) return
+                // A Lobo Jam invite link (lobo://jam?...): asks before joining.
+                if (com.music.spotui.jam.LoboJamLinks.offer(this, link)) return
                 // A collaborative-playlist invitation (…?pt=) or a spotify.link short link: kept / resolved there.
                 if (com.music.spotui.data.api.InviteLinks.handle(link)) return
                 val uri = spotifyUri(link) ?: return

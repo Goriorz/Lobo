@@ -58,10 +58,10 @@ fun AboutSheet(onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp)) {
                 Image(
                     painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(tone(0xFF121212)),
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(androidx.compose.ui.graphics.Color.Black),
                 )
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text("Revera", color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Lobo", color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("${stringResource(R.string.settings_item_version_title)} ${BuildConfig.VERSION_NAME}",
                         color = AppMuted, fontSize = 13.sp)
                 }
@@ -69,8 +69,8 @@ fun AboutSheet(onDismiss: () -> Unit) {
             Text(stringResource(R.string.about_free), color = AppMuted, fontSize = 13.sp,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp))
             AboutRow(stringResource(R.string.about_discord), stringResource(R.string.about_discord_detail)) { openUrl(context, DISCORD_URL) }
-            AboutRow("Forgejo", stringResource(R.string.about_github_detail)) { openUrl(context, BuildConfig.PROJECT_URL) }
-            AboutRow("Origin: Myspoti (GPL-3.0)", "https://github.com/kota-zo/myspoti") { openUrl(context, "https://github.com/kota-zo/myspoti") }
+            AboutRow("Upstream: Revera (GPL-3.0)", "https://github.com/caruno-git/Revera") { openUrl(context, "https://github.com/caruno-git/Revera") }
+            AboutRow("Origin: Myspoti / Orpheon (GPL-3.0)", "https://github.com/kota-zo/myspoti") { openUrl(context, "https://github.com/kota-zo/myspoti") }
         }
     }
 }
