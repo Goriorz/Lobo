@@ -7,12 +7,14 @@ import org.junit.Test
 
 class UpdateCheckerTest {
     @Test fun forgejoApkUsesDirectHostAndRejectsForeignPaths() {
-        val direct = "https://dl.caruno.wtf:8443"
-        val path = "/carunodev/Revera/releases/download/v1.0.8/Revera-1.0.8-ARMv8.apk"
-        assertEquals(direct + path, UpdateChecker.directAsset("https://revera.caruno.wtf$path", "v1.0.8", direct))
+        val direct = "https://dl.example.org:8443"
+        val projectUrl = app.myspoti.engine.BuildConfig.PROJECT_URL.trimEnd('/')
+        val pathPrefix = java.net.URI(projectUrl).path.trimEnd('/')
+        val path = "$pathPrefix/releases/download/v1.0.8/Lobo-1.0.8-ARMv8.apk"
+        assertEquals(direct + path, UpdateChecker.directAsset("$projectUrl/releases/download/v1.0.8/Lobo-1.0.8-ARMv8.apk", "v1.0.8", direct))
         assertEquals("", UpdateChecker.directAsset("https://example.org$path", "v1.0.8", direct))
-        assertEquals("", UpdateChecker.directAsset("https://revera.caruno.wtf$path", "v1.0.9", direct))
-        assertEquals("", UpdateChecker.directAsset("https://revera.caruno.wtf${path.replace("/Revera/", "/Other/")}", "v1.0.8", direct))
+        assertEquals("", UpdateChecker.directAsset("$projectUrl/releases/download/v1.0.8/Lobo-1.0.8-ARMv8.apk", "v1.0.9", direct))
+        assertEquals("", UpdateChecker.directAsset("${projectUrl.substringBeforeLast('/')}/Other/releases/download/v1.0.8/Lobo-1.0.8-ARMv8.apk", "v1.0.8", direct))
     }
     @Test fun numericHotfixIsNewerThanItsBase() {
         assertFalse(UpdateChecker.isNewer("1.0.4", "1.0.4-2"))
