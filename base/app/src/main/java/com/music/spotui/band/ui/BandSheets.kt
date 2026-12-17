@@ -24,17 +24,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -61,10 +64,13 @@ import androidx.compose.ui.unit.sp
 import app.myspoti.engine.R
 import com.music.spotui.band.BandLanDiscovery
 import com.music.spotui.band.LoboBandManager
+import com.music.spotui.data.entity.SongsModel
 import com.music.spotui.data.local.LocalMusic
 import com.music.spotui.data.local.LocalTrack
 import com.music.spotui.data.offline.OfflineStore
 import com.music.spotui.data.offline.OfflineTrack
+import com.music.spotui.di.Graph
+import com.music.spotui.di.SongPlayer
 import com.music.spotui.jam.JamPreferences
 import com.music.spotui.ui.components.LookSheet
 import com.music.spotui.ui.immersive.Immersive
@@ -124,19 +130,38 @@ internal fun rememberBandTokens(immersive: Boolean): BandVisualTokens {
 internal fun BandSongPickerSheet(
     tokens: BandVisualTokens,
     onBrowseDevice: () -> Unit,
+    onOpenLoboSearch: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    var tab by remember { mutableIntStateOf(0) } // 0 = Downloads, 1 = Local Files
-    val downloads = remember(OfflineStore.tracks.size) {
+    val bandUi by LoboBandManager.state.collectAsState()
+    var tab by remember { mutableIntStateOf(0) } // 0 = Downloads, 1 = Local Files, 2 = Ready in BandSync
+    var query by remember { mutableStateOf("") }
+    val allDownloads = remember(OfflineStore.tracks.size) {
         OfflineStore.tracks.values.filter { !it.isEpisode }.sortedByDescending { it.addedAt }
     }
-    var locals by remember { mutableStateOf<List<LocalTrack>>(emptyList()) }
+    var allLocals by remember { mutableStateOf<List<LocalTrack>>(emptyList()) }
     LaunchedEffect(Unit) {
         if (LocalMusic.hasPermission(context)) {
-            locals = runCatching { LocalMusic.tracks(context) }.getOrDefault(emptyList())
+            allLocals = runCatching { LocalMusic.tracks(context) }.getOrDefault(emptyList())
         }
     }
+    val q = query.trim().lowercase()
+    val downloads = remember(allDownloads, q) {
+        if (q.isEmpty()) allDownloads else allDownloads.filter {
+            it.title.lowercase().contains(q) || it.artist.lowercase().contains(q)
+        }
+    }
+    val locals = remember(allLocals, q) {
+        if (q.isEmpty()) allLocals else allLocals.filter {
+            it.title.lowercase().contains(q) || it.artist.lowercase().contains(q)
+        }
+    }
+    val readySongs = bandUi.keroyokanSongs
+
+    val curTitle = Graph.currentSongState.title.value
+    val curSinger = Graph.currentSongState.singer.value
+    val curUri = SongPlayer.nowPlaying.value.uri
 
     LookSheet(
         onDismissRequest = onDismiss,
@@ -149,33 +174,80 @@ internal fun BandSongPickerSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 10.dp),
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.band_picker_title),
-                    color = tokens.text,
-                    fontFamily = tokens.fontFamily,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+            Text(
+                stringResource(R.string.band_picker_title),
+                color = tokens.text,
+                fontFamily = tokens.fontFamily,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(10.dp))
+
+            // Quick shortcuts: Search inside Lobo + Browse phone file
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onOpenLoboSearch()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = tokens.accent),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Rounded.Search, null, modifier = Modifier.size(16.dp), tint = Color.Black)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.band_picker_search_lobo), color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                }
                 OutlinedButton(
                     onClick = {
                         onDismiss()
                         onBrowseDevice()
                     },
                     shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp), tint = tokens.accent)
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.band_browse_audio), color = tokens.text, fontSize = 13.sp)
+                    Text(stringResource(R.string.band_browse_audio), color = tokens.text, fontSize = 13.sp, maxLines = 1)
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 1-tap Currently Playing in Lobo card
+            if (curTitle.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                BandPickRow(
+                    title = curTitle,
+                    subtitle = "${stringResource(R.string.band_picker_now_playing)}${if (curSinger.isNotBlank()) " · $curSinger" else ""}",
+                    tokens = tokens,
+                    onClick = {
+                        onDismiss()
+                        val st = Graph.currentSongState
+                        val model = SongsModel(
+                            id = st.songId.value,
+                            title = curTitle,
+                            album = st.album.value,
+                            singer = curSinger,
+                            coverUri = st.coverUri.value,
+                            url = curUri,
+                            spotifyTrackId = curUri.removePrefix("spotify:track:").takeIf { curUri.startsWith("spotify:track:") }.orEmpty(),
+                        )
+                        LoboBandManager.sendSongToBand(model)
+                    },
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.band_picker_search_hint), fontSize = 13.sp) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = tokens.muted, modifier = Modifier.size(18.dp)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BandPillTab(
                     label = "${stringResource(R.string.band_picker_downloads)} (${downloads.size})",
                     selected = tab == 0,
@@ -190,60 +262,97 @@ internal fun BandSongPickerSheet(
                     modifier = Modifier.weight(1f),
                     onClick = { tab = 1 },
                 )
-            }
-            Spacer(Modifier.height(12.dp))
-
-            if (tab == 0) {
-                if (downloads.isEmpty()) {
-                    Text(
-                        stringResource(R.string.band_picker_empty_downloads),
-                        color = tokens.muted,
-                        fontFamily = tokens.fontFamily,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(vertical = 24.dp),
+                if (readySongs.isNotEmpty()) {
+                    BandPillTab(
+                        label = stringResource(R.string.band_picker_in_bandsync, readySongs.size),
+                        selected = tab == 2,
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        onClick = { tab = 2 },
                     )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        items(downloads, key = { it.trackId }) { track: OfflineTrack ->
-                            BandPickRow(
-                                title = track.title,
-                                subtitle = track.artist,
-                                tokens = tokens,
-                                onClick = {
-                                    onDismiss()
-                                    LoboBandManager.importOfflineTrack(track)
-                                },
-                            )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+
+            when (tab) {
+                0 -> {
+                    if (downloads.isEmpty()) {
+                        Text(
+                            stringResource(R.string.band_picker_empty_downloads),
+                            color = tokens.muted,
+                            fontFamily = tokens.fontFamily,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(vertical = 20.dp),
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(downloads, key = { it.trackId }) { track: OfflineTrack ->
+                                BandPickRow(
+                                    title = track.title,
+                                    subtitle = track.artist,
+                                    tokens = tokens,
+                                    onClick = {
+                                        onDismiss()
+                                        LoboBandManager.importOfflineTrack(track)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
-            } else {
-                if (locals.isEmpty()) {
-                    Text(
-                        stringResource(R.string.band_picker_empty_local),
-                        color = tokens.muted,
-                        fontFamily = tokens.fontFamily,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(vertical = 24.dp),
-                    )
-                } else {
+                1 -> {
+                    if (locals.isEmpty()) {
+                        Text(
+                            stringResource(R.string.band_picker_empty_local),
+                            color = tokens.muted,
+                            fontFamily = tokens.fontFamily,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(vertical = 20.dp),
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            items(locals, key = { it.id }) { track: LocalTrack ->
+                                BandPickRow(
+                                    title = track.title,
+                                    subtitle = track.artist,
+                                    tokens = tokens,
+                                    onClick = {
+                                        onDismiss()
+                                        LoboBandManager.importLocalTrack(track)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        items(locals, key = { it.id }) { track: LocalTrack ->
-                            BandPickRow(
-                                title = track.title,
-                                subtitle = track.artist,
-                                tokens = tokens,
-                                onClick = {
-                                    onDismiss()
-                                    LoboBandManager.importLocalTrack(track)
-                                },
-                            )
+                        items(readySongs, key = { it.slug }) { rec ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(tokens.subCardBg)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(rec.title, color = tokens.text, fontFamily = tokens.fontFamily, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${rec.artist.ifBlank { "Lobo" }} · ${rec.bpm} BPM", color = tokens.muted, fontFamily = tokens.fontFamily, fontSize = 12.sp, maxLines = 1)
+                                }
+                                IconButton(onClick = { LoboBandManager.removeKeroyokanSong(rec.slug) }) {
+                                    Icon(Icons.Rounded.DeleteOutline, null, tint = Color(0xFFFF453A), modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
                     }
                 }

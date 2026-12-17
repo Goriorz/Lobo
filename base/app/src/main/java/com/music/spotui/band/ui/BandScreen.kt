@@ -95,68 +95,169 @@ import app.lobo.band.TimeSignature
 import app.myspoti.engine.R
 import com.music.spotui.band.BandAiModelManager
 import com.music.spotui.band.LoboBandManager
+import com.music.spotui.di.Graph
 import com.music.spotui.ui.immersive.Immersive
 import com.music.spotui.ui.immersive.pages.ImmersivePage
 import com.music.spotui.ui.immersive.shell.ImmersiveBarAction
+import com.music.spotui.ui.immersive.shell.immersiveGlassSurface
+import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.theme.PageFill
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * **Classic Look** entry for the Band tab (Metronome + 4-Stem Separator + Band Sync).
- * Matches Lobo's Classic dark/AMOLED layout, typography, neon accent, and bottom navigation insets.
+ * **Classic Look** entry for the Band tab:
+ * - Default **`BandSync`** mode embeds live **`https://band.keroyokan.com`** (always auto-updated)
+ *   with direct Lobo song bridge + Classic top bar & bottom navigation insets.
+ * - **`Offline`** mode opens Lobo's native offline Metronome, 4-Stem DSP/ONNX Separator, WAV Export & LAN Sync.
  */
 @Composable
-fun ClassicBandScreen(@Suppress("UNUSED_PARAMETER") navController: NavController) {
+fun ClassicBandScreen(navController: NavController) {
     val tokens = rememberBandTokens(immersive = false)
+    val ui by LoboBandManager.state.collectAsState()
     val listState = rememberLazyListState()
-    BandScreenHost(tokens = tokens) { openSync, openPicker, openExport, browseAudio, importStem, importOnnx ->
-        Box(Modifier.fillMaxSize().background(PageFill)) {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(top = 12.dp, bottom = 148.dp, start = 16.dp, end = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+    var reloadToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val hasTrack = Graph.currentSongState.title.value.isNotBlank()
+
+    BandScreenHost(
+        tokens = tokens,
+        onOpenLoboSearch = { navController.navigate(Routes.Search.route) { launchSingleTop = true } },
+    ) { openSync, openPicker, openExport, browseAudio, importStem, importOnnx ->
+        if (ui.bandTabMode == LoboBandManager.BandTabMode.KEROYOKAN_WEB) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(PageFill)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(bottom = if (hasTrack) 128.dp else 62.dp),
             ) {
-                item(key = "band:header") {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.band_tab_title),
-                                color = tokens.text,
-                                fontFamily = tokens.fontFamily,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                stringResource(R.string.band_subtitle),
-                                color = tokens.muted,
-                                fontFamily = tokens.fontFamily,
-                                fontSize = 13.sp,
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(tokens.accent.copy(alpha = 0.16f))
-                                .clickable(onClick = openSync)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Groups, null, tint = tokens.accent, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Sync", color = tokens.accent, fontFamily = tokens.fontFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                BandTopModeBar(
+                    tokens = tokens,
+                    ui = ui,
+                    onPickSong = openPicker,
+                    onReload = { reloadToken++ },
+                )
+                BandLiveBridgeBanner(tokens = tokens, ui = ui, onRefreshWeb = { reloadToken++ })
+                KeroyokanBandWebView(
+                    tokens = tokens,
+                    reloadToken = reloadToken,
+                    libraryVersion = ui.keroyokanLibraryVersion,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
+        } else {
+            Box(Modifier.fillMaxSize().background(PageFill)) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 148.dp, start = 16.dp, end = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                ) {
+                    item(key = "band:mode") {
+                        BandTopModeBar(
+                            tokens = tokens,
+                            ui = ui,
+                            onPickSong = openPicker,
+                            onReload = { reloadToken++ },
+                            compactInset = false,
+                        )
                     }
+                    bandScreenSections(
+                        tokens = tokens,
+                        horizontalPad = 0.dp,
+                        openSync = openSync,
+                        openPicker = openPicker,
+                        openExport = openExport,
+                        browseAudio = browseAudio,
+                        importStem = importStem,
+                        importOnnx = importOnnx,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * **Immersive Look** entry for the Band tab:
+ * - Default **`BandSync`** mode wraps live **`https://band.keroyokan.com`** with a frosted/Liquid Glass
+ *   top bar (`immersiveGlassSurface`, [Immersive.Accent], [ImmersiveSans]) and clean clearance above
+ *   the floating `ImmersiveBottomChrome`.
+ * - **`Offline`** mode uses native [ImmersivePage] with collapsing large title and glass top bar.
+ */
+@Composable
+fun ImmersiveBandScreen(navController: NavController) {
+    val tokens = rememberBandTokens(immersive = true)
+    val ui by LoboBandManager.state.collectAsState()
+    val listState = rememberLazyListState()
+    var reloadToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val hasTrack = Graph.currentSongState.title.value.isNotBlank()
+
+    BandScreenHost(
+        tokens = tokens,
+        onOpenLoboSearch = { navController.navigate(Routes.Search.route) { launchSingleTop = true } },
+    ) { openSync, openPicker, openExport, browseAudio, importStem, importOnnx ->
+        if (ui.bandTabMode == LoboBandManager.BandTabMode.KEROYOKAN_WEB) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Immersive.PageFill)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(bottom = if (hasTrack) 152.dp else 90.dp),
+            ) {
+                BandTopModeBar(
+                    tokens = tokens,
+                    ui = ui,
+                    onPickSong = openPicker,
+                    onReload = { reloadToken++ },
+                )
+                BandLiveBridgeBanner(tokens = tokens, ui = ui, onRefreshWeb = { reloadToken++ })
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .border(0.75.dp, Immersive.Separator, RoundedCornerShape(18.dp)),
+                ) {
+                    KeroyokanBandWebView(
+                        tokens = tokens,
+                        reloadToken = reloadToken,
+                        libraryVersion = ui.keroyokanLibraryVersion,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        } else {
+            ImmersivePage(
+                title = stringResource(R.string.band_tab_title),
+                subtitle = stringResource(R.string.band_subtitle),
+                onBack = null,
+                listState = listState,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                actions = {
+                    ImmersiveBarAction(
+                        icon = Icons.Rounded.Groups,
+                        contentDescription = stringResource(R.string.band_section_sync),
+                        onClick = openSync,
+                    )
+                },
+            ) {
+                item(key = "band:mode") {
+                    BandTopModeBar(
+                        tokens = tokens,
+                        ui = ui,
+                        onPickSong = openPicker,
+                        onReload = { reloadToken++ },
+                        modifier = Modifier.padding(horizontal = Immersive.Gutter),
+                        compactInset = false,
+                    )
                 }
                 bandScreenSections(
                     tokens = tokens,
-                    horizontalPad = 0.dp,
+                    horizontalPad = Immersive.Gutter,
                     openSync = openSync,
                     openPicker = openPicker,
                     openExport = openExport,
@@ -169,40 +270,218 @@ fun ClassicBandScreen(@Suppress("UNUSED_PARAMETER") navController: NavController
     }
 }
 
-/**
- * **Immersive Look** entry for the Band tab (Metronome + 4-Stem Separator + Band Sync).
- * Uses native [ImmersivePage] with collapsing large title, Liquid Glass / Frost top bar,
- * haze source, minimizing scroll chrome, adaptive [Immersive.Accent], and [Immersive.Raised] cards.
- */
 @Composable
-fun ImmersiveBandScreen(@Suppress("UNUSED_PARAMETER") navController: NavController) {
-    val tokens = rememberBandTokens(immersive = true)
-    val listState = rememberLazyListState()
-    BandScreenHost(tokens = tokens) { openSync, openPicker, openExport, browseAudio, importStem, importOnnx ->
-        ImmersivePage(
-            title = stringResource(R.string.band_tab_title),
-            subtitle = stringResource(R.string.band_subtitle),
-            onBack = null,
-            listState = listState,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            actions = {
-                ImmersiveBarAction(
-                    icon = Icons.Rounded.Groups,
-                    contentDescription = stringResource(R.string.band_section_sync),
-                    onClick = openSync,
-                )
-            },
+private fun BandTopModeBar(
+    tokens: BandVisualTokens,
+    ui: LoboBandManager.UiState,
+    onPickSong: () -> Unit,
+    onReload: () -> Unit,
+    modifier: Modifier = Modifier,
+    compactInset: Boolean = true,
+) {
+    val barShape = RoundedCornerShape(50)
+    val barMod = if (tokens.immersive) {
+        modifier
+            .fillMaxWidth()
+            .then(if (compactInset) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier)
+            .immersiveGlassSurface(barShape)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .then(if (compactInset) Modifier.padding(horizontal = 12.dp, vertical = 8.dp) else Modifier)
+            .clip(barShape)
+            .background(tokens.cardBg)
+            .border(0.75.dp, tokens.border, barShape)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    }
+
+    Row(
+        modifier = barMod,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        // Segmented switch: Live BandSync (band.keroyokan.com) | Offline Studio
+        Row(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(50))
+                .background(tokens.subCardBg)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            bandScreenSections(
-                tokens = tokens,
-                horizontalPad = Immersive.Gutter,
-                openSync = openSync,
-                openPicker = openPicker,
-                openExport = openExport,
-                browseAudio = browseAudio,
-                importStem = importStem,
-                importOnnx = importOnnx,
+            val isWeb = ui.bandTabMode == LoboBandManager.BandTabMode.KEROYOKAN_WEB
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isWeb) tokens.accent else Color.Transparent)
+                    .clickable { LoboBandManager.setBandTabMode(LoboBandManager.BandTabMode.KEROYOKAN_WEB) }
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(R.string.band_mode_web),
+                    color = if (isWeb) Color.Black else tokens.text,
+                    fontFamily = tokens.fontFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (!isWeb) tokens.accent else Color.Transparent)
+                    .clickable { LoboBandManager.setBandTabMode(LoboBandManager.BandTabMode.OFFLINE_STUDIO) }
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(R.string.band_mode_offline),
+                    color = if (!isWeb) Color.Black else tokens.text,
+                    fontFamily = tokens.fontFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Quick "+ Lagu" button to pick/search songs from Lobo into BS-01 BANDSYNC or Offline
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(tokens.accent.copy(alpha = 0.2f))
+                .clickable(onClick = onPickSong)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.band_add_song_short),
+                color = tokens.accent,
+                fontFamily = tokens.fontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
             )
+        }
+
+        if (ui.bandTabMode == LoboBandManager.BandTabMode.KEROYOKAN_WEB) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(tokens.subCardBg)
+                    .clickable(onClick = onReload),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Refresh,
+                    contentDescription = stringResource(R.string.band_reload_web),
+                    tint = tokens.text,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BandLiveBridgeBanner(
+    tokens: BandVisualTokens,
+    ui: LoboBandManager.UiState,
+    onRefreshWeb: () -> Unit,
+) {
+    if (ui.isProcessing) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tokens.cardBg)
+                .border(0.75.dp, tokens.border, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    ui.statusBanner ?: "Processing…",
+                    color = tokens.text,
+                    fontFamily = tokens.fontFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("${(ui.progress * 100).toInt()}%", color = tokens.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.band_cancel),
+                    color = Color(0xFFFF8A80),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { LoboBandManager.cancelCurrentWork() },
+                )
+            }
+            LinearProgressIndicator(
+                progress = { ui.progress.coerceIn(0f, 1f) },
+                color = tokens.accent,
+                trackColor = tokens.subCardBg,
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
+            )
+        }
+    } else if (ui.errorMessage != null) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFFFF453A).copy(alpha = 0.16f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                ui.errorMessage,
+                color = Color(0xFFFF8A80),
+                fontFamily = tokens.fontFamily,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { LoboBandManager.clearError() }, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Rounded.Close, null, tint = Color(0xFFFF8A80), modifier = Modifier.size(16.dp))
+            }
+        }
+    } else if (ui.lastReadyKeroyokanSongTitle != null) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tokens.accent.copy(alpha = 0.16f))
+                .border(0.75.dp, tokens.accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                .clickable {
+                    onRefreshWeb()
+                    LoboBandManager.dismissReadyNotice()
+                }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.band_ready_in_tracks, ui.lastReadyKeroyokanSongTitle),
+                color = tokens.text,
+                fontFamily = tokens.fontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { LoboBandManager.dismissReadyNotice() }, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Rounded.Close, null, tint = tokens.muted, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }
@@ -210,6 +489,7 @@ fun ImmersiveBandScreen(@Suppress("UNUSED_PARAMETER") navController: NavControll
 @Composable
 private fun BandScreenHost(
     tokens: BandVisualTokens,
+    onOpenLoboSearch: () -> Unit,
     content: @Composable (
         openSync: () -> Unit,
         openPicker: () -> Unit,
@@ -264,6 +544,7 @@ private fun BandScreenHost(
         BandSongPickerSheet(
             tokens = tokens,
             onBrowseDevice = { audioFileLauncher.launch(arrayOf("audio/*")) },
+            onOpenLoboSearch = onOpenLoboSearch,
             onDismiss = { showPickerSheet = false },
         )
     }

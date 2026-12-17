@@ -123,4 +123,15 @@
     <string name="band_sync_leader_only">Tempo &amp; Play dikontrol Leader Band. Kamu bebas mengatur mixer stem &amp; klik pribadimu di bawah.</string>
     <string name="band_room_closed">Ruang band ditutup oleh host.</string>
     <string name="band_sync_address_info">Alamat: %1$s:%2$d · Token: %3$s</string>
+
+    <!-- Keroyokan BS-01 BANDSYNC Web Integration -->
+    <string name="band_mode_web">BandSync</string>
+    <string name="band_mode_offline">Offline</string>
+    <string name="band_add_song_short">+ Lagu</string>
+    <string name="band_reload_web">Muat ulang BandSync</string>
+    <string name="band_ready_in_tracks">\"%1$s\" sudah masuk di menu TRACKS BandSync!</string>
+    <string name="band_picker_search_hint">Cari lagu unduhan atau file lokal…</string>
+    <string name="band_picker_search_lobo">Cari di Lobo</string>
+    <string name="band_picker_now_playing">Sedang Diputar di Lobo</string>
+    <string name="band_picker_in_bandsync">Siap di BandSync (%1$d)</string>
 </resources>

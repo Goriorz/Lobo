@@ -8,9 +8,11 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import app.lobo.band.BAND_SAMPLE_RATE
 import app.lobo.band.BandBeatSnapshot
 import app.lobo.band.BandClientMessage
 import app.lobo.band.BandClockSync
+import app.lobo.band.BandJson
 import app.lobo.band.BandLanAudioServer
 import app.lobo.band.BandMetronomeEngine
 import app.lobo.band.BandMixExporter
@@ -25,11 +27,15 @@ import app.lobo.band.BandSyncServer
 import app.lobo.band.BandSyncState
 import app.lobo.band.ClickSound
 import app.lobo.band.IemRouting
+import app.lobo.band.KeroyokanManifestBuilder
+import app.lobo.band.KeroyokanSongRecord
+import app.lobo.band.RandomAccessWavReader
 import app.lobo.band.SeparationEngine
 import app.lobo.band.StemType
 import app.lobo.band.Subdivision
 import app.lobo.band.TapTempoTracker
 import app.lobo.band.TimeSignature
+import kotlinx.serialization.encodeToString
 import app.myspoti.engine.R
 import app.myspoti.host.android.AppLog
 import com.music.spotui.data.entity.SongsModel
@@ -63,6 +69,11 @@ import kotlin.math.roundToInt
  * Export/Import + Synchronized LAN Band Rehearsal with Personal IEM Mixers).
  */
 object LoboBandManager {
+    enum class BandTabMode {
+        KEROYOKAN_WEB,
+        OFFLINE_STUDIO,
+    }
+
     enum class SyncConnection {
         IDLE,
         HOSTING,
@@ -119,6 +130,10 @@ object LoboBandManager {
         val myRoleLabel: String = "Musician",
         val syncRttMs: Long = 0L,
         val lastExportPath: String? = null,
+        val bandTabMode: BandTabMode = BandTabMode.KEROYOKAN_WEB,
+        val keroyokanSongs: List<KeroyokanSongRecord> = emptyList(),
+        val keroyokanLibraryVersion: Long = 0L,
+        val lastReadyKeroyokanSongTitle: String? = null,
     ) {
         val isProcessing: Boolean get() = stage != ProcessingStage.NONE
         val isInBandRoom: Boolean get() = syncConnection == SyncConnection.HOSTING || syncConnection == SyncConnection.CONNECTED
@@ -129,6 +144,7 @@ object LoboBandManager {
     private const val PREFS = "lobo_band_prefs"
     private const val KEY_ROLE = "band_role_label"
     private const val KEY_ENGINE = "band_sep_engine"
+    private const val KEY_TAB_MODE = "band_tab_mode"
     private const val SCHEDULE_LEAD_MS = 650L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -175,12 +191,42 @@ object LoboBandManager {
         val role = p.getString(KEY_ROLE, "Musician") ?: "Musician"
         val engName = p.getString(KEY_ENGINE, SeparationEngine.FAST_DSP.name)
         val eng = runCatching { SeparationEngine.valueOf(engName ?: "") }.getOrDefault(SeparationEngine.FAST_DSP)
+        val tabName = p.getString(KEY_TAB_MODE, BandTabMode.KEROYOKAN_WEB.name)
+        val tabMode = runCatching { BandTabMode.valueOf(tabName ?: "") }.getOrDefault(BandTabMode.KEROYOKAN_WEB)
+        val savedKeroyokan = loadKeroyokanIndex(context)
         _state.value = _state.value.copy(
             myMemberId = JamPreferences.memberId,
             myRoleLabel = role,
+            bandTabMode = tabMode,
+            keroyokanSongs = savedKeroyokan,
             preferredEngine = if (eng == SeparationEngine.AI_ONNX && !BandAiModelManager.state.value.installed) {
                 SeparationEngine.FAST_DSP
             } else eng,
+        )
+    }
+
+    fun setBandTabMode(mode: BandTabMode) {
+        if (mode == BandTabMode.KEROYOKAN_WEB && engine.isPlaying) {
+            engine.stop()
+        }
+        Graph.app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_TAB_MODE, mode.name).apply()
+        _state.value = _state.value.copy(bandTabMode = mode)
+    }
+
+    fun dismissReadyNotice() {
+        _state.value = _state.value.copy(lastReadyKeroyokanSongTitle = null)
+    }
+
+    fun findKeroyokanSong(slug: String): KeroyokanSongRecord? =
+        _state.value.keroyokanSongs.firstOrNull { it.slug == slug }
+
+    fun removeKeroyokanSong(slug: String) {
+        val ctx = Graph.app
+        val updated = _state.value.keroyokanSongs.filterNot { it.slug == slug }
+        saveKeroyokanIndex(ctx, updated)
+        _state.value = _state.value.copy(
+            keroyokanSongs = updated,
+            keroyokanLibraryVersion = _state.value.keroyokanLibraryVersion + 1L,
         )
     }
 
@@ -396,9 +442,25 @@ object LoboBandManager {
             engineUsed = engineUsed,
         )
 
+        // Publish into BS-01 BANDSYNC (band.keroyokan.com) bridge with click stem + 240 peaks!
+        val updatedKeroyokan = publishKeroyokanRecord(
+            context = Graph.app,
+            songId = songId,
+            title = title,
+            artist = artist,
+            bpm = detectedBpm,
+            durationMs = durationMs,
+            beatGrid = beatGrid,
+            stemsDir = stems.drums.parentFile ?: masterWav.parentFile!!,
+            masterWav = masterWav,
+        )
+
         _state.value = _state.value.copy(
             bpm = detectedBpm,
             loadedSong = loaded,
+            keroyokanSongs = updatedKeroyokan,
+            keroyokanLibraryVersion = _state.value.keroyokanLibraryVersion + 1L,
+            lastReadyKeroyokanSongTitle = title,
             stage = ProcessingStage.NONE,
             progress = 1f,
             statusBanner = null,
@@ -1152,14 +1214,89 @@ object LoboBandManager {
 
     private fun songWorkspace(context: Context, songId: String): File {
         val root = File(context.filesDir, "band/songs").apply { mkdirs() }
-        // Keep workspace clean: keep at most 4 most-recently used songs so storage doesn't balloon.
+        // Keep workspace clean: keep at most 8 most-recently used songs for BS-01 BANDSYNC track bank.
         val existing = root.listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.lastModified() }.orEmpty()
-        if (existing.size > 4) {
-            existing.drop(4).forEach { old ->
+        if (existing.size > 8) {
+            existing.drop(8).forEach { old ->
                 if (old.name != songId) runCatching { old.deleteRecursively() }
             }
         }
         return File(root, songId)
+    }
+
+    private fun keroyokanIndexFile(context: Context): File =
+        File(File(context.filesDir, "band").apply { mkdirs() }, "keroyokan_index.json")
+
+    private fun loadKeroyokanIndex(context: Context): List<KeroyokanSongRecord> {
+        val f = keroyokanIndexFile(context)
+        if (!f.isFile) return emptyList()
+        return runCatching {
+            val raw = f.readText()
+            BandJson.decodeFromString<List<KeroyokanSongRecord>>(raw).filter { rec ->
+                File(rec.stemsDirPath).isDirectory && File(rec.stemsDirPath, "drums.wav").isFile
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun saveKeroyokanIndex(context: Context, list: List<KeroyokanSongRecord>) {
+        runCatching {
+            keroyokanIndexFile(context).writeText(BandJson.encodeToString(list))
+        }
+    }
+
+    private fun publishKeroyokanRecord(
+        context: Context,
+        songId: String,
+        title: String,
+        artist: String,
+        bpm: Double,
+        durationMs: Long,
+        beatGrid: BandAudioDecoder.BeatGridResult?,
+        stemsDir: File,
+        masterWav: File,
+    ): List<KeroyokanSongRecord> {
+        val info = runCatching { RandomAccessWavReader.parseHeader(masterWav) }.getOrNull()
+        val sr = info?.sampleRate ?: BAND_SAMPLE_RATE
+        val totalFrames = info?.totalFrames ?: ((durationMs * sr) / 1000L).coerceAtLeast(sr.toLong())
+        val durationSec = totalFrames.toDouble() / sr.toDouble()
+
+        // Render dedicated sample-accurate click stem locked to Beat This! grid for BS-01 BANDSYNC CLK channel
+        runCatching {
+            val clickMetro = BandMetronomeEngine(sr).apply {
+                this.bpm = bpm
+                this.timeSignature = _state.value.timeSignature
+                this.accentBeatOne = true
+                this.clickSound = _state.value.clickSound
+                if (beatGrid != null && beatGrid.beatsSec.size >= 4) {
+                    setAnalyzedGrid(beatGrid.beatsSec, beatGrid.barStartsSec)
+                    followBeatGrid = true
+                }
+            }
+            KeroyokanManifestBuilder.renderClickStemWav(clickMetro, totalFrames, File(stemsDir, "click.wav"), sr)
+        }
+
+        val peaks = runCatching { KeroyokanManifestBuilder.computeWaveformPeaks(masterWav, 240) }.getOrDefault(emptyList())
+        val slug = KeroyokanManifestBuilder.slugFor(songId)
+        val iso = java.time.Instant.now().toString()
+        val rec = KeroyokanSongRecord(
+            songId = songId,
+            slug = slug,
+            title = title,
+            artist = artist,
+            bpm = bpm,
+            meter = _state.value.timeSignature.label,
+            beatsPerBar = _state.value.timeSignature.numerator,
+            durationSec = durationSec,
+            sampleRate = sr,
+            beats = beatGrid?.beatsSec?.toList().orEmpty(),
+            downbeats = beatGrid?.barStartsSec?.toList().orEmpty(),
+            peaks = peaks,
+            updatedAtIso = iso,
+            stemsDirPath = stemsDir.absolutePath,
+        )
+        val next = (listOf(rec) + _state.value.keroyokanSongs.filterNot { it.slug == slug }).take(8)
+        saveKeroyokanIndex(context, next)
+        return next
     }
 
     @Suppress("DEPRECATION")

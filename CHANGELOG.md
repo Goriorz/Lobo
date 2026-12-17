@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.5
+- Connected the **Band** tab live to **BS-01 BANDSYNC (`https://band.keroyokan.com`)** so every upstream update on `band.keroyokan.com` automatically appears in Lobo without updating the `.apk` (wrapped cleanly in Classic & Immersive design styles, defaulting to dark `STAGE` theme).
+- Added direct **Lobo → BS-01 BANDSYNC bridge**: tapping **"Send to Lobo Band" / "Masukkan ke Lobo Band"** on any song (or picking via **`+ Song`** / **Search in Lobo** / **Now Playing**) separates 4 stems + renders Beat This! AI click track + 240 waveform peaks and injects the song directly into BS-01 BANDSYNC's **`TRACKS`** bank ready to mix & play!
+- Kept **Offline** mode 1 tap away in the Band top bar for zero-internet metronome, 4-stem DSP/ONNX mixing, WAV export, and LAN Band Sync.
+
 ## 1.0.0-beta.4
 - Signed with Lobo's persistent release signing key so all future updates install cleanly in-place without uninstalling or losing app data/login.
 - Enabled **In-App Auto-Update** directly from `Goriorz/Lobo` GitHub Releases (tap **Update** inside Lobo whenever a new version drops, or check manually in Settings > About).

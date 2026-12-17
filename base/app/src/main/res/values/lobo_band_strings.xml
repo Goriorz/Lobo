@@ -123,4 +123,15 @@
     <string name="band_sync_leader_only">Transport &amp; BPM are controlled by the Band Leader. Adjust your personal stem &amp; click mixer freely below.</string>
     <string name="band_room_closed">Band room closed by host.</string>
     <string name="band_sync_address_info">Address: %1$s:%2$d · Token: %3$s</string>
+
+    <!-- Keroyokan BS-01 BANDSYNC Web Integration -->
+    <string name="band_mode_web">BandSync</string>
+    <string name="band_mode_offline">Offline</string>
+    <string name="band_add_song_short">+ Song</string>
+    <string name="band_reload_web">Reload BandSync</string>
+    <string name="band_ready_in_tracks">\"%1$s\" is ready in BandSync TRACKS!</string>
+    <string name="band_picker_search_hint">Search downloaded or local songs…</string>
+    <string name="band_picker_search_lobo">Search in Lobo</string>
+    <string name="band_picker_now_playing">Now Playing in Lobo</string>
+    <string name="band_picker_in_bandsync">Ready in BandSync (%1$d)</string>
 </resources>
