@@ -16,7 +16,7 @@ Lobo (`app.lobo.music`) is an independent GPL-3.0 community fork of [Revera](htt
 
 - **Lobo Jam (Listen Together)**: jam with other Lobo users either **online** (via a lightweight WebSocket relay server included in [`tools/jam-relay/`](tools/jam-relay/)) or **locally on Wi-Fi / Hotspot** with zero server via automatic mDNS discovery. Supports QR/deep-link invites (`lobo://jam`), flexible host permissions (Collaborative / Queue Only / Host Only), shared queue, NTP-style drift sync, and **cross-source track matching** across Spotify, YouTube Music, and audio extensions.
 - **Two visual layouts**: switch between Classic and Immersive (mesh backdrop, glass sheets, adaptive cover sizing) in Settings, Display.
-- **Local library and offline playback**: play local device audio files and manage offline libraries stored in `Download/Revera`.
+- **Local library and offline playback**: play local device audio files and manage offline libraries stored in `Download/Lobo` (also reads existing `Download/Revera` files).
 - **Playback tools**: 10-band equalizer with presets, playback speed (0.5x to 2x), skip silence, A-B loop, crossfade, sleep timer, and Stats for nerds.
 - **Synced lyrics and meanings**: word-by-word and line-by-line lyrics with translation and romanization, plus song meanings from Genius.
 - **Live Radio**: optional internet radio powered by [Radio Browser](https://www.radio-browser.info) (HTTPS streams only, favorites saved locally).
@@ -25,7 +25,11 @@ Lobo (`app.lobo.music`) is an independent GPL-3.0 community fork of [Revera](htt
 
 ## Get started
 
-1. Download the APK matching your device (`ARMv8` for 64-bit, `ARMv7` for 32-bit, or `universal` / `TV`) from [Lobo Releases](https://github.com/Goriorz/Lobo/releases) (Android 10 or later).
+1. Open [Lobo Releases](https://github.com/Goriorz/Lobo/releases) and download **1 `.apk` file directly** (no `.zip` needed) matching your device (Android 10+):
+   - **`ARMv8.apk`** — recommended for almost all modern 64-bit Android phones
+   - **`ARMv7.apk`** — for older 32-bit Android phones
+   - **`universal.apk`** — works on both 64-bit and 32-bit if you are unsure
+   - **`TV.apk`** — for Android TV / Google TV
 2. Configure your preferred audio sources, local folders, or extensions in Settings.
 3. Open **Lobo Jam** from the player or Devices sheet to jam over local Wi-Fi/Hotspot (zero server) or Online (configure a relay URL from [`tools/jam-relay/`](tools/jam-relay/)).
 4. For Obtainium, add `https://github.com/Goriorz/Lobo` (enable **Include prereleases** for beta builds).

@@ -245,7 +245,7 @@ fun LibrarySyncScreen(immersive: Boolean = false, back: () -> Unit) {
         }
     }
     sections += "files" to {
-        if (current != null) SyncRow(stringResource(R.string.library_sync_export), immersive, enabled = !busy) { export.launch("revera-library.json") }
+        if (current != null) SyncRow(stringResource(R.string.library_sync_export), immersive, enabled = !busy) { export.launch("lobo-library.json") }
         SyncRow(stringResource(R.string.library_sync_import), immersive, enabled = !busy) {
             import.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
         }

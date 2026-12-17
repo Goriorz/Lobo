@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="wear_no_phone">시계가 연결된 상태에서 로그인하고 휴대폰에서 Revera를 엽니다.</string>
+    <string name="wear_no_phone">시계가 연결된 상태에서 로그인하고 휴대폰에서 Lobo를 엽니다.</string>
     <string name="wear_loading">로드 중…</string>
     <string name="wear_nothing_playing">재생 중인 항목 없음</string>
     <string name="wear_library">당신의 음악</string>

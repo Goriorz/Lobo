@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta.2
+- Completed full **Lobo** in-app rebranding across all locales (including Indonesian `app_name`, Welcome screen `brand_name`, Setup screens, Share card watermark, Android TV settings, and Wear OS), while keeping GPL-3.0 upstream credits.
+- Disabled upstream Revera Discord announcement popup on first launch and updated public downloads directory to `Download/Lobo` (with automatic fallback reading `Download/Revera`).
+- Updated all adaptive app icons (default, blue, orange, pink, purple, monochrome), Wear OS icons, brand assets, and Android TV banner to the new Lobo logo.
+- Added direct per-device APK picker links in release notes so users can download `ARMv8`, `ARMv7`, `universal`, or `TV` `.apk` files directly without `.zip`.
+
 ## 1.0.0-beta.1
 - Rebranded fork to **Lobo** (`app.lobo.music`) with custom Lobo adaptive icon, Android TV banner, and Wear OS icon, installable side by side with Revera and Orpheon (GPL-3.0, upstream credits preserved).
 - Added **Lobo Jam (Hybrid Online + LAN)**: listen together with other Lobo users over local Wi-Fi/Hotspot (zero server + mDNS auto-discovery) or Online via WebSocket relay (`tools/jam-relay/` for Node.js & Cloudflare Workers).

@@ -54,11 +54,28 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: ./gradlew assembleDebug
 
-      - uses: actions/upload-artifact@v7
+      - name: Upload ARMv8 Debug APK
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v7
         with:
-          name: lobo-debug
-          path: base/app/build/outputs/apk/debug/*.apk
+          name: lobo-debug-ARMv8
+          path: base/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          retention-days: 14
+
+      - name: Upload ARMv7 Debug APK
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lobo-debug-ARMv7
+          path: base/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+          retention-days: 14
+
+      - name: Upload Universal Debug APK
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lobo-debug-universal
+          path: base/app/build/outputs/apk/debug/app-universal-debug.apk
           retention-days: 14
 
   release:
@@ -153,6 +170,25 @@ jobs:
           fi
           [ -s release-notes.md ] || awk -v v="${VERSION%%-*}" '$0 == "## " v {f=1; next} /^## / && f {exit} f' ../CHANGELOG.md > release-notes.md
           [ -s release-notes.md ] || echo "See the commits since the previous release." > release-notes.md
+          {
+            echo ""
+            echo "### Direct APK Downloads (pilih 1 file .apk sesuai perangkat, tanpa .zip)"
+            echo ""
+            echo "| File | Cocok untuk / Best for |"
+            echo "|---|---|"
+            for apk in app/build/release-apks/*.apk; do
+              name="$(basename "$apk")"
+              url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$name"
+              case "$name" in
+                *-ARMv8.apk) desc="HP Android modern 64-bit (Rekomendasi utama)" ;;
+                *-ARMv7.apk) desc="HP Android lama 32-bit" ;;
+                *-universal.apk) desc="Semua HP Android (jika ragu pilih ini)" ;;
+                *-TV.apk) desc="Android TV / Google TV" ;;
+                *) desc="Android APK" ;;
+              esac
+              echo "| [$name]($url) | $desc |"
+            done
+          } >> release-notes.md
           cat release-notes.md
 
       - uses: softprops/action-gh-release@v3

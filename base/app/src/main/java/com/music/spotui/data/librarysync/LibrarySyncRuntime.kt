@@ -35,7 +35,7 @@ object LibrarySyncRuntime {
             database.sync().save(SyncJob(source = source, target = target, sourceAccount = sourceId,
                 targetAccount = targetId, likes = likes, fast = fast, wifiCharging = wifiCharging))
             database.sync().savePlaylists(selected.map {
-                SourcePlaylist(it.uri, it.name, creationTitle = "${it.name} [Revera ${java.util.UUID.randomUUID()}]")
+                SourcePlaylist(it.uri, it.name, creationTitle = "${it.name} [Lobo ${java.util.UUID.randomUUID()}]")
             })
         }
         schedule(Graph.app, wifiCharging)

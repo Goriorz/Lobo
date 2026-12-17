@@ -67,7 +67,7 @@ object ExtensionUpdates {
         c.connectTimeout = 15_000; c.readTimeout = 20_000; c.useCaches = false
         c.instanceFollowRedirects = follow
         c.requestMethod = method
-        c.setRequestProperty("User-Agent", "Revera-Extensions/1")
+        c.setRequestProperty("User-Agent", "Lobo-Extensions/1")
         c.setRequestProperty("Cache-Control", "no-cache"); c.setRequestProperty("Pragma", "no-cache")
         accept?.let { c.setRequestProperty("Accept", it) }
         token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
@@ -355,7 +355,7 @@ object ExtensionUpdates {
         val bytes = runCatching { File(folder, "previous.zip").readBytes() }.getOrElse { throw ExtensionException("the previous version is missing") }
         val p = ExtensionPackage.read(bytes)
         if (p.sha256 != prev.sha256) throw ExtensionException("the previous version changed on the phone")
-        blocked(id, p.sha256)?.let { throw ExtensionException("blocked by Revera: ${it.reason.ifBlank { "no reason given" }}") }
+        blocked(id, p.sha256)?.let { throw ExtensionException("blocked by Lobo: ${it.reason.ifBlank { "no reason given" }}") }
         val refused = Extensions.manifest(id)?.let { Grants.refused(e, it) }.orEmpty()
         Extensions.stop(id)
         val current = File(folder, "package.zip").readBytes()
@@ -393,7 +393,7 @@ object ExtensionUpdates {
             writeAtomically(f, if (a.status == 404) "{}" else text)
         }
         Extensions.registry.value.extensions.forEach { e ->
-            blocked(e.id, e.sha256)?.let { b -> if (e.enabled) Extensions.disable(e.id, "blocked by Revera: ${b.reason.ifBlank { "no reason given" }}") }
+            blocked(e.id, e.sha256)?.let { b -> if (e.enabled) Extensions.disable(e.id, "blocked by Lobo: ${b.reason.ifBlank { "no reason given" }}") }
         }
     }
 

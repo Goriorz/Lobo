@@ -68,7 +68,7 @@ fun AboutSheet(onDismiss: () -> Unit) {
             }
             Text(stringResource(R.string.about_free), color = AppMuted, fontSize = 13.sp,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp))
-            AboutRow(stringResource(R.string.about_discord), stringResource(R.string.about_discord_detail)) { openUrl(context, DISCORD_URL) }
+            AboutRow("Lobo on GitHub", BuildConfig.PROJECT_URL) { openUrl(context, BuildConfig.PROJECT_URL) }
             AboutRow("Upstream: Revera (GPL-3.0)", "https://github.com/caruno-git/Revera") { openUrl(context, "https://github.com/caruno-git/Revera") }
             AboutRow("Origin: Myspoti / Orpheon (GPL-3.0)", "https://github.com/kota-zo/myspoti") { openUrl(context, "https://github.com/kota-zo/myspoti") }
         }

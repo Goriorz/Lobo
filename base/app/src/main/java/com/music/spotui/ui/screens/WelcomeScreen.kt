@@ -104,7 +104,7 @@ fun WelcomeScreen(onLogin: () -> Unit) {
                             scaleX = s; scaleY = s
                         }
                         .clip(RoundedCornerShape(32.dp))
-                        .background(tone(0xFF181818)),
+                        .background(Color.Black),
                 )
                 Spacer(Modifier.height(28.dp))
                 Text(stringResource(R.string.brand_name), color = AppText, fontFamily = AppSans, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp,
