@@ -55,6 +55,7 @@
 -keep class com.metrolist.spotify.models.** { *; }
 -keep class com.music.spotui.data.entity.** { *; }
 -keep class app.lobo.jam.** { *; }
+-keep class app.lobo.band.** { *; }
 -keepclassmembers @kotlinx.serialization.Serializable class ** { *; }
 -dontwarn org.slf4j.**
 -dontwarn org.conscrypt.**

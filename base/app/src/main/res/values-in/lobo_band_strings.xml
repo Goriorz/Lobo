@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="band_tab_title">Band</string>
+    <string name="band_subtitle">Metronom, Stem &amp; Sinkron Band</string>
+    <string name="band_send_to_band">Masukkan ke Lobo Band</string>
+
+    <!-- Transport & Metronome -->
+    <string name="band_section_metronome">Metronom</string>
+    <string name="band_bpm_unit">BPM</string>
+    <string name="band_tap_tempo">TAP</string>
+    <string name="band_play">Putar</string>
+    <string name="band_pause">Jeda</string>
+    <string name="band_stop">Stop</string>
+    <string name="band_restart">Count-In</string>
+    <string name="band_count_in_badge">HITUNGAN · %1$d</string>
+    <string name="band_bar_beat">Bar %1$d · Ketukan %2$d</string>
+    <string name="band_time_sig">Birama</string>
+    <string name="band_subdivision">Subdivisi</string>
+    <string name="band_count_in">Count-In</string>
+    <string name="band_count_in_off">Mati</string>
+    <string name="band_count_in_1">1 Bar</string>
+    <string name="band_count_in_2">2 Bar</string>
+    <string name="band_click_sound">Suara Klik</string>
+    <string name="band_sound_woodblock">Woodblock</string>
+    <string name="band_sound_digital">Digital</string>
+    <string name="band_sound_hihat">Hi-Hat</string>
+    <string name="band_sound_rimshot">Rimshot</string>
+    <string name="band_accent_beat_one">Aksen Ketukan 1</string>
+    <string name="band_follow_grid">Kunci klik ke beat grid lagu</string>
+    <string name="band_beat_offset">Geser grid: %1$d ms</string>
+
+    <!-- Song Import / Export -->
+    <string name="band_section_track">Lagu &amp; Backing Track</string>
+    <string name="band_no_track_title">Mode Metronom Mandiri</string>
+    <string name="band_no_track_hint">Masukkan lagu dari Lobo atau HP-mu untuk deteksi BPM otomatis, pisah stem Drum/Vokal/Bass/Instrumen, dan latihan bareng band secara sinkron.</string>
+    <string name="band_pick_from_lobo">Dari Lobo</string>
+    <string name="band_browse_audio">Pilih File</string>
+    <string name="band_export_audio">Export WAV</string>
+    <string name="band_clear_track">Hapus</string>
+    <string name="band_custom_stems_label">Stem Kustom</string>
+    <string name="band_picker_title">Masukkan ke Lobo Band</string>
+    <string name="band_picker_downloads">Unduhan</string>
+    <string name="band_picker_local">File Lokal</string>
+    <string name="band_picker_empty_downloads">Belum ada lagu terunduh. Pakai Pilih File atau unduh lagu dulu.</string>
+    <string name="band_picker_empty_local">Belum ada file audio lokal (beri izin audio di File Lokal atau klik Pilih File).</string>
+
+    <!-- Processing stages -->
+    <string name="band_status_resolving">Menyiapkan %1$s…</string>
+    <string name="band_stage_decoding">Mengurai audio ke WAV 44.1 kHz…</string>
+    <string name="band_stage_analyzing">Mendeteksi BPM &amp; ketukan (Beat This AI)…</string>
+    <string name="band_stage_separating_dsp">Memisahkan 4 stem (DSP Offline Cepat)…</string>
+    <string name="band_stage_separating_ai">Memisahkan 4 stem (AI HTDemucs ONNX)…</string>
+    <string name="band_stage_downloading_host">Menerima \"%1$s\" dari Leader Band…</string>
+    <string name="band_stage_exporting">Merender file export WAV…</string>
+    <string name="band_cancel">Batal</string>
+    <string name="band_err_spotify_drm_only">\"%1$s\" diputar lewat DRM Spotify tanpa file lokal/ekstensi. Unduh dulu lewat ekstensi atau klik Pilih File untuk memuat file audio dari HP.</string>
+    <string name="band_err_file_missing">File audio tidak ditemukan di perangkat.</string>
+    <string name="band_err_ai_model_missing">Unduh atau import model HTDemucs ONNX terlebih dahulu.</string>
+    <string name="band_err_lan_host">Hubungkan ke Wi-Fi atau nyalakan Hotspot untuk membuat ruang Band Sync.</string>
+
+    <!-- Stem Mixer & IEM -->
+    <string name="band_section_mixer">Mixer Stem &amp; Klik (IEM Pribadi)</string>
+    <string name="band_mixer_note">Tiap personel band bebas mengatur volume drum, vokal, bass, instrumen &amp; klik masing-masing tanpa mengganggu yang lain.</string>
+    <string name="band_stem_click">Klik</string>
+    <string name="band_stem_drums">Drum</string>
+    <string name="band_stem_vocals">Vokal</string>
+    <string name="band_stem_bass">Bass</string>
+    <string name="band_stem_other">Instrumen</string>
+    <string name="band_preset_full">Full Band</string>
+    <string name="band_preset_no_drums">Tanpa Drum</string>
+    <string name="band_preset_no_vocals">Tanpa Vokal</string>
+    <string name="band_preset_no_bass">Tanpa Bass</string>
+    <string name="band_preset_no_other">Tanpa Inst.</string>
+    <string name="band_preset_click_drums">Klik + Drum</string>
+    <string name="band_iem_routing">Output IEM</string>
+    <string name="band_iem_stereo">Stereo</string>
+    <string name="band_iem_click_left">Klik Kiri / Musik Kanan</string>
+    <string name="band_iem_click_right">Musik Kiri / Klik Kanan</string>
+    <string name="band_replace_stem">Ganti dengan file stem kustom</string>
+
+    <!-- Separation Engine / AI ONNX Model -->
+    <string name="band_section_engine">Mesin Pemisah Stem</string>
+    <string name="band_engine_dsp">Cepat Offline (DSP)</string>
+    <string name="band_engine_ai">AI Neural (HTDemucs)</string>
+    <string name="band_ai_not_installed">Model AI HTDemucs ONNX opsional (~166 MB) untuk pemisahan kualitas studio. DSP Cepat langsung jalan offline tanpa unduhan tambahan.</string>
+    <string name="band_ai_installed">Model HTDemucs ONNX terpasang (%1$s MB). Pilih AI Neural untuk pemisahan kualitas AI.</string>
+    <string name="band_ai_download">Unduh Model AI (~166 MB)</string>
+    <string name="band_ai_import">Import .onnx</string>
+    <string name="band_ai_delete">Hapus Model</string>
+    <string name="band_ai_reseparate">Pisah Ulang Lagu Ini</string>
+
+    <!-- Export Sheet -->
+    <string name="band_export_title">Export Audio (WAV)</string>
+    <string name="band_export_mix_only">Export Mix Stem Aktif</string>
+    <string name="band_export_mix_only_desc">Simpan campuran fader sekarang (mis. tanpa drum/vokal) jadi WAV lalu bagikan.</string>
+    <string name="band_export_mix_click">Export Mix + Klik Metronom</string>
+    <string name="band_export_mix_click_desc">Sertakan suara metronom sinkron (termasuk split Kiri/Kanan IEM jika aktif) ke WAV.</string>
+    <string name="band_export_all_stems">Simpan 4 Stem ke Download/Lobo/Band</string>
+    <string name="band_export_all_stems_desc">Export terpisah drums.wav, vocals.wav, bass.wav, dan other.wav.</string>
+    <string name="band_export_done">Berhasil export: %1$s</string>
+    <string name="band_export_stems_done">4 stem disimpan di Download/Lobo/Band/%1$s</string>
+
+    <!-- Band Sync -->
+    <string name="band_section_sync">Sinkronisasi Band (Wi-Fi / Hotspot)</string>
+    <string name="band_sync_idle_desc">Sinkronkan klik metronom, count-in, dan backing track ke semua anggota band di Wi-Fi atau Hotspot yang sama.</string>
+    <string name="band_sync_open">Buka Band Sync</string>
+    <string name="band_sync_host_tab">Buat Ruang</string>
+    <string name="band_sync_join_tab">Gabung Band</string>
+    <string name="band_sync_room_name">Nama ruang band</string>
+    <string name="band_sync_your_name">Namamu</string>
+    <string name="band_sync_role">Instrumen / Peran</string>
+    <string name="band_sync_start_host">Mulai Ruang Band</string>
+    <string name="band_sync_nearby">Ruang Band di Wi-Fi Ini</string>
+    <string name="band_sync_scanning">Mencari ruang band di Wi-Fi / Hotspot…</string>
+    <string name="band_sync_manual">Atau sambungkan manual</string>
+    <string name="band_sync_host_ip">IP Host (mis. 192.168.43.1)</string>
+    <string name="band_sync_port">Port</string>
+    <string name="band_sync_token">Token</string>
+    <string name="band_sync_join_btn">Gabung Ruang</string>
+    <string name="band_sync_leave">Keluar Ruang Band</string>
+    <string name="band_sync_hosting_badge">HOST · %1$s · %2$d personel</string>
+    <string name="band_sync_connected_badge">SINKRON · %1$s · %2$d ms</string>
+    <string name="band_sync_leader_only">Tempo &amp; Play dikontrol Leader Band. Kamu bebas mengatur mixer stem &amp; klik pribadimu di bawah.</string>
+    <string name="band_room_closed">Ruang band ditutup oleh host.</string>
+    <string name="band_sync_address_info">Alamat: %1$s:%2$d · Token: %3$s</string>
+</resources>

@@ -92,6 +92,9 @@ fun MyNavHost(
         page(Routes.Library.route) {
             if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveLibraryScreen(navHostController) else LibraryScreen(navHostController)
         }
+        page(Routes.Band.route) {
+            if (isImmersive()) com.music.spotui.band.ui.ImmersiveBandScreen(navHostController) else com.music.spotui.band.ui.ClassicBandScreen(navHostController)
+        }
         // Older links to the player route open the player sheet over the page instead.
         page(Routes.Player.route){
             LaunchedEffect(Unit) {
@@ -298,7 +301,7 @@ fun MyNavHost(
     }
 }
 
-private val tabRoutes = setOf(Routes.Home.route, Routes.Search.route, Routes.Library.route)
+private val tabRoutes = setOf(Routes.Home.route, Routes.Search.route, Routes.Library.route, Routes.Band.route)
 // Full-height sheets over the current page (the official player / queue).
 private val sheetRoutes = setOf(Routes.Player.route, Routes.Queue.route)
 
@@ -413,7 +416,7 @@ private fun NavGraphBuilder.page(
 
 /** Pages that use a large window's whole width (grids, the tabs' own pages, the player). */
 private val FullWidthRoutes = setOf(
-    Routes.Home.route, Routes.Search.route, Routes.Library.route, Routes.Player.route, Routes.Queue.route,
+    Routes.Home.route, Routes.Search.route, Routes.Library.route, Routes.Band.route, Routes.Player.route, Routes.Queue.route,
     Routes.Category.route, Routes.NewReleases.route,
 )
 

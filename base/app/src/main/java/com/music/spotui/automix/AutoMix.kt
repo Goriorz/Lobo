@@ -460,6 +460,20 @@ object AutoMix {
         }
     }
 
+    /**
+     * Runs Lobo's bundled Beat This! ONNX analyzer on pre-decoded 22.05 kHz mid/side audio for
+     * Lobo Band Mode so the metronome automatically detects exact BPM, beats, bars, and key.
+     */
+    internal fun analyzePcmForBand(
+        mid: FloatArray,
+        side: FloatArray?,
+        length: Int,
+        cancelled: () -> Boolean,
+    ): TrackAnalysis {
+        val threads = if (frugal()) 2 else minOf(THREADS, 3)
+        return Analyzer.analyze(mid, side, model(), cancelled, threads, length)
+    }
+
     // ── Plans ──
 
     fun planFor(a: TrackAnalysis, b: TrackAnalysis): MixPlan? = MixPlanner.planBounded(a, b, settings())

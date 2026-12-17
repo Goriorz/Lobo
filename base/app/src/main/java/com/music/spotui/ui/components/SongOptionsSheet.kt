@@ -343,6 +343,16 @@ fun SongOptionsSheet(
                     navController.navigate(com.music.spotui.ui.navigation.Routes.Equalizer.route)
                 }
             }
+            if (!isRadio) {
+                MenuRow(
+                    Icons.Outlined.GraphicEq,
+                    stringResource(R.string.band_send_to_band),
+                    tint = MenuGreen,
+                ) {
+                    onDismiss()
+                    com.music.spotui.band.LoboBandManager.sendSongToBand(song)
+                }
+            }
             MenuRow(Icons.Outlined.Share, stringResource(R.string.context_menu_share), enabled = hasId || isRadio) {
                 // A station has no Spotify uri: shared as plain text, never through a Spotify Code.
                 if (isRadio) com.music.spotui.radio.RadioPlayer.share(context)

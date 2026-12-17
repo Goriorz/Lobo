@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Share
@@ -551,6 +552,12 @@ fun AddLocalToPlaylistSheet(track: LocalTrack, onDismiss: () -> Unit) {
                     modifier = Modifier.padding(20.dp, 4.dp, 20.dp, 4.dp))
                 Text(stringResource(R.string.local_add_note), color = AppMuted, fontSize = 12.sp,
                     modifier = Modifier.padding(20.dp, 0.dp, 20.dp, 8.dp))
+                SheetRow(Icons.Outlined.GraphicEq, stringResource(R.string.band_send_to_band),
+                    stringResource(R.string.band_subtitle)) {
+                    onDismiss()
+                    com.music.spotui.band.LoboBandManager.requestOpenBandTab()
+                    com.music.spotui.band.LoboBandManager.importLocalTrack(track)
+                }
                 SheetRow(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.add_to_playlist_new_playlist_button_text),
                     stringResource(R.string.local_playlist_subtitle)) { creating = true }
             }

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="band_tab_title">Band</string>
+    <string name="band_subtitle">Metronome, Stems &amp; Band Sync</string>
+    <string name="band_send_to_band">Send to Lobo Band</string>
+
+    <!-- Transport & Metronome -->
+    <string name="band_section_metronome">Metronome</string>
+    <string name="band_bpm_unit">BPM</string>
+    <string name="band_tap_tempo">TAP</string>
+    <string name="band_play">Play</string>
+    <string name="band_pause">Pause</string>
+    <string name="band_stop">Stop</string>
+    <string name="band_restart">Count-In</string>
+    <string name="band_count_in_badge">COUNT-IN · %1$d</string>
+    <string name="band_bar_beat">Bar %1$d · Beat %2$d</string>
+    <string name="band_time_sig">Time Sig</string>
+    <string name="band_subdivision">Subdivision</string>
+    <string name="band_count_in">Count-In</string>
+    <string name="band_count_in_off">Off</string>
+    <string name="band_count_in_1">1 Bar</string>
+    <string name="band_count_in_2">2 Bars</string>
+    <string name="band_click_sound">Click Sound</string>
+    <string name="band_sound_woodblock">Woodblock</string>
+    <string name="band_sound_digital">Digital</string>
+    <string name="band_sound_hihat">Hi-Hat</string>
+    <string name="band_sound_rimshot">Rimshot</string>
+    <string name="band_accent_beat_one">Accent Beat 1</string>
+    <string name="band_follow_grid">Lock click to song beat grid</string>
+    <string name="band_beat_offset">Grid offset: %1$d ms</string>
+
+    <!-- Song Import / Export -->
+    <string name="band_section_track">Backing Track</string>
+    <string name="band_no_track_title">Standalone Metronome</string>
+    <string name="band_no_track_hint">Import a song from Lobo or your phone to detect BPM, split into Drums/Vocals/Bass/Other stems, and rehearse in sync with your band.</string>
+    <string name="band_pick_from_lobo">From Lobo</string>
+    <string name="band_browse_audio">Browse File</string>
+    <string name="band_export_audio">Export WAV</string>
+    <string name="band_clear_track">Clear</string>
+    <string name="band_custom_stems_label">Custom Stems</string>
+    <string name="band_picker_title">Import to Lobo Band</string>
+    <string name="band_picker_downloads">Downloads</string>
+    <string name="band_picker_local">Local Files</string>
+    <string name="band_picker_empty_downloads">No downloaded songs yet. Use Browse File or download a song first.</string>
+    <string name="band_picker_empty_local">No local audio files found (grant audio permission in Local Files or tap Browse File).</string>
+
+    <!-- Processing stages -->
+    <string name="band_status_resolving">Preparing %1$s…</string>
+    <string name="band_stage_decoding">Decoding audio to 44.1 kHz WAV…</string>
+    <string name="band_stage_analyzing">Detecting BPM &amp; beat grid (Beat This AI)…</string>
+    <string name="band_stage_separating_dsp">Separating 4 stems (Fast Offline DSP)…</string>
+    <string name="band_stage_separating_ai">Separating 4 stems (AI HTDemucs ONNX)…</string>
+    <string name="band_stage_downloading_host">Receiving \"%1$s\" from Band Leader…</string>
+    <string name="band_stage_exporting">Rendering WAV export…</string>
+    <string name="band_cancel">Cancel</string>
+    <string name="band_err_spotify_drm_only">\"%1$s\" plays via Spotify DRM only and has no local/extension audio file. Download it via an extension or tap Browse File to load an audio file.</string>
+    <string name="band_err_file_missing">Audio file not found on device.</string>
+    <string name="band_err_ai_model_missing">Download or import the HTDemucs ONNX model first.</string>
+    <string name="band_err_lan_host">Connect to Wi-Fi or enable Hotspot to host a Band Sync room.</string>
+
+    <!-- Stem Mixer & IEM -->
+    <string name="band_section_mixer">Stem &amp; Click Mixer (Personal IEM)</string>
+    <string name="band_mixer_note">Every band member controls their own faders independently without affecting others.</string>
+    <string name="band_stem_click">Click</string>
+    <string name="band_stem_drums">Drums</string>
+    <string name="band_stem_vocals">Vocals</string>
+    <string name="band_stem_bass">Bass</string>
+    <string name="band_stem_other">Instruments</string>
+    <string name="band_preset_full">Full Band</string>
+    <string name="band_preset_no_drums">No Drums</string>
+    <string name="band_preset_no_vocals">No Vocals</string>
+    <string name="band_preset_no_bass">No Bass</string>
+    <string name="band_preset_no_other">No Inst.</string>
+    <string name="band_preset_click_drums">Click + Drums</string>
+    <string name="band_iem_routing">IEM Output</string>
+    <string name="band_iem_stereo">Stereo</string>
+    <string name="band_iem_click_left">Click L / Music R</string>
+    <string name="band_iem_click_right">Music L / Click R</string>
+    <string name="band_replace_stem">Import custom stem file</string>
+
+    <!-- Separation Engine / AI ONNX Model -->
+    <string name="band_section_engine">Stem Separation Engine</string>
+    <string name="band_engine_dsp">Fast Offline (DSP)</string>
+    <string name="band_engine_ai">AI Neural (HTDemucs)</string>
+    <string name="band_ai_not_installed">Optional HTDemucs ONNX model (~166 MB) for studio-grade separation. Fast DSP works immediately offline without downloading.</string>
+    <string name="band_ai_installed">HTDemucs ONNX installed (%1$s MB). Tap AI Neural to separate tracks with neural quality.</string>
+    <string name="band_ai_download">Download AI Model (~166 MB)</string>
+    <string name="band_ai_import">Import .onnx</string>
+    <string name="band_ai_delete">Delete Model</string>
+    <string name="band_ai_reseparate">Re-separate Current Song</string>
+
+    <!-- Export Sheet -->
+    <string name="band_export_title">Export Audio (WAV)</string>
+    <string name="band_export_mix_only">Export Current Stem Mix</string>
+    <string name="band_export_mix_only_desc">Renders your active faders (e.g. drumless backing track) to WAV and opens Share.</string>
+    <string name="band_export_mix_click">Export Mix + Metronome Click</string>
+    <string name="band_export_mix_click_desc">Bakes the synced click track (and IEM L/R split if active) into WAV.</string>
+    <string name="band_export_all_stems">Save All 4 Stems to Download/Lobo/Band</string>
+    <string name="band_export_all_stems_desc">Exports drums.wav, vocals.wav, bass.wav, and other.wav individually.</string>
+    <string name="band_export_done">Exported: %1$s</string>
+    <string name="band_export_stems_done">Saved 4 stems in Download/Lobo/Band/%1$s</string>
+
+    <!-- Band Sync -->
+    <string name="band_section_sync">Band Sync (Wi-Fi / Hotspot)</string>
+    <string name="band_sync_idle_desc">Sync metronome click, count-in, and backing stems across every band member on the same Wi-Fi or Hotspot.</string>
+    <string name="band_sync_open">Open Band Sync</string>
+    <string name="band_sync_host_tab">Host Band</string>
+    <string name="band_sync_join_tab">Join Band</string>
+    <string name="band_sync_room_name">Band room name</string>
+    <string name="band_sync_your_name">Your name</string>
+    <string name="band_sync_role">Instrument / Role</string>
+    <string name="band_sync_start_host">Start Band Room</string>
+    <string name="band_sync_nearby">Nearby Band Rooms on Wi-Fi</string>
+    <string name="band_sync_scanning">Scanning local Wi-Fi / Hotspot…</string>
+    <string name="band_sync_manual">Or connect manually</string>
+    <string name="band_sync_host_ip">Host IP (e.g. 192.168.43.1)</string>
+    <string name="band_sync_port">Port</string>
+    <string name="band_sync_token">Token</string>
+    <string name="band_sync_join_btn">Join Room</string>
+    <string name="band_sync_leave">Leave Band Room</string>
+    <string name="band_sync_hosting_badge">HOST · %1$s · %2$d members</string>
+    <string name="band_sync_connected_badge">SYNCED · %1$s · %2$d ms</string>
+    <string name="band_sync_leader_only">Transport &amp; BPM are controlled by the Band Leader. Adjust your personal stem &amp; click mixer freely below.</string>
+    <string name="band_room_closed">Band room closed by host.</string>
+    <string name="band_sync_address_info">Address: %1$s:%2$d · Token: %3$s</string>
+</resources>

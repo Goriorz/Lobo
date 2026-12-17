@@ -173,9 +173,13 @@ fun MainBottomNavigation(navController: NavHostController) {
 /** The tabs, in the order an extension's look sets (`ui.order.nav`) or the app's own. */
 private val TabItems: List<Routes>
     get() {
-        val tabs = mapOf("home" to Routes.Home, "search" to Routes.Search, "library" to Routes.Library)
-        return com.music.spotui.extensions.ExtensionLook.navOrder?.mapNotNull { tabs[it] }?.takeIf { it.size == tabs.size }
-            ?: listOf(Routes.Home, Routes.Search, Routes.Library)
+        val tabs = mapOf("home" to Routes.Home, "search" to Routes.Search, "library" to Routes.Library, "band" to Routes.Band)
+        val ordered = com.music.spotui.extensions.ExtensionLook.navOrder?.mapNotNull { tabs[it] }
+        return if (ordered != null && ordered.size >= 3) {
+            if (Routes.Band in ordered) ordered else ordered + Routes.Band
+        } else {
+            listOf(Routes.Home, Routes.Search, Routes.Library, Routes.Band)
+        }
     }
 
 /** The tab shown (also on its sub-pages) and what a tap on a tab does; shared by the bar and the rail. */

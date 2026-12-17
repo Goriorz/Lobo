@@ -195,6 +195,8 @@ dependencies {
     implementation(project(":pass"))
     // Lobo Jam: hybrid Online WebSocket + LAN listen-together room engine & protocol.
     implementation(project(":jam"))
+    // Lobo Band: sample-accurate metronome, 4-stem DSP separation, WAV export, and Band Sync.
+    implementation(project(":band"))
     // The queue's drag and drop (Apache-2.0): the row carried stays in the list, auto-scroll at the edges.
     implementation("sh.calvin.reorderable:reorderable:3.1.0")
     // Jam: scan the invite QR code (Google code scanner, no camera permission).

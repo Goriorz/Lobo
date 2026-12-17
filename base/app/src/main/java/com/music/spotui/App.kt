@@ -49,6 +49,17 @@ fun App() {
 
     // "See the extensions" in the dialog a download shows when no download extension is installed.
     LaunchedEffect(Unit) { com.music.spotui.ui.components.DownloadAsk.openRoute.collect { r -> runCatching { navController.navigateSingleTop(r) } } }
+    // "Masukkan ke Lobo Band" from any track menu: close the player sheet and open the Band tab.
+    LaunchedEffect(Unit) {
+        com.music.spotui.band.LoboBandManager.openBandTabEvents.collect {
+            com.music.spotui.ui.navigation.PlayerSheet.close()
+            runCatching {
+                navController.navigate(com.music.spotui.ui.navigation.Routes.Band.route) {
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
 
     UpdatePrompt()
     // Upstream Revera Discord popup disabled for Lobo fork (upstream credits kept in AboutSheet).

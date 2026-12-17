@@ -324,6 +324,16 @@ fun ImmersiveSongOptionsSheet(
                 navController.navigate(com.music.spotui.ui.navigation.Routes.Equalizer.route)
             }
         }
+        if (!isRadio) {
+            ImmersiveSheetRow(
+                Icons.Rounded.GraphicEq,
+                stringResource(R.string.band_send_to_band),
+                tint = LocalImmersiveSheetTint.current.accent,
+            ) {
+                onDismiss()
+                com.music.spotui.band.LoboBandManager.sendSongToBand(song)
+            }
+        }
         ImmersiveSheetRow(Icons.Rounded.Share, stringResource(R.string.context_menu_share), enabled = hasId || isRadio) {
             // A station has no Spotify uri: shared as plain text, never through a Spotify Code.
             if (isRadio) com.music.spotui.radio.RadioPlayer.share(context)

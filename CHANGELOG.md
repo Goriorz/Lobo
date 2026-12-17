@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.3
+- Added **Lobo Band** bottom tab (**Metronome + 4-Stem Separator + Band Sync**), automatically matching the active **Classic** or **Immersive** (Liquid Glass / Frost) design style.
+- Added **"Send to Lobo Band" / "Masukkan ke Lobo Band"** inside every song's `...` options menu (Playlists, Albums, Search, Downloads, Player, and Local Files) plus in-tab library & device file picker.
+- Added sample-accurate PCM metronome (`Woodblock`, `Digital`, `Hi-Hat`, `Rimshot`, time signatures `4/4`–`7/8`, subdivisions `1/4`–`1/16`, count-in `Off / 1 / 2 bars`, tap tempo) locked to Lobo's bundled **Beat This! AI ONNX** beat grid & key detector.
+- Added built-in **Fast Offline 4-Stem DSP Separator** (`Drums`, `Vocals`, `Bass`, `Instruments`) plus optional on-demand **AI Neural HTDemucs ONNX** model download/import, custom external stem import, and **WAV export** (custom mix, mix + click, or all 4 stems).
+- Added **Band Sync (LAN Wi-Fi / Hotspot)** with mDNS auto-discovery, NTP-style millisecond-accurate count-in & playback sync, automatic host song transfer, and independent personal IEM stem & click mixers (including Stereo and Click L / Music R split routing).
+
 ## 1.0.0-beta.2
 - Completed full **Lobo** in-app rebranding across all locales (including Indonesian `app_name`, Welcome screen `brand_name`, Setup screens, Share card watermark, Android TV settings, and Wear OS), while keeping GPL-3.0 upstream credits.
 - Disabled upstream Revera Discord announcement popup on first launch and updated public downloads directory to `Download/Lobo` (with automatic fallback reading `Download/Revera`).

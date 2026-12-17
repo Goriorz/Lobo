@@ -56,6 +56,8 @@ object Graph {
         com.music.spotui.podcast.SponsorSkip.init()
         // Lobo Jam: hybrid Online + LAN listen-together session manager.
         com.music.spotui.jam.LoboJamManager.init(application)
+        // Lobo Band: metronome, 4-stem separator, and LAN band rehearsal sync manager.
+        com.music.spotui.band.LoboBandManager.init(application)
     }
 
     val api: Api by lazy { Api(app) }
