@@ -1,4 +1,12 @@
-# Lobo
+<p align="center">
+  <img src="docs/brand/lobo-logo-512.png" alt="Lobo logo" width="128">
+</p>
+
+<h1 align="center">Lobo</h1>
+
+<p align="center">
+  <a href="https://github.com/Goriorz/Lobo/releases"><b>Download Lobo APKs (ARMv8 / ARMv7 / Universal / TV)</b></a>
+</p>
 
 Lobo (`app.lobo.music`) is an independent GPL-3.0 community fork of [Revera](https://github.com/caruno-git/Revera) and [Myspoti / Orpheon](https://github.com/kota-zo/myspoti). Original credits and GPL-3.0 licensing notices are preserved (see [`FORK.md`](FORK.md) and [`LICENSE`](LICENSE)).
 
@@ -17,9 +25,10 @@ Lobo (`app.lobo.music`) is an independent GPL-3.0 community fork of [Revera](htt
 
 ## Get started
 
-1. Download the APK matching your device (`ARMv8` for 64-bit, `ARMv7` for 32-bit, or `universal` / `TV`) from [latest releases](https://revera.caruno.wtf/carunodev/Revera/releases/latest) (Android 10 or later).
+1. Download the APK matching your device (`ARMv8` for 64-bit, `ARMv7` for 32-bit, or `universal` / `TV`) from [Lobo Releases](https://github.com/Goriorz/Lobo/releases) (Android 10 or later).
 2. Configure your preferred audio sources, local folders, or extensions in Settings.
-3. For Obtainium, add `https://revera.caruno.wtf/carunodev/Revera` with override source **Forgejo (Codeberg)**.
+3. Open **Lobo Jam** from the player or Devices sheet to jam over local Wi-Fi/Hotspot (zero server) or Online (configure a relay URL from [`tools/jam-relay/`](tools/jam-relay/)).
+4. For Obtainium, add `https://github.com/Goriorz/Lobo` (enable **Include prereleases** for beta builds).
 
 ## Screenshots
 
@@ -43,17 +52,20 @@ Requirements: JDK 17+ and Android SDK (`compileSdk 37`).
 
 ```bash
 cd base
+./gradlew :jam:test :app:testDebugUnitTest
 ./gradlew assembleDebug
-./gradlew testDebugUnitTest
 ```
 
 ## Support
 
-Join the [Revera Discord](https://discord.gg/BkXrRARCMf). Bugs and requests: [Revera issues](https://github.com/caruno-git/Revera/issues).
-
-If you want to support development and hosting costs, you can donate via [DALink](https://dalink.to/revera_spotify).
+Report bugs and feature requests in [Lobo Issues](https://github.com/Goriorz/Lobo/issues).
 
 ## Credits
+
+### Upstream Projects
+
+- [Revera](https://github.com/caruno-git/Revera) (GPL-3.0) — upstream fork
+- [Myspoti / Orpheon](https://github.com/kota-zo/myspoti) (GPL-3.0) — original project
 
 ### Contributors
 
