@@ -819,7 +819,7 @@ object LoboBandManager {
         val ctx = Graph.app
         leaveBandRoom()
         setMyRoleLabel(roleLabel)
-        JamPreferences.displayName = displayName.trim().ifBlank { JamPreferences.displayName }
+        if (displayName.isNotBlank()) JamPreferences.setDisplayName(ctx, displayName)
 
         scope.launch {
             try {
@@ -886,7 +886,7 @@ object LoboBandManager {
         val ctx = Graph.app
         leaveBandRoom()
         setMyRoleLabel(roleLabel)
-        JamPreferences.displayName = displayName.trim().ifBlank { JamPreferences.displayName }
+        if (displayName.isNotBlank()) JamPreferences.setDisplayName(ctx, displayName)
 
         clockSync.reset()
         lastAppliedRevision = -1L

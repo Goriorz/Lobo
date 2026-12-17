@@ -65,7 +65,7 @@ object BandAudioDecoder {
             val f = OfflineStore.audioFile(off)
             if (f.isFile) return Uri.fromFile(f)
         }
-        val raw = song.uri.trim()
+        val raw = song.url.trim()
         if (raw.startsWith("content://") || raw.startsWith("file://")) {
             return Uri.parse(raw)
         }
