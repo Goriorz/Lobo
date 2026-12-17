@@ -101,7 +101,7 @@ private val ResolvingAmber = Color(0xFFFFB74D)
 fun LoboJamSheetHost() {
     val open by LoboJamManager.sheetOpen.collectAsState()
     if (open) {
-        LoboJamSheet(onDismiss = LoboJamManager::closeSheet)
+        LoboJamSheet(onDismiss = { LoboJamManager.closeSheet() })
     }
 }
 
