@@ -232,7 +232,7 @@ private fun PlayfulBottomDock(navController: NavHostController, currentRoute: St
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) {
-                                Haptics.tap()
+                                Haptics.click()
                                 PlayfulJuice.triggerShake(0.8f)
                                 if (currentRoute == tab.route) {
                                     TabReselect.emit(tab.route)
@@ -306,10 +306,10 @@ private fun PlayfulMiniPlayer() {
                         val dx = dragX.value
                         scope.launch {
                             if (dx < -130f) {
-                                Haptics.tap()
+                                Haptics.click()
                                 SongPlayer.next()
                             } else if (dx > 130f) {
-                                Haptics.tap()
+                                Haptics.click()
                                 SongPlayer.previous()
                             }
                             dragX.animateTo(0f, Playful.jellySpring())
@@ -343,7 +343,7 @@ private fun PlayfulMiniPlayer() {
                 .background(Playful.SunYellow)
                 .border(Playful.BorderWidth, Playful.Ink, shape)
                 .clickable {
-                    Haptics.tap()
+                    Haptics.click()
                     PlayerSheet.show()
                 }
                 .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -495,7 +495,7 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
             )
             LyricsApi.fetch(req)
         }.getOrNull()
-        lyricsLines = fetched?.lines?.map { it.startMs to it.text }.orEmpty()
+        lyricsLines = fetched?.lines?.map { it.timeMs to it.text }.orEmpty()
         lyricsLoading = false
     }
 
@@ -582,7 +582,7 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                 .background(m.bg)
                                 .border(if (selected) 2.5.dp else 1.5.dp, Playful.Ink, CircleShape)
                                 .clickable {
-                                    Haptics.tap()
+                                    Haptics.click()
                                     PlayfulJuice.setPlayerMood(context, m)
                                 },
                         )
@@ -675,10 +675,10 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                             val dx = cardDragX.value
                                             scope.launch {
                                                 if (dx < -130f) {
-                                                    Haptics.tap()
+                                                    Haptics.click()
                                                     SongPlayer.next()
                                                 } else if (dx > 130f) {
-                                                    Haptics.tap()
+                                                    Haptics.click()
                                                     SongPlayer.previous()
                                                 }
                                                 cardDragX.animateTo(0f, Playful.jellySpring())
@@ -736,7 +736,7 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
                                     ) {
-                                        Haptics.tap()
+                                        Haptics.click()
                                         scope.launch {
                                             cardWobble.animateTo(6f, tween(90))
                                             cardWobble.animateTo(0f, Playful.jellySpring())

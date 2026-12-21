@@ -50,12 +50,12 @@ class LoboDesktopServer(
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    val logoResolver = DesktopLogoResolver(dataDir)
-    val bandController = DesktopBandController(dataDir)
-    val browserManager = DesktopBrowserManager(dataDir, scope) {
+    val logoResolver: DesktopLogoResolver = DesktopLogoResolver(dataDir)
+    val bandController: DesktopBandController = DesktopBandController(dataDir)
+    val browserManager: DesktopBrowserManager = DesktopBrowserManager(dataDir, scope) {
         broadcastEvent("auth", authJson())
     }
-    val jamController = DesktopJamController(scope, { browserManager.api }) {
+    val jamController: DesktopJamController = DesktopJamController(scope, { browserManager.api }) {
         broadcastEvent("jam", jamController.snapshotJson())
     }
 
@@ -556,14 +556,14 @@ class LoboDesktopServer(
         sendJson(ex, 200, json)
     }
 
-    private fun healthJson() = JSONObject()
+    private fun healthJson(): JSONObject = JSONObject()
         .put("ok", true)
         .put("version", appVersion)
         .put("os", DesktopBrowserManager.osKind())
         .put("browser", browserManager.status.browserName ?: "")
         .put("hasPreviousSession", browserManager.hasPreviousSession())
 
-    private fun authJson() = JSONObject().apply {
+    private fun authJson(): JSONObject = JSONObject().apply {
         val s = browserManager.status
         put("state", s.state)
         put("browserName", s.browserName ?: "")
@@ -574,7 +574,7 @@ class LoboDesktopServer(
         put("hasPreviousSession", browserManager.hasPreviousSession())
     }
 
-    private fun statusJson() = JSONObject().apply {
+    private fun statusJson(): JSONObject = JSONObject().apply {
         put("version", appVersion)
         put("os", DesktopBrowserManager.osKind())
         put("auth", authJson())

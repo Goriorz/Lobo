@@ -81,13 +81,13 @@ class CurrentSongState constructor() {
         _songId.value = songId
         // Warm logo cache for the playing artist & album so tapping "Go to Artist/Album" paints instantly.
         runCatching {
-            val app = Graph.app
+            val ctx = Graph.app
             val primaryArtist = singer.substringBefore(',').trim()
             if (primaryArtist.isNotBlank()) {
-                com.music.spotui.data.api.ArtistLogoResolver.prefetch(app, app.myspoti.extensions.Artwork.ARTIST_LOGO, "", primaryArtist)
+                com.music.spotui.data.api.ArtistLogoResolver.prefetch(ctx, app.myspoti.extensions.Artwork.ARTIST_LOGO, "", primaryArtist)
             }
             if (album.isNotBlank()) {
-                com.music.spotui.data.api.ArtistLogoResolver.prefetch(app, app.myspoti.extensions.Artwork.ALBUM_LOGO, "", album, primaryArtist)
+                com.music.spotui.data.api.ArtistLogoResolver.prefetch(ctx, app.myspoti.extensions.Artwork.ALBUM_LOGO, "", album, primaryArtist)
             }
         }
     }

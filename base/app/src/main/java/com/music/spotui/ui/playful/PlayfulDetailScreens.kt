@@ -813,7 +813,7 @@ fun PlayfulSettingsScreen(navController: NavController) {
                                     .background(m.bg)
                                     .border(if (selected) 3.dp else 2.dp, Playful.Ink, CircleShape)
                                     .clickable {
-                                        Haptics.tap()
+                                        Haptics.click()
                                         PlayfulJuice.setPlayerMood(context, m)
                                     },
                             )
@@ -940,7 +940,7 @@ private fun ArcadeBlackPill(
             .background(Playful.Ink)
             .border(2.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
             .clickable {
-                Haptics.tap()
+                Haptics.click()
                 PlayfulJuice.triggerShake(1.05f)
                 onClick()
             }

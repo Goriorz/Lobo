@@ -203,6 +203,7 @@ object PlayfulJuice {
     /** Fires a crisp Balatro-style damped screen shake pulse! */
     fun triggerShake(intensity: Float = 1f) {
         if (screenShake == ShakeLevel.OFF) return
+        if (screenShake == ShakeLevel.WILD && intensity >= 1.0f) Haptics.thud()
         shakeStrength = intensity.coerceIn(0.35f, 2.2f)
         shakeDirection = if (shakeTick % 2 == 0) 1f else -1f
         shakeTick++
@@ -427,7 +428,7 @@ fun PlayfulCard(
                             interactionSource = interaction,
                             indication = null,
                         ) {
-                            Haptics.tap()
+                            Haptics.click()
                             PlayfulJuice.triggerShake(0.65f)
                             onClick()
                         }
@@ -494,7 +495,7 @@ fun PlayfulPillButton(
                 .background(containerColor)
                 .border(Playful.BorderWidth, Playful.Ink, shape)
                 .clickable(interactionSource = interaction, indication = null) {
-                    Haptics.tap()
+                    Haptics.click()
                     PlayfulJuice.triggerShake(1.0f)
                     onClick()
                 }
@@ -576,7 +577,7 @@ fun PlayfulIconButton(
                 .background(containerColor)
                 .border(Playful.BorderWidth, Playful.Ink, shape)
                 .clickable(interactionSource = interaction, indication = null) {
-                    Haptics.tap()
+                    Haptics.click()
                     PlayfulJuice.triggerShake(0.95f)
                     onClick()
                 },
@@ -678,7 +679,7 @@ fun PlayfulSegmentedSlider(
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     val frac = (offset.x / widthPx).coerceIn(0f, 1f)
-                    Haptics.tap()
+                    Haptics.click()
                     onValueChange(frac)
                     onValueChangeFinished()
                 }

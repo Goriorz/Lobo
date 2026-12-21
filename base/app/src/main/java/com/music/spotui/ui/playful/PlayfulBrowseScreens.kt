@@ -155,7 +155,7 @@ fun PlayfulHomeScreen(navController: NavController) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.clickable {
-                            Haptics.tap()
+                            Haptics.click()
                             PlayfulJuice.triggerShake(1.4f)
                         },
                     ) {
@@ -544,7 +544,7 @@ fun PlayfulSearchScreen(navController: NavController) {
                                 modifier = Modifier
                                     .size(22.dp)
                                     .clickable {
-                                        Haptics.tap()
+                                        Haptics.click()
                                         PlayfulJuice.triggerShake(0.7f)
                                         vm.search("")
                                     },
@@ -953,7 +953,7 @@ internal fun PlayfulChip(
             .background(if (selected) selectedColor else Playful.Card)
             .border(2.dp, Playful.Ink, RoundedCornerShape(50))
             .clickable {
-                Haptics.tap()
+                Haptics.click()
                 PlayfulJuice.triggerShake(0.6f)
                 onClick()
             }
@@ -1083,7 +1083,7 @@ internal fun PlayfulSongRow(
                     .size(34.dp)
                     .clip(CircleShape)
                     .clickable {
-                        Haptics.tap()
+                        Haptics.click()
                         PlayfulJuice.triggerShake(0.6f)
                         onMore()
                     },
