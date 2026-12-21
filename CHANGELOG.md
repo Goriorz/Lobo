@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0-beta.8
+- **Playful UI — Navigation & Tab Fixes:**
+  - Fixed bottom dock bug where opening an Artist, Playlist, or Album from **Your Library** snapped the active tab highlight back to **Home**.
+  - Added smart **1st-tap vs 2nd-tap tab navigation**: tapping another tab once switches straight to it; tapping the active tab a 2nd+ time pops back to that tab's root page, scrolls smoothly to top, and refreshes the tab (Home, Search, Library, and Band).
+- **Playful UI — Always-Visible Settings Back Button & Smooth Dropdowns:**
+  - Moved the Back button in **Playful Arcade Settings** to the top-left header (and added a clean Back bar inside **All Settings**) so it is never covered by the mini-player or bottom dock.
+  - Replaced tap-to-cycle buttons with liquid-spring expandable **Neo-Brutalist Dropdowns** for **UI Style**, **Screenshake**, **CRT Filter**, and **Player Mood** (plus a **3D Parallax** toggle).
+- **Playful UI — Fluid Tap-Origin Zoom Transitions ("Dive Into the Button"):**
+  - Opening any Artist, Album, Playlist, Settings, or Full Player now dynamically zooms **out of the exact button/card you tapped** while the previous screen zooms **into** it — and pressing Back pulls it cleanly right back into that button!
+  - Tab switches now glide directionally with elastic liquid spring physics.
+- **Playful UI — Multi-Layer 3D Depth Parallax (Android Gyro/Gravity Tilt + Scroll + Desktop Mouse):**
+  - Added real-time multi-layer 3D parallax so background doodles/gears, hard offset comic shadows, cards, artist headers, album decks (with live holographic tilt sheen!), and floating chrome pop out with true 3D depth as you tilt your phone, scroll, or move your mouse on Desktop.
+
 ## 1.0.0-beta.7
 - **New 3rd UI Look: Playful (Neo-Brutalist Pop-Arcade + Balatro Screen Shake + Animated CRT Filter) on Android & Desktop!**
   - Switch live anytime between **Classic**, **Immersive**, and **Playful** in Settings > Display (or the Look switcher on Desktop).

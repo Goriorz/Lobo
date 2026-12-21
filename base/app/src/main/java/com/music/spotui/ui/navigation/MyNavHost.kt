@@ -6,9 +6,12 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -423,30 +426,83 @@ private fun navPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTran
     else -> pageOut(toLeft = false)
 }
 
-private val PlayfulSpringEasing = CubicBezierEasing(0.22f, 1.28f, 0.36f, 1f)
+private val PlayfulSpringEasing = CubicBezierEasing(0.22f, 1.24f, 0.36f, 1f)
 
-private fun playfulNavEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
-    isTabSwitch(from, to) -> fadeIn(tween(180)) + slideInVertically(tween(240, easing = PlayfulSpringEasing)) { (it * 0.04f).toInt() }
-    to.isSheet() -> slideInVertically(tween(340, easing = PlayfulSpringEasing)) { it }
-    else -> slideInHorizontally(tween(320, easing = PlayfulSpringEasing)) { (it * 0.16f).toInt() } + fadeIn(tween(180))
+private fun playfulTabIndex(route: String?): Int = when (route) {
+    Routes.Home.route -> 0
+    Routes.Search.route -> 1
+    Routes.Library.route -> 2
+    Routes.Band.route -> 3
+    else -> -1
 }
 
-private fun playfulNavExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition = when {
-    isTabSwitch(from, to) -> fadeOut(tween(120))
-    to.isSheet() -> fadeOut(tween(durationMillis = 1, delayMillis = 320))
-    else -> slideOutHorizontally(tween(220, easing = Accelerate)) { -(it * 0.10f).toInt() } + fadeOut(tween(130))
+/**
+ * Playful dynamic container-zoom transitions:
+ * - Opening a detail page literally zooms **out of the exact tapped button/card** while the parent
+ *   screen zooms **into** that button, creating a seamless "diving inside the button" feel.
+ * - Navigating back sucks the detail screen right back into its origin button.
+ * - Tab switches glide smoothly in the exact directional order with liquid spring bounce.
+ */
+private fun playfulNavEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition {
+    val origin = com.music.spotui.ui.playful.PlayfulTransitionOrigin.current()
+    return when {
+        isTabSwitch(from, to) -> {
+            val dir = if (playfulTabIndex(to.destination.route) >= playfulTabIndex(from.destination.route)) 1 else -1
+            slideInHorizontally(spring(dampingRatio = 0.78f, stiffness = 360f)) { (it * 0.14f * dir).toInt() } +
+                scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.76f, stiffness = 350f)) +
+                fadeIn(tween(180))
+        }
+        to.isSheet() -> slideInVertically(spring(dampingRatio = 0.76f, stiffness = 340f)) { it } + fadeIn(tween(160))
+        else -> scaleIn(
+            initialScale = 0.24f,
+            transformOrigin = origin,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 300f),
+        ) + fadeIn(tween(190, easing = Decelerate))
+    }
 }
 
-private fun playfulNavPopEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
-    isTabSwitch(from, to) -> fadeIn(tween(180))
-    from.isSheet() -> EnterTransition.None
-    else -> slideInHorizontally(tween(300, easing = PlayfulSpringEasing)) { -(it * 0.14f).toInt() } + fadeIn(tween(170))
+private fun playfulNavExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition {
+    val origin = com.music.spotui.ui.playful.PlayfulTransitionOrigin.current()
+    return when {
+        isTabSwitch(from, to) -> {
+            val dir = if (playfulTabIndex(to.destination.route) >= playfulTabIndex(from.destination.route)) -1 else 1
+            slideOutHorizontally(tween(220, easing = Accelerate)) { (it * 0.10f * dir).toInt() } +
+                scaleOut(targetScale = 0.96f, animationSpec = tween(220)) +
+                fadeOut(tween(150))
+        }
+        to.isSheet() -> scaleOut(targetScale = 0.94f, animationSpec = tween(260)) + fadeOut(tween(durationMillis = 1, delayMillis = 320))
+        else -> scaleOut(
+            targetScale = 1.18f,
+            transformOrigin = origin,
+            animationSpec = tween(300, easing = Decelerate),
+        ) + fadeOut(tween(200, easing = Accelerate))
+    }
 }
 
-private fun playfulNavPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition = when {
-    isTabSwitch(from, to) -> fadeOut(tween(120))
-    from.isSheet() -> slideOutVertically(tween(240, easing = Accelerate)) { it }
-    else -> slideOutHorizontally(tween(220, easing = Accelerate)) { (it * 0.16f).toInt() } + fadeOut(tween(130))
+private fun playfulNavPopEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition {
+    val origin = com.music.spotui.ui.playful.PlayfulTransitionOrigin.current()
+    return when {
+        isTabSwitch(from, to) -> fadeIn(tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220))
+        from.isSheet() -> scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f))
+        else -> scaleIn(
+            initialScale = 1.16f,
+            transformOrigin = origin,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 330f),
+        ) + fadeIn(tween(210, easing = Decelerate))
+    }
+}
+
+private fun playfulNavPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition {
+    val origin = com.music.spotui.ui.playful.PlayfulTransitionOrigin.current()
+    return when {
+        isTabSwitch(from, to) -> fadeOut(tween(130))
+        from.isSheet() -> slideOutVertically(tween(240, easing = Accelerate)) { it } + fadeOut(tween(180))
+        else -> scaleOut(
+            targetScale = 0.24f,
+            transformOrigin = origin,
+            animationSpec = tween(250, easing = Accelerate),
+        ) + fadeOut(tween(200, easing = Accelerate))
+    }
 }
 
 /** A destination on an opaque background, so sliding pages never show through each other. */

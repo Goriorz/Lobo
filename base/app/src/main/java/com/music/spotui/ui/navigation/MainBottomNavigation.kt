@@ -68,16 +68,21 @@ object TabReselect {
     private val _search = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(
         extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
     )
+    private val _band = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+    )
 
     val home: kotlinx.coroutines.flow.SharedFlow<Unit> = _home
     val library: kotlinx.coroutines.flow.SharedFlow<Unit> = _library
     val search: kotlinx.coroutines.flow.SharedFlow<Unit> = _search
+    val band: kotlinx.coroutines.flow.SharedFlow<Unit> = _band
 
     fun emit(route: String) {
         when (route) {
             Routes.Home.route -> _home.tryEmit(Unit)
             Routes.Library.route -> _library.tryEmit(Unit)
             Routes.Search.route -> _search.tryEmit(Unit)
+            Routes.Band.route -> _band.tryEmit(Unit)
         }
     }
 }

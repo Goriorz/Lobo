@@ -11,8 +11,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -123,6 +129,7 @@ fun PlayfulShell(navController: NavHostController) {
     val backEntry by navController.currentBackStackEntryAsState()
     val route = backEntry?.destination?.route.orEmpty()
     val hideChrome = route == Routes.Player.route || route == Routes.Queue.route
+    val parallaxTilt = LocalPlayfulTilt.current
 
     Box(Modifier.fillMaxSize()) {
         if (!hideChrome) {
@@ -131,6 +138,10 @@ fun PlayfulShell(navController: NavHostController) {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .balatroShakeHost()
+                    .graphicsLayer {
+                        translationX = parallaxTilt.x * 3.5.dp.toPx()
+                        translationY = parallaxTilt.y * 2.5.dp.toPx()
+                    }
                     .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -162,12 +173,21 @@ private fun PlayfulBottomDock(navController: NavHostController, currentRoute: St
             PlayfulTab(Routes.Band.route, Routes.Band.labelRes, Icons.Rounded.GraphicEq, Playful.Lime),
         )
     }
-    val activeIdx = tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+    val tabRoutes = remember(tabs) { tabs.map { it.route }.toSet() }
+    // Persist the active root tab across sub-pages (Artist, Playlist, Album, Settings...) so
+    // opening an artist/playlist from Library NEVER falsely snaps the dock back to Home!
+    val selectedTab = rememberSaveable { mutableStateOf(Routes.Home.route) }
+    if (currentRoute in tabRoutes) {
+        selectedTab.value = currentRoute
+    }
+
+    val activeIdx = tabs.indexOfFirst { it.route == selectedTab.value }.coerceAtLeast(0)
     val blobColor by animateColorAsState(
         targetValue = tabs[activeIdx].accent,
         animationSpec = tween(260),
         label = "dockBlobColor",
     )
+    val parallaxTilt = LocalPlayfulTilt.current
 
     val shape = RoundedCornerShape(26.dp)
     Box(
@@ -175,11 +195,11 @@ private fun PlayfulBottomDock(navController: NavHostController, currentRoute: St
             .fillMaxWidth()
             .padding(end = 4.dp, bottom = 4.dp),
     ) {
-        // Hard ink shadow
+        // Hard ink shadow shifting opposite to tilt for 3D floating depth
         Box(
             Modifier
                 .matchParentSize()
-                .offset(x = 4.dp, y = 4.dp)
+                .offset(x = 4.dp - (parallaxTilt.x * 2.5f).dp, y = 4.dp - (parallaxTilt.y * 2.0f).dp)
                 .clip(shape)
                 .background(Playful.Ink),
         )
@@ -234,13 +254,24 @@ private fun PlayfulBottomDock(navController: NavHostController, currentRoute: St
                             ) {
                                 Haptics.click()
                                 PlayfulJuice.triggerShake(0.8f)
-                                if (currentRoute == tab.route) {
+                                if (tab.route == selectedTab.value) {
+                                    // 2nd+ tap on active tab: return to tab root page (if on a sub-page) AND refresh + scroll top!
+                                    if (currentRoute != tab.route) {
+                                        if (!navController.popBackStack(tab.route, inclusive = false)) {
+                                            navController.navigate(tab.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) { saveState = false }
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    }
                                     TabReselect.emit(tab.route)
                                 } else {
+                                    // 1st tap on another tab: switch directly to that tab cleanly!
+                                    selectedTab.value = tab.route
                                     navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                         launchSingleTop = true
-                                        restoreState = true
+                                        restoreState = tab.route != Routes.Home.route
                                     }
                                 }
                             },
@@ -431,8 +462,16 @@ private fun PlayfulPlayerOverlay(navController: NavHostController) {
 
     AnimatedVisibility(
         visible = isOpen,
-        enter = slideInVertically(spring(dampingRatio = 0.76f, stiffness = 360f)) { it } + fadeIn(tween(180)),
-        exit = slideOutVertically(tween(240)) { it } + fadeOut(tween(180)),
+        enter = scaleIn(
+            initialScale = 0.24f,
+            transformOrigin = TransformOrigin(0.5f, 0.88f),
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+        ) + slideInVertically(spring(dampingRatio = 0.76f, stiffness = 340f)) { (it * 0.28f).toInt() } + fadeIn(tween(170)),
+        exit = scaleOut(
+            targetScale = 0.24f,
+            transformOrigin = TransformOrigin(0.5f, 0.88f),
+            animationSpec = tween(230),
+        ) + slideOutVertically(tween(230)) { (it * 0.25f).toInt() } + fadeOut(tween(180)),
     ) {
         PlayfulPlayerContent(navController)
     }
@@ -664,6 +703,7 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                             animationSpec = Playful.liquidSpring(),
                             label = "deckSpread",
                         )
+                        val deckTilt = LocalPlayfulTilt.current
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -676,9 +716,11 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                             scope.launch {
                                                 if (dx < -130f) {
                                                     Haptics.click()
+                                                    PlayfulJuice.triggerShake(1.1f)
                                                     SongPlayer.next()
                                                 } else if (dx > 130f) {
                                                     Haptics.click()
+                                                    PlayfulJuice.triggerShake(1.1f)
                                                     SongPlayer.previous()
                                                 }
                                                 cardDragX.animateTo(0f, Playful.jellySpring())
@@ -694,12 +736,17 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                     )
                                 },
                         ) {
-                            // Back card 1 (Lime)
+                            // Back card 1 (Lime — deep Z layer shifting strongly opposite to phone tilt)
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        rotationZ = -7f * playSpread + cardDragX.value / 70f
+                                        translationX = -deckTilt.x * 16.dp.toPx()
+                                        translationY = -deckTilt.y * 14.dp.toPx()
+                                        rotationZ = -7f * playSpread + cardDragX.value / 70f - deckTilt.x * 4f
+                                        rotationY = deckTilt.x * 5f
+                                        rotationX = -deckTilt.y * 4f
+                                        cameraDistance = 12f * density
                                         scaleX = 0.94f
                                         scaleY = 0.94f
                                     }
@@ -707,12 +754,17 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                     .background(Playful.Lime)
                                     .border(Playful.BorderWidth, Playful.Ink, RoundedCornerShape(26.dp)),
                             )
-                            // Back card 2 (Sky / Pink)
+                            // Back card 2 (Sky — mid Z layer)
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        rotationZ = 6f * playSpread - cardDragX.value / 70f
+                                        translationX = -deckTilt.x * 7.dp.toPx()
+                                        translationY = -deckTilt.y * 6.dp.toPx()
+                                        rotationZ = 6f * playSpread - cardDragX.value / 70f + deckTilt.x * 3f
+                                        rotationY = deckTilt.x * 7f
+                                        rotationX = -deckTilt.y * 5.5f
+                                        cameraDistance = 12f * density
                                         scaleX = 0.96f
                                         scaleY = 0.96f
                                     }
@@ -720,13 +772,17 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                     .background(Playful.Sky)
                                     .border(Playful.BorderWidth, Playful.Ink, RoundedCornerShape(26.dp)),
                             )
-                            // Front Hero Album Cover Card
+                            // Front Hero Album Cover Card (Foreground 3D hologram pop + tilt sheen!)
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        translationX = cardDragX.value
+                                        translationX = cardDragX.value + deckTilt.x * 11.dp.toPx()
+                                        translationY = deckTilt.y * 9.dp.toPx()
                                         rotationZ = (cardDragX.value / 28f) + cardWobble.value
+                                        rotationY = deckTilt.x * 10.5f + (cardDragX.value / 35f)
+                                        rotationX = -deckTilt.y * 8.5f
+                                        cameraDistance = 11f * density
                                         val s = 0.95f + 0.05f * playSpread
                                         scaleX = s
                                         scaleY = s
@@ -737,6 +793,7 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                         indication = null,
                                     ) {
                                         Haptics.click()
+                                        PlayfulJuice.triggerShake(1.1f)
                                         scope.launch {
                                             cardWobble.animateTo(6f, tween(90))
                                             cardWobble.animateTo(0f, Playful.jellySpring())
@@ -746,22 +803,52 @@ private fun PlayfulPlayerContent(navController: NavHostController) {
                                 Box(
                                     Modifier
                                         .matchParentSize()
-                                        .offset(x = 5.dp, y = 5.dp)
+                                        .offset(x = 5.dp - (deckTilt.x * 4f).dp, y = 5.dp - (deckTilt.y * 4f).dp)
                                         .clip(RoundedCornerShape(26.dp))
                                         .background(Playful.Ink),
                                 )
-                                GlideImage(
-                                    model = cover,
-                                    contentDescription = title,
-                                    contentScale = ContentScale.Crop,
-                                    failure = placeholder(R.drawable.placeholder),
-                                    loading = placeholder(R.drawable.placeholder),
-                                    modifier = Modifier
+                                Box(
+                                    Modifier
                                         .fillMaxSize()
                                         .clip(RoundedCornerShape(26.dp))
                                         .background(Playful.Card)
                                         .border(3.dp, Playful.Ink, RoundedCornerShape(26.dp)),
-                                )
+                                ) {
+                                    GlideImage(
+                                        model = cover,
+                                        contentDescription = title,
+                                        contentScale = ContentScale.Crop,
+                                        failure = placeholder(R.drawable.placeholder),
+                                        loading = placeholder(R.drawable.placeholder),
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    // Subtle glossy 3D holographic light sheen moving with device tilt
+                                    val sheenAlpha = (kotlin.math.abs(deckTilt.x) + kotlin.math.abs(deckTilt.y)).coerceIn(0f, 1f) * 0.22f
+                                    if (sheenAlpha > 0.015f) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        colors = listOf(
+                                                            Color.Transparent,
+                                                            Color.White.copy(alpha = sheenAlpha),
+                                                            Playful.Sky.copy(alpha = sheenAlpha * 0.45f),
+                                                            Color.Transparent,
+                                                        ),
+                                                        start = androidx.compose.ui.geometry.Offset(
+                                                            x = (0.5f + deckTilt.x * 0.8f) * 400f,
+                                                            y = (0.2f + deckTilt.y * 0.8f) * 400f,
+                                                        ),
+                                                        end = androidx.compose.ui.geometry.Offset(
+                                                            x = (1.1f + deckTilt.x * 0.8f) * 600f,
+                                                            y = (1.1f + deckTilt.y * 0.8f) * 600f,
+                                                        ),
+                                                    ),
+                                                ),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

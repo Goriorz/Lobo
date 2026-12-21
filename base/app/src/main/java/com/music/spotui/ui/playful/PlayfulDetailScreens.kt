@@ -1,5 +1,12 @@
 package com.music.spotui.ui.playful
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,16 +30,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -204,6 +214,8 @@ private fun PlayfulArtistContent(
     }
 
     val songs = remember(overview.topTracks) { overview.topTracks.map { it.song } }
+    val listState = rememberLazyListState()
+    val parallaxTilt = LocalPlayfulTilt.current
     fun playAt(index: Int) {
         val s = songs.getOrNull(index) ?: return
         PlayfulJuice.triggerShake(1.25f)
@@ -213,23 +225,31 @@ private fun PlayfulArtistContent(
     }
 
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(top = 12.dp, bottom = PLAYFUL_DETAIL_BOTTOM),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
     ) {
-        // ── Banner + Overlapping Framed Avatar (Reference #3) ──
+        // ── Banner + Overlapping Framed Avatar with 3D Tilt & Scroll Parallax (Reference #3) ──
         item(key = "playful:artist:hero") {
+            val scrollY = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 360f
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             ) {
-                Box(Modifier.fillMaxWidth().height(190.dp)) {
-                    // Panoramic header card
+                Box(Modifier.fillMaxWidth().height(194.dp)) {
+                    // Panoramic header card (mid-back parallax layer)
                     PlayfulCard(
                         containerColor = Playful.Sky,
                         cornerRadius = 22.dp,
                         shadowOffset = 4.dp,
-                        modifier = Modifier.fillMaxWidth().height(152.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(152.dp)
+                            .graphicsLayer {
+                                translationY = scrollY * 0.22f
+                                translationX = -parallaxTilt.x * 5.dp.toPx()
+                            },
                     ) {
                         GlideImage(
                             model = overview.headerImage.ifBlank { overview.avatarImage },
@@ -249,17 +269,24 @@ private fun PlayfulArtistContent(
                         modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
                         onClick = { navController.navigateUp() },
                     )
-                    // Overlapping rounded square avatar centered at bottom
+                    // Overlapping rounded square avatar popping in foreground 3D layer!
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .size(86.dp)
+                            .size(88.dp)
+                            .graphicsLayer {
+                                translationX = parallaxTilt.x * 8.dp.toPx()
+                                translationY = parallaxTilt.y * 6.dp.toPx() - scrollY * 0.08f
+                                rotationY = parallaxTilt.x * 9f
+                                rotationX = -parallaxTilt.y * 7f
+                                cameraDistance = 12f * density
+                            }
                             .padding(end = 3.dp, bottom = 3.dp),
                     ) {
                         Box(
                             Modifier
                                 .matchParentSize()
-                                .offset(x = 3.dp, y = 3.dp)
+                                .offset(x = 3.dp - (parallaxTilt.x * 3f).dp, y = 3.dp - (parallaxTilt.y * 3f).dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Playful.Ink),
                         )
@@ -581,26 +608,54 @@ fun PlayfulContextScreen(navController: NavController, type: String, id: String)
                         }
                     }
 
-                    // ── Hero Framed Album/Playlist Cover + Tilted Card Peek ──
+                    // ── Hero Framed Album/Playlist Cover + 3D Parallax Tilted Card Peek ──
                     item(key = "playful:ctx:hero") {
+                        val coverTilt = LocalPlayfulTilt.current
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(216.dp)) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(220.dp)) {
                                 Box(
                                     Modifier
                                         .size(198.dp)
-                                        .graphicsLayer { rotationZ = -6f }
+                                        .graphicsLayer {
+                                            translationX = -coverTilt.x * 12.dp.toPx()
+                                            translationY = -coverTilt.y * 10.dp.toPx()
+                                            rotationZ = -6.5f - coverTilt.x * 3.5f
+                                            rotationY = coverTilt.x * 5f
+                                            cameraDistance = 12f * density
+                                        }
                                         .clip(RoundedCornerShape(22.dp))
                                         .background(Playful.Lime)
+                                        .border(2.5.dp, Playful.Ink, RoundedCornerShape(22.dp)),
+                                )
+                                Box(
+                                    Modifier
+                                        .size(200.dp)
+                                        .graphicsLayer {
+                                            translationX = -coverTilt.x * 5.dp.toPx()
+                                            translationY = -coverTilt.y * 4.dp.toPx()
+                                            rotationZ = 4.5f + coverTilt.x * 2.5f
+                                            cameraDistance = 12f * density
+                                        }
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(Playful.Sky)
                                         .border(2.5.dp, Playful.Ink, RoundedCornerShape(22.dp)),
                                 )
                                 PlayfulCard(
                                     containerColor = Playful.Card,
                                     cornerRadius = 22.dp,
                                     shadowOffset = 4.5.dp,
-                                    modifier = Modifier.size(204.dp),
+                                    modifier = Modifier
+                                        .size(204.dp)
+                                        .graphicsLayer {
+                                            translationX = coverTilt.x * 8.dp.toPx()
+                                            translationY = coverTilt.y * 6.dp.toPx()
+                                            rotationY = coverTilt.x * 9f
+                                            rotationX = -coverTilt.y * 7f
+                                            cameraDistance = 12f * density
+                                        },
                                 ) {
                                     GlideImage(
                                         model = page.coverUri,
@@ -684,32 +739,54 @@ fun PlayfulContextScreen(navController: NavController, type: String, id: String)
 
 // ──────────────────────────────────────────────────────────────
 // PLAYFUL ARCADE SETTINGS SCREEN (Direct homage to Reference #2!
-// Coral-Rose bg, spinning gears, yellow outlined "Settings" title,
-// glossy coral bars with chunky black pills for SCREENSHAKE, CRT,
-// UI LOOK, PLAYER MOOD, ARTIST LOGOS, LOBO JAM & ALL SETTINGS!)
+// Always-visible top-left Back button, spinning 3D parallax gears,
+// yellow outlined "Settings" title, and smooth Neo-Brutalist
+// DROPDOWNS for UI STYLE, SCREENSHAKE, CRT FILTER & PLAYER MOOD!)
 // ──────────────────────────────────────────────────────────────
+
+private data class ArcadeOption<T>(
+    val value: T,
+    val title: String,
+    val subtitle: String = "",
+    val swatch: Color? = null,
+)
 
 @Composable
 fun PlayfulSettingsScreen(navController: NavController) {
     val context = LocalContext.current
     var showFullSettings by remember { mutableStateOf(false) }
+    var expandedDropdown by remember { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) { PlayfulJuice.ensureLoaded(context) }
 
     if (showFullSettings) {
-        Box(Modifier.fillMaxSize()) {
-            SettingsScreen(navController)
-            PlayfulIconButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back to Arcade Settings",
-                size = 42.dp,
-                containerColor = Playful.SunYellow,
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Playful.ArcadeRose)
+                .statusBarsPadding(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 16.dp, bottom = 104.dp),
-                onClick = { showFullSettings = false },
-            )
+                    .fillMaxWidth()
+                    .background(Playful.ArcadeRose)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                PlayfulIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back to Arcade Settings",
+                    size = 42.dp,
+                    containerColor = Playful.SunYellow,
+                    onClick = { showFullSettings = false },
+                )
+                PlayfulPopTitle(text = "All Settings", fontSize = 24.sp, fillColor = Playful.SunYellow)
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                SettingsScreen(navController)
+            }
         }
         return
     }
@@ -718,6 +795,7 @@ fun PlayfulSettingsScreen(navController: NavController) {
     val shake = PlayfulJuice.screenShake
     val crt = PlayfulJuice.crtMode
     val mood = Playful.activeMood
+    val parallaxOn = PlayfulJuice.parallax3d
     val logosOn = EntityLogoPref.enabled
 
     Box(
@@ -725,104 +803,152 @@ fun PlayfulSettingsScreen(navController: NavController) {
             .fillMaxSize()
             .background(Playful.ArcadeRose),
     ) {
-        // Slowly spinning translucent white retro gears (Reference #2!)
+        // Slowly spinning translucent white retro gears with 3D tilt + scroll parallax!
         PlayfulBackgroundDoodles(
-            color = Color.White.copy(alpha = 0.22f),
+            color = Color.White.copy(alpha = 0.24f),
             gearPattern = true,
             active = true,
+            scrollOffsetPx = { listState.firstVisibleItemIndex * 140f + listState.firstVisibleItemScrollOffset },
         )
 
         LazyColumn(
-            contentPadding = PaddingValues(top = 18.dp, bottom = PLAYFUL_DETAIL_BOTTOM, start = 16.dp, end = 16.dp),
+            state = listState,
+            contentPadding = PaddingValues(top = 12.dp, bottom = PLAYFUL_DETAIL_BOTTOM, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
+            // ── Always-visible Top Bar with prominent Back Button + Comic Settings Title ──
             item(key = "arcade:settings:title") {
-                Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                ) {
+                    PlayfulIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        size = 44.dp,
+                        cornerRadius = 16.dp,
+                        containerColor = Playful.Card,
+                        onClick = { navController.navigateUp() },
+                    )
                     PlayfulPopTitle(
                         text = "Settings",
-                        fontSize = 36.sp,
+                        fontSize = 34.sp,
                         fillColor = Playful.SunYellow,
                         shadowColor = Playful.Ink,
                     )
+                    Spacer(Modifier.size(44.dp))
                 }
             }
 
-            // 1. UI LOOK (Classic / Immersive / Playful)
+            // 1. UI STYLE DROPDOWN (Playful / Immersive / Classic)
             item(key = "arcade:row:look") {
-                ArcadeSettingRow(
+                ArcadeDropdownRow(
                     icon = Icons.Rounded.Palette,
                     label = "UI STYLE",
-                ) {
-                    ArcadeBlackPill(
-                        text = "${currentLook.name} ▸",
-                        accentDot = Playful.SunYellow,
-                        onClick = {
-                            val all = Look.entries
-                            val next = all[(all.indexOf(currentLook) + 1) % all.size]
-                            LookPref.set(context, next)
-                        },
-                    )
-                }
+                    selectedLabel = when (currentLook) {
+                        Look.PLAYFUL -> "Playful"
+                        Look.IMMERSIVE -> "Immersive"
+                        Look.CLASSIC -> "Classic"
+                    },
+                    accentDot = Playful.SunYellow,
+                    expanded = expandedDropdown == "look",
+                    onToggle = { expandedDropdown = if (expandedDropdown == "look") null else "look" },
+                    options = listOf(
+                        ArcadeOption(Look.PLAYFUL, "Playful", "Neo-Brutalist pop · 3D Parallax · Shake · CRT", Playful.SunYellow),
+                        ArcadeOption(Look.IMMERSIVE, "Immersive", "Liquid Glass · Dynamic artwork mesh", Playful.Sky),
+                        ArcadeOption(Look.CLASSIC, "Classic", "Clean dark minimal layout", Playful.LoboMint),
+                    ),
+                    selectedValue = currentLook,
+                    onSelect = { chosen ->
+                        expandedDropdown = null
+                        LookPref.set(context, chosen)
+                    },
+                )
             }
 
-            // 2. BALATRO SCREENSHAKE (NORMAL / WILD / OFF — Reference #2!)
+            // 2. BALATRO SCREENSHAKE DROPDOWN (Normal / Wild / Off)
             item(key = "arcade:row:shake") {
-                ArcadeSettingRow(
+                ArcadeDropdownRow(
                     icon = Icons.Rounded.Vibration,
                     label = "SCREENSHAKE",
-                ) {
-                    ArcadeBlackPill(
-                        text = shake.label,
-                        accentDot = if (shake == PlayfulJuice.ShakeLevel.OFF) Color.Gray else Playful.Lime,
-                        onClick = { PlayfulJuice.cycleShakeLevel(context) },
-                    )
-                }
+                    selectedLabel = shake.label,
+                    accentDot = if (shake == PlayfulJuice.ShakeLevel.OFF) Color.Gray else Playful.Lime,
+                    expanded = expandedDropdown == "shake",
+                    onToggle = { expandedDropdown = if (expandedDropdown == "shake") null else "shake" },
+                    options = listOf(
+                        ArcadeOption(PlayfulJuice.ShakeLevel.NORMAL, "NORMAL", "Balanced Balatro-style punch on taps", Playful.Lime),
+                        ArcadeOption(PlayfulJuice.ShakeLevel.WILD, "WILD", "Extra-strong arcade shake + heavy rumble!", Playful.Coral),
+                        ArcadeOption(PlayfulJuice.ShakeLevel.OFF, "OFF", "No screen shake", Color.LightGray),
+                    ),
+                    selectedValue = shake,
+                    onSelect = { chosen ->
+                        expandedDropdown = null
+                        PlayfulJuice.setShakeLevel(context, chosen)
+                    },
+                )
             }
 
-            // 3. ANIMATED CRT FILTER (ON / ARCADE / OFF)
+            // 3. ANIMATED CRT FILTER DROPDOWN (On / Arcade / Off)
             item(key = "arcade:row:crt") {
-                ArcadeSettingRow(
+                ArcadeDropdownRow(
                     icon = Icons.Rounded.Tv,
                     label = "CRT FILTER",
+                    selectedLabel = crt.label,
+                    accentDot = if (crt == PlayfulJuice.CrtMode.OFF) Color.Gray else Playful.Sky,
+                    expanded = expandedDropdown == "crt",
+                    onToggle = { expandedDropdown = if (expandedDropdown == "crt") null else "crt" },
+                    options = listOf(
+                        ArcadeOption(PlayfulJuice.CrtMode.SUBTLE, "ON", "Crisp animated scanlines + rolling beam", Playful.Sky),
+                        ArcadeOption(PlayfulJuice.CrtMode.ARCADE, "ARCADE", "Bold retro CRT glow & chromatic shimmer", Playful.Pink),
+                        ArcadeOption(PlayfulJuice.CrtMode.OFF, "OFF", "Clean flat view without CRT lines", Color.LightGray),
+                    ),
+                    selectedValue = crt,
+                    onSelect = { chosen ->
+                        expandedDropdown = null
+                        PlayfulJuice.setCrtMode(context, chosen)
+                    },
+                )
+            }
+
+            // 4. PLAYER MOOD DROPDOWN (Sunburst / Pop Coral / Cream Pop / Arcade)
+            item(key = "arcade:row:mood") {
+                ArcadeDropdownRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    label = "PLAYER MOOD",
+                    selectedLabel = mood.label,
+                    accentDot = mood.bg,
+                    expanded = expandedDropdown == "mood",
+                    onToggle = { expandedDropdown = if (expandedDropdown == "mood") null else "mood" },
+                    options = Playful.PlayerMood.entries.map { m ->
+                        ArcadeOption(m, m.label, "Full-screen player palette", m.bg)
+                    },
+                    selectedValue = mood,
+                    onSelect = { chosen ->
+                        expandedDropdown = null
+                        PlayfulJuice.setPlayerMood(context, chosen)
+                    },
+                )
+            }
+
+            // 5. 3D PARALLAX DEPTH TOGGLE
+            item(key = "arcade:row:parallax") {
+                ArcadeSettingRow(
+                    icon = Icons.Rounded.Layers,
+                    label = "3D PARALLAX",
                 ) {
-                    ArcadeBlackPill(
-                        text = crt.label,
-                        accentDot = if (crt == PlayfulJuice.CrtMode.OFF) Color.Gray else Playful.Sky,
-                        onClick = { PlayfulJuice.cycleCrtMode(context) },
+                    PlayfulTogglePill(
+                        checked = parallaxOn,
+                        onCheckedChange = { PlayfulJuice.setParallax3d(context, it) },
                     )
                 }
             }
 
-            // 4. PLAYER MOOD COLOR PALETTE
-            item(key = "arcade:row:mood") {
-                ArcadeSettingRow(
-                    icon = Icons.Rounded.AutoAwesome,
-                    label = "PLAYER MOOD",
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Playful.PlayerMood.entries.forEach { m ->
-                            val selected = m == mood
-                            Box(
-                                Modifier
-                                    .size(if (selected) 28.dp else 22.dp)
-                                    .clip(CircleShape)
-                                    .background(m.bg)
-                                    .border(if (selected) 3.dp else 2.dp, Playful.Ink, CircleShape)
-                                    .clickable {
-                                        Haptics.click()
-                                        PlayfulJuice.setPlayerMood(context, m)
-                                    },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 5. OFFICIAL ARTIST & ALBUM LOGOS
+            // 6. OFFICIAL ARTIST & ALBUM LOGOS
             item(key = "arcade:row:logos") {
                 ArcadeSettingRow(
                     icon = Icons.Rounded.AutoAwesome,
@@ -835,7 +961,7 @@ fun PlayfulSettingsScreen(navController: NavController) {
                 }
             }
 
-            // 6. LOBO JAM
+            // 7. LOBO JAM
             item(key = "arcade:row:jam") {
                 ArcadeSettingRow(
                     icon = Icons.Rounded.Groups,
@@ -849,34 +975,201 @@ fun PlayfulSettingsScreen(navController: NavController) {
                 }
             }
 
-            // 7. ALL ADVANCED SETTINGS (Audio, Downloads, Extensions, Language, Updates, About)
+            // 8. ALL ADVANCED SETTINGS (Audio, Downloads, Extensions, Language, Updates, About)
             item(key = "arcade:row:all") {
                 ArcadeSettingRow(
                     icon = Icons.Rounded.Tune,
                     label = "ALL SETTINGS",
                 ) {
                     ArcadeBlackPill(
-                        text = "▸ ▸ ▸",
-                        accentDot = Playful.ArcadeRose,
+                        text = "OPEN ▸",
+                        accentDot = Playful.SunYellow,
                         onClick = { showFullSettings = true },
                     )
                 }
             }
         }
+    }
+}
 
-        // Floating back arrow bottom-left (just like Reference #2!)
-        PlayfulIconButton(
-            icon = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = "Back",
-            size = 46.dp,
-            cornerRadius = 23.dp,
-            containerColor = Playful.Card,
+/**
+ * Liquid-spring expandable Neo-Brutalist dropdown row for Arcade Settings:
+ * displays the current choice in a crisp black pill with a rotating chevron; tapping expands
+ * all choices smoothly inline with descriptions & color swatches.
+ */
+@Composable
+private fun <T> ArcadeDropdownRow(
+    icon: ImageVector,
+    label: String,
+    selectedLabel: String,
+    accentDot: Color,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    options: List<ArcadeOption<T>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit,
+) {
+    val chevronRot by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = Playful.liquidSpring(),
+        label = "dropdownChevron",
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.19f))
+            .border(1.8.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .navigationBarsPadding()
-                .padding(start = 16.dp, bottom = 104.dp),
-            onClick = { navController.navigateUp() },
-        )
+                .fillMaxWidth()
+                .clickable {
+                    Haptics.click()
+                    PlayfulJuice.triggerShake(0.75f)
+                    onToggle()
+                },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White)
+                        .border(2.dp, Playful.Ink, RoundedCornerShape(10.dp)),
+                ) {
+                    Icon(icon, contentDescription = null, tint = Playful.Ink, modifier = Modifier.size(19.dp))
+                }
+                Text(
+                    text = label,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Playful.Ink)
+                    .border(2.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(accentDot))
+                Text(
+                    text = selectedLabel,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.4.sp,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = chevronRot },
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(Playful.liquidSpring()) + fadeIn(tween(160)),
+            exit = shrinkVertically(tween(180)) + fadeOut(tween(130)),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Playful.Cream)
+                    .border(2.5.dp, Playful.Ink, RoundedCornerShape(14.dp))
+                    .padding(8.dp),
+            ) {
+                options.forEach { opt ->
+                    val isSelected = opt.value == selectedValue
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isSelected) Playful.Lime else Playful.Card)
+                            .border(
+                                width = if (isSelected) 2.2.dp else 1.5.dp,
+                                color = Playful.Ink,
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                            .clickable {
+                                Haptics.click()
+                                PlayfulJuice.triggerShake(1.0f)
+                                onSelect(opt.value)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            if (opt.swatch != null) {
+                                Box(
+                                    Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(opt.swatch)
+                                        .border(2.dp, Playful.Ink, CircleShape),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = opt.title,
+                                    color = Playful.Ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Black,
+                                )
+                                if (opt.subtitle.isNotBlank()) {
+                                    Text(
+                                        text = opt.subtitle,
+                                        color = Playful.MutedInk,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                        if (isSelected) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Playful.Ink),
+                            ) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Playful.Lime, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -1,6 +1,10 @@
 package com.music.spotui.ui.playful
 
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -39,7 +43,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,12 +63,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -125,6 +136,7 @@ object PlayfulJuice {
     private const val KEY_SHAKE = "shake_level"
     private const val KEY_CRT = "crt_mode"
     private const val KEY_MOOD = "player_mood"
+    private const val KEY_PARALLAX = "parallax_3d"
 
     enum class ShakeLevel(val label: String, val multiplier: Float) {
         OFF("OFF", 0f),
@@ -141,6 +153,8 @@ object PlayfulJuice {
     var screenShake by mutableStateOf(ShakeLevel.NORMAL)
         private set
     var crtMode by mutableStateOf(CrtMode.SUBTLE)
+        private set
+    var parallax3d by mutableStateOf(true)
         private set
 
     internal var shakeTick by mutableIntStateOf(0)
@@ -165,6 +179,14 @@ object PlayfulJuice {
         p.getString(KEY_MOOD, null)?.let { name ->
             runCatching { Playful.activeMood = Playful.PlayerMood.valueOf(name) }
         }
+        parallax3d = p.getBoolean(KEY_PARALLAX, true)
+    }
+
+    fun setParallax3d(context: Context, enabled: Boolean) {
+        parallax3d = enabled
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_PARALLAX, enabled).apply()
+        triggerShake(0.8f)
     }
 
     fun setShakeLevel(context: Context, level: ShakeLevel) {
@@ -208,6 +230,124 @@ object PlayfulJuice {
         shakeDirection = if (shakeTick % 2 == 0) 1f else -1f
         shakeTick++
     }
+}
+
+/**
+ * Tracks the exact screen position (`0..1` normalized) of the button or card just tapped so Playful
+ * page transitions can **zoom organically straight out of / back into that exact button** (like
+ * diving into the tapped card!).
+ */
+object PlayfulTransitionOrigin {
+    @Volatile var x: Float = 0.5f
+    @Volatile var y: Float = 0.5f
+    @Volatile var capturedAtMs: Long = 0L
+
+    fun capture(normX: Float, normY: Float) {
+        x = normX.coerceIn(0.08f, 0.92f)
+        y = normY.coerceIn(0.08f, 0.92f)
+        capturedAtMs = System.currentTimeMillis()
+    }
+
+    fun current(): TransformOrigin {
+        val fresh = System.currentTimeMillis() - capturedAtMs < 1_800L
+        return if (fresh) TransformOrigin(x, y) else TransformOrigin.Center
+    }
+}
+
+/** Smooth normalized device tilt (`-1f..1f` on X and Y) driving live 3D depth parallax. */
+@Immutable
+data class PlayfulTilt(val x: Float = 0f, val y: Float = 0f)
+
+val LocalPlayfulTilt = compositionLocalOf { PlayfulTilt() }
+
+/**
+ * Registers a single ultra-lightweight gravity/accelerometer listener for Playful 3D parallax.
+ * Auto-recenters slowly around the user's comfortable holding angle so tilting the phone in any
+ * posture creates instant, silky 3D pop-out depth between background, shadows, and foreground cards!
+ */
+@Composable
+fun rememberPlayfulTilt(enabled: Boolean): PlayfulTilt {
+    val context = LocalContext.current
+    val reduce = com.music.spotui.ui.look.rememberReduceMotion()
+    val active = enabled && !reduce && PlayfulJuice.parallax3d
+    var tilt by remember { mutableStateOf(PlayfulTilt()) }
+
+    DisposableEffect(context, active) {
+        if (!active) {
+            tilt = PlayfulTilt()
+            return@DisposableEffect onDispose { }
+        }
+        val sm = runCatching { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }.getOrNull()
+        val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (sm == null || sensor == null) {
+            tilt = PlayfulTilt()
+            return@DisposableEffect onDispose { }
+        }
+
+        var baseInit = false
+        var baseX = 0f
+        var baseY = 0f
+        var smoothX = 0f
+        var smoothY = 0f
+        var lastEmitNs = 0L
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val now = event.timestamp
+                if (now - lastEmitNs < 16_000_000L) return // ~60fps cap
+                lastEmitNs = now
+
+                val gx = (event.values.getOrNull(0) ?: 0f) / 9.81f
+                val gy = (event.values.getOrNull(1) ?: 0f) / 9.81f
+                if (!baseInit) {
+                    baseInit = true
+                    baseX = gx
+                    baseY = gy
+                } else {
+                    // Gently adapt baseline to comfortable holding posture
+                    baseX += (gx - baseX) * 0.012f
+                    baseY += (gy - baseY) * 0.012f
+                }
+
+                val targetX = (-(gx - baseX) * 2.8f).coerceIn(-1f, 1f)
+                val targetY = ((gy - baseY) * 2.8f).coerceIn(-1f, 1f)
+                smoothX += (targetX - smoothX) * 0.18f
+                smoothY += (targetY - smoothY) * 0.18f
+
+                if (kotlin.math.abs(smoothX - tilt.x) > 0.008f || kotlin.math.abs(smoothY - tilt.y) > 0.008f) {
+                    tilt = PlayfulTilt(smoothX, smoothY)
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        }
+
+        runCatching { sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME) }
+        onDispose {
+            runCatching { sm.unregisterListener(listener) }
+        }
+    }
+
+    return tilt
+}
+
+/** Tracks this composable's center in root coordinates so clicking it can launch a zoom-through transition! */
+@Composable
+internal fun rememberOriginTracker(): Pair<Modifier, () -> Unit> {
+    val metrics = LocalContext.current.resources.displayMetrics
+    val coords = remember { floatArrayOf(0.5f, 0.5f) }
+    val mod = Modifier.onGloballyPositioned { layout ->
+        val pos = layout.positionInRoot()
+        val cx = pos.x + layout.size.width * 0.5f
+        val cy = pos.y + layout.size.height * 0.5f
+        val w = metrics.widthPixels.coerceAtLeast(1).toFloat()
+        val h = metrics.heightPixels.coerceAtLeast(1).toFloat()
+        coords[0] = (cx / w).coerceIn(0.08f, 0.92f)
+        coords[1] = (cy / h).coerceIn(0.08f, 0.92f)
+    }
+    val fire: () -> Unit = { PlayfulTransitionOrigin.capture(coords[0], coords[1]) }
+    return mod to fire
 }
 
 /**
@@ -380,45 +520,53 @@ fun PlayfulCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val parallaxTilt = LocalPlayfulTilt.current
+    val (originMod, captureOrigin) = rememberOriginTracker()
     val shift by animateDpAsState(
         targetValue = if (pressed && onClick != null) shadowOffset * 0.85f else 0.dp,
         animationSpec = Playful.snapSpring(),
         label = "playfulCardShift",
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.975f else 1f,
+        targetValue = if (pressed && onClick != null) 0.96f else 1f,
         animationSpec = Playful.liquidSpring(),
         label = "playfulCardScale",
     )
-    val tilt by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) -1.1f else 0f,
+    val pressTilt by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) -1.3f else 0f,
         animationSpec = Playful.jellySpring(),
         label = "playfulCardTilt",
     )
     val shape = RoundedCornerShape(cornerRadius)
+    val shadowX = shadowOffset - (parallaxTilt.x * 3.0f).dp
+    val shadowY = shadowOffset - (parallaxTilt.y * 2.4f).dp
 
     Box(
         modifier = modifier
+            .then(originMod)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                rotationZ = tilt
+                rotationZ = pressTilt
+                rotationY = parallaxTilt.x * 4.2f
+                rotationX = -parallaxTilt.y * 3.4f
+                cameraDistance = 15f * density
             }
             .padding(end = shadowOffset, bottom = shadowOffset),
     ) {
-        // Hard solid comic offset shadow
+        // Hard solid comic offset shadow reacting in 3D parallax opposite to tilt!
         Box(
             Modifier
                 .matchParentSize()
-                .offset(x = shadowOffset, y = shadowOffset)
+                .offset(x = shadowX, y = shadowY)
                 .clip(shape)
                 .background(shadowColor),
         )
-        // Tactile foreground surface
+        // Tactile foreground surface elevated in 3D space
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset(x = shift, y = shift)
+                .offset(x = shift + (parallaxTilt.x * 1.6f).dp, y = shift + (parallaxTilt.y * 1.4f).dp)
                 .clip(shape)
                 .background(containerColor)
                 .border(borderWidth, borderColor, shape)
@@ -428,6 +576,7 @@ fun PlayfulCard(
                             interactionSource = interaction,
                             indication = null,
                         ) {
+                            captureOrigin()
                             Haptics.click()
                             PlayfulJuice.triggerShake(0.65f)
                             onClick()
@@ -453,13 +602,15 @@ fun PlayfulPillButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val parallaxTilt = LocalPlayfulTilt.current
+    val (originMod, captureOrigin) = rememberOriginTracker()
     val shift by animateDpAsState(
         targetValue = if (pressed) shadowOffset * 0.85f else 0.dp,
         animationSpec = Playful.snapSpring(),
         label = "pillShift",
     )
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
+        targetValue = if (pressed) 0.93f else 1f,
         animationSpec = Playful.liquidSpring(),
         label = "pillScale",
     )
@@ -469,20 +620,26 @@ fun PlayfulPillButton(
         label = "pillTilt",
     )
     val shape = RoundedCornerShape(cornerRadius)
+    val shadowX = shadowOffset - (parallaxTilt.x * 2.4f).dp
+    val shadowY = shadowOffset - (parallaxTilt.y * 2.0f).dp
 
     Box(
         modifier = modifier
+            .then(originMod)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 rotationZ = tilt
+                rotationY = parallaxTilt.x * 4.5f
+                rotationX = -parallaxTilt.y * 3.5f
+                cameraDistance = 14f * density
             }
             .padding(end = shadowOffset, bottom = shadowOffset),
     ) {
         Box(
             Modifier
                 .matchParentSize()
-                .offset(x = shadowOffset, y = shadowOffset)
+                .offset(x = shadowX, y = shadowY)
                 .clip(shape)
                 .background(Playful.Ink),
         )
@@ -490,11 +647,12 @@ fun PlayfulPillButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier
-                .offset(x = shift, y = shift)
+                .offset(x = shift + (parallaxTilt.x * 1.4f).dp, y = shift + (parallaxTilt.y * 1.2f).dp)
                 .clip(shape)
                 .background(containerColor)
                 .border(Playful.BorderWidth, Playful.Ink, shape)
                 .clickable(interactionSource = interaction, indication = null) {
+                    captureOrigin()
                     Haptics.click()
                     PlayfulJuice.triggerShake(1.0f)
                     onClick()
@@ -535,6 +693,8 @@ fun PlayfulIconButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val parallaxTilt = LocalPlayfulTilt.current
+    val (originMod, captureOrigin) = rememberOriginTracker()
     val shift by animateDpAsState(
         targetValue = if (pressed) shadowOffset * 0.9f else 0.dp,
         animationSpec = Playful.snapSpring(),
@@ -551,20 +711,26 @@ fun PlayfulIconButton(
         label = "iconTilt",
     )
     val shape = RoundedCornerShape(cornerRadius)
+    val shadowX = shadowOffset - (parallaxTilt.x * 2.2f).dp
+    val shadowY = shadowOffset - (parallaxTilt.y * 2.0f).dp
 
     Box(
         modifier = modifier
+            .then(originMod)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 rotationZ = tilt
+                rotationY = parallaxTilt.x * 5f
+                rotationX = -parallaxTilt.y * 4f
+                cameraDistance = 14f * density
             }
             .size(size + shadowOffset),
     ) {
         Box(
             Modifier
                 .size(size)
-                .offset(x = shadowOffset, y = shadowOffset)
+                .offset(x = shadowX, y = shadowY)
                 .clip(shape)
                 .background(Playful.Ink),
         )
@@ -572,11 +738,12 @@ fun PlayfulIconButton(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(size)
-                .offset(x = shift, y = shift)
+                .offset(x = shift + (parallaxTilt.x * 1.4f).dp, y = shift + (parallaxTilt.y * 1.2f).dp)
                 .clip(shape)
                 .background(containerColor)
                 .border(Playful.BorderWidth, Playful.Ink, shape)
                 .clickable(interactionSource = interaction, indication = null) {
+                    captureOrigin()
                     Haptics.click()
                     PlayfulJuice.triggerShake(0.95f)
                     onClick()
@@ -798,8 +965,9 @@ fun PlayfulEqualizerBars(
 }
 
 /**
- * Lightweight animated background doodles (4-point comic stars, rings, or gently spinning gears
- * like reference #2 & #3). Respects Reduce Motion automatically.
+ * Multi-layer 3D parallax animated background doodles (Far Back + Mid Back Z-layers reacting to
+ * both live phone tilt via [LocalPlayfulTilt] and list scroll via [scrollOffsetPx]).
+ * Respects Reduce Motion automatically.
  */
 @Composable
 fun PlayfulBackgroundDoodles(
@@ -807,8 +975,10 @@ fun PlayfulBackgroundDoodles(
     color: Color = Playful.Ink.copy(alpha = 0.08f),
     gearPattern: Boolean = false,
     active: Boolean = true,
+    scrollOffsetPx: () -> Float = { 0f },
 ) {
     val reduce = com.music.spotui.ui.look.rememberReduceMotion()
+    val tilt = LocalPlayfulTilt.current
     val inf = rememberInfiniteTransition(label = "doodles")
     val drift by inf.animateFloat(
         initialValue = -1f,
@@ -833,6 +1003,28 @@ fun PlayfulBackgroundDoodles(
         val h = size.height
         val dy = if (reduce) 0f else drift * 10.dp.toPx()
         val angle = if (reduce) 0f else spin
+        val scrollY = scrollOffsetPx()
+
+        // ── Layer 0 (Far Back 3D plane): huge translucent pop blobs / dot grid shifting deeply opposite to tilt ──
+        val farShiftX = -tilt.x * 26.dp.toPx()
+        val farShiftY = -tilt.y * 22.dp.toPx() - (scrollY * 0.14f)
+        val farColor = color.copy(alpha = (color.alpha * 0.65f).coerceIn(0.03f, 0.25f))
+        val farOrbs = listOf(
+            Triple(0.18f, 0.20f, 54.dp.toPx()),
+            Triple(0.84f, 0.44f, 68.dp.toPx()),
+            Triple(0.22f, 0.76f, 60.dp.toPx()),
+        )
+        farOrbs.forEachIndexed { idx, (fx, fy, rad) ->
+            val ox = w * fx + farShiftX
+            val rawOy = h * fy + farShiftY + (if (idx % 2 == 0) dy * 0.6f else -dy * 0.6f)
+            val oy = ((rawOy % (h + rad * 2f)) + (h + rad * 2f)) % (h + rad * 2f) - rad
+            drawCircle(color = farColor, radius = rad, center = Offset(ox, oy), style = Stroke(width = 3.5.dp.toPx()))
+            drawCircle(color = farColor.copy(alpha = farColor.alpha * 0.55f), radius = rad * 0.52f, center = Offset(ox, oy))
+        }
+
+        // ── Layer 1 (Mid Back 3D plane): comic sparkles, rings & spinning arcade gears ──
+        val midShiftX = -tilt.x * 14.dp.toPx()
+        val midShiftY = -tilt.y * 12.dp.toPx() - (scrollY * 0.34f)
 
         val points = listOf(
             Triple(0.12f, 0.14f, 1.0f),
@@ -846,8 +1038,10 @@ fun PlayfulBackgroundDoodles(
         )
 
         points.forEachIndexed { idx, (fx, fy, sc) ->
-            val cx = w * fx
-            val cy = h * fy + if (idx % 2 == 0) dy else -dy
+            val depthMul = if (idx % 2 == 0) 1.0f else 0.72f
+            val cx = w * fx + midShiftX * depthMul
+            val rawCy = h * fy + midShiftY * depthMul + if (idx % 2 == 0) dy else -dy
+            val cy = ((rawCy % (h + 80f)) + (h + 80f)) % (h + 80f) - 40f
             val r = 14.dp.toPx() * sc
             if (gearPattern) {
                 rotate(degrees = if (idx % 2 == 0) angle else -angle, pivot = Offset(cx, cy)) {

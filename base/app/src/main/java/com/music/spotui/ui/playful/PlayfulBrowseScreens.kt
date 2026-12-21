@@ -123,7 +123,10 @@ fun PlayfulHomeScreen(navController: NavController) {
 
     LaunchedEffect(Unit) { vm.refreshIfStale() }
     LaunchedEffect(Unit) {
-        TabReselect.home.collect { runCatching { listState.animateScrollToItem(0) } }
+        TabReselect.home.collect {
+            runCatching { listState.animateScrollToItem(0) }
+            vm.refresh()
+        }
     }
 
     Box(
@@ -131,7 +134,11 @@ fun PlayfulHomeScreen(navController: NavController) {
             .fillMaxSize()
             .background(Playful.Cream),
     ) {
-        PlayfulBackgroundDoodles(color = Playful.Ink.copy(alpha = 0.06f), gearPattern = false)
+        PlayfulBackgroundDoodles(
+            color = Playful.Ink.copy(alpha = 0.06f),
+            gearPattern = false,
+            scrollOffsetPx = { listState.firstVisibleItemIndex * 180f + listState.firstVisibleItemScrollOffset },
+        )
 
         LazyColumn(
             state = listState,
@@ -471,7 +478,10 @@ fun PlayfulSearchScreen(navController: NavController) {
     var menuSong by remember { mutableStateOf<SongsModel?>(null) }
 
     LaunchedEffect(Unit) {
-        TabReselect.search.collect { runCatching { listState.animateScrollToItem(0) } }
+        TabReselect.search.collect {
+            runCatching { listState.animateScrollToItem(0) }
+            if (vm.query.isNotBlank()) vm.retry()
+        }
     }
 
     menuSong?.let { sel ->
@@ -488,7 +498,11 @@ fun PlayfulSearchScreen(navController: NavController) {
             .fillMaxSize()
             .background(Playful.Cream),
     ) {
-        PlayfulBackgroundDoodles(color = Playful.Ink.copy(alpha = 0.06f), gearPattern = false)
+        PlayfulBackgroundDoodles(
+            color = Playful.Ink.copy(alpha = 0.06f),
+            gearPattern = false,
+            scrollOffsetPx = { listState.firstVisibleItemIndex * 160f + listState.firstVisibleItemScrollOffset },
+        )
 
         LazyColumn(
             state = listState,
@@ -778,7 +792,10 @@ fun PlayfulLibraryScreen(navController: NavController) {
     var filter by remember { mutableIntStateOf(0) } // 0=All, 1=Playlists, 2=Albums, 3=Artists
 
     LaunchedEffect(Unit) {
-        TabReselect.library.collect { runCatching { listState.animateScrollToItem(0) } }
+        TabReselect.library.collect {
+            runCatching { listState.animateScrollToItem(0) }
+            vm.refresh()
+        }
     }
 
     Box(
@@ -786,7 +803,11 @@ fun PlayfulLibraryScreen(navController: NavController) {
             .fillMaxSize()
             .background(Playful.Cream),
     ) {
-        PlayfulBackgroundDoodles(color = Playful.Ink.copy(alpha = 0.06f), gearPattern = false)
+        PlayfulBackgroundDoodles(
+            color = Playful.Ink.copy(alpha = 0.06f),
+            gearPattern = false,
+            scrollOffsetPx = { listState.firstVisibleItemIndex * 160f + listState.firstVisibleItemScrollOffset },
+        )
 
         LazyColumn(
             state = listState,

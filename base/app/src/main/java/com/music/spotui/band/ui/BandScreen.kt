@@ -119,6 +119,16 @@ fun ClassicBandScreen(navController: NavController) {
     var reloadToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val hasTrack = Graph.currentSongState.title.value.isNotBlank()
 
+    LaunchedEffect(Unit) {
+        com.music.spotui.ui.navigation.TabReselect.band.collect {
+            if (ui.bandTabMode == LoboBandManager.BandTabMode.KEROYOKAN_WEB) {
+                reloadToken++
+            } else {
+                runCatching { listState.animateScrollToItem(0) }
+            }
+        }
+    }
+
     BandScreenHost(
         tokens = tokens,
         onOpenLoboSearch = { navController.navigate(Routes.Search.route) { launchSingleTop = true } },
@@ -193,6 +203,16 @@ fun ImmersiveBandScreen(navController: NavController) {
     val listState = rememberLazyListState()
     var reloadToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val hasTrack = Graph.currentSongState.title.value.isNotBlank()
+
+    LaunchedEffect(Unit) {
+        com.music.spotui.ui.navigation.TabReselect.band.collect {
+            if (ui.bandTabMode == LoboBandManager.BandTabMode.KEROYOKAN_WEB) {
+                reloadToken++
+            } else {
+                runCatching { listState.animateScrollToItem(0) }
+            }
+        }
+    }
 
     BandScreenHost(
         tokens = tokens,
@@ -282,6 +302,16 @@ fun PlayfulBandScreen(navController: NavController) {
     val listState = rememberLazyListState()
     var reloadToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val hasTrack = Graph.currentSongState.title.value.isNotBlank()
+
+    LaunchedEffect(Unit) {
+        com.music.spotui.ui.navigation.TabReselect.band.collect {
+            if (ui.bandTabMode == LoboBandManager.BandTabMode.KEROYOKAN_WEB) {
+                reloadToken++
+            } else {
+                runCatching { listState.animateScrollToItem(0) }
+            }
+        }
+    }
 
     BandScreenHost(
         tokens = tokens,

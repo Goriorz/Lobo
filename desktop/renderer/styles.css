@@ -425,16 +425,36 @@ html[data-look="playful"] .modal-card {
   background: #ffffff;
   border: 2.5px solid #121419;
   border-radius: 18px;
-  box-shadow: 4px 4px 0 #121419;
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s;
+  box-shadow: calc(4px - var(--px, 0) * 3px) calc(4px - var(--py, 0) * 3px) 0 #121419;
+  transform: perspective(900px) rotateY(calc(var(--px, 0) * 3.2deg)) rotateX(calc(var(--py, 0) * -2.6deg));
+  transition: transform 0.24s cubic-bezier(0.22, 1.32, 0.36, 1), box-shadow 0.16s;
 }
 html[data-look="playful"] .card:hover {
-  transform: translate(-2px, -2px) rotate(-0.6deg);
-  box-shadow: 6px 6px 0 #121419;
+  transform: perspective(900px) translate(-2px, -3px) rotateY(calc(var(--px, 0) * 6deg)) rotateX(calc(var(--py, 0) * -5deg)) scale(1.025);
+  box-shadow: calc(7px - var(--px, 0) * 4px) calc(7px - var(--py, 0) * 4px) 0 #121419;
 }
 html[data-look="playful"] .card:active {
-  transform: translate(3px, 3px) scale(0.97);
+  transform: translate(3px, 3px) scale(0.96);
   box-shadow: 1px 1px 0 #121419;
+}
+html[data-look="playful"] .content-scroll {
+  background-image: radial-gradient(rgba(18, 20, 25, 0.085) 1.5px, transparent 1.5px);
+  background-size: 26px 26px;
+  background-position: calc(var(--px, 0) * -18px) calc(var(--py, 0) * -18px);
+}
+@keyframes playful-zoom-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+html[data-look="playful"] .content-scroll.playful-zooming > * {
+  transform-origin: var(--ox, 50%) var(--oy, 50%);
+  animation: playful-zoom-enter 320ms cubic-bezier(0.22, 1.26, 0.36, 1);
 }
 html[data-look="playful"] .track-row {
   background: #ffffff;
