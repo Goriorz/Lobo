@@ -270,6 +270,88 @@ fun ImmersiveBandScreen(navController: NavController) {
     }
 }
 
+/**
+ * **Playful Look** entry for the Band tab:
+ * Wraps live **`https://band.keroyokan.com`** and Offline Studio inside Lobo's warm Cream
+ * Neo-Brutalist chrome with thick crisp Ink borders and clearance for the Playful liquid dock.
+ */
+@Composable
+fun PlayfulBandScreen(navController: NavController) {
+    val tokens = rememberBandTokens(immersive = false, playful = true)
+    val ui by LoboBandManager.state.collectAsState()
+    val listState = rememberLazyListState()
+    var reloadToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val hasTrack = Graph.currentSongState.title.value.isNotBlank()
+
+    BandScreenHost(
+        tokens = tokens,
+        onOpenLoboSearch = { navController.navigate(Routes.Search.route) { launchSingleTop = true } },
+    ) { openSync, openPicker, openExport, browseAudio, importStem, importOnnx ->
+        if (ui.bandTabMode == LoboBandManager.BandTabMode.KEROYOKAN_WEB) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(com.music.spotui.ui.playful.Playful.Cream)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(bottom = if (hasTrack) 166.dp else 94.dp),
+            ) {
+                BandTopModeBar(
+                    tokens = tokens,
+                    ui = ui,
+                    onPickSong = openPicker,
+                    onReload = { reloadToken++ },
+                )
+                BandLiveBridgeBanner(tokens = tokens, ui = ui, onRefreshWeb = { reloadToken++ })
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .border(2.5.dp, com.music.spotui.ui.playful.Playful.Ink, RoundedCornerShape(20.dp)),
+                ) {
+                    KeroyokanBandWebView(
+                        tokens = tokens,
+                        reloadToken = reloadToken,
+                        libraryVersion = ui.keroyokanLibraryVersion,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        } else {
+            Box(Modifier.fillMaxSize().background(com.music.spotui.ui.playful.Playful.Cream)) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 172.dp, start = 16.dp, end = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                ) {
+                    item(key = "band:playful:mode") {
+                        BandTopModeBar(
+                            tokens = tokens,
+                            ui = ui,
+                            onPickSong = openPicker,
+                            onReload = { reloadToken++ },
+                            compactInset = false,
+                        )
+                    }
+                    bandScreenSections(
+                        tokens = tokens,
+                        horizontalPad = 0.dp,
+                        openSync = openSync,
+                        openPicker = openPicker,
+                        openExport = openExport,
+                        browseAudio = browseAudio,
+                        importStem = importStem,
+                        importOnnx = importOnnx,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun BandTopModeBar(
     tokens: BandVisualTokens,

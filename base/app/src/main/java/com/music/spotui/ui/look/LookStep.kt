@@ -62,21 +62,23 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
     val context = LocalContext.current
     val look = LocalLook.current
     val immersive = look == Look.IMMERSIVE
+    val playful = look == Look.PLAYFUL
     val reduceMotion = rememberReduceMotion()
     var paused by remember { mutableStateOf(false) }
     val clock = rememberDemoClock(running = !paused && !reduceMotion)
     val choose: (Look) -> Unit = { if (it != look) LookPref.set(context, it) }
     val family = if (immersive) ImmersiveSans else AppSans
-    val text = TextStyle(fontFamily = family, color = Color.White)
-    val dim = Color.White.copy(alpha = if (immersive) 0.72f else 1f)
-    val subtle = if (immersive) Color.White.copy(alpha = 0.7f) else Color(0xFFB3B3B3)
+    val primaryInk = if (playful) com.music.spotui.ui.playful.Playful.Ink else Color.White
+    val text = TextStyle(fontFamily = family, color = primaryInk)
+    val dim = primaryInk.copy(alpha = if (immersive || playful) 0.72f else 1f)
+    val subtle = if (playful) com.music.spotui.ui.playful.Playful.MutedInk else if (immersive) Color.White.copy(alpha = 0.7f) else Color(0xFFB3B3B3)
 
     Box(Modifier.fillMaxSize()) {
         Crossfade(look, animationSpec = tween(350), label = "lookBackdrop") {
-            if (it == Look.IMMERSIVE) {
-                MeshGradientBackground(cyclingMeshPalette(LookMeshPalettes), colorFadeMillis = MESH_CYCLE_MILLIS)
-            } else {
-                Box(Modifier.fillMaxSize().background(AppBackground))
+            when (it) {
+                Look.IMMERSIVE -> MeshGradientBackground(cyclingMeshPalette(LookMeshPalettes), colorFadeMillis = MESH_CYCLE_MILLIS)
+                Look.PLAYFUL -> Box(Modifier.fillMaxSize().background(com.music.spotui.ui.playful.Playful.Cream))
+                Look.CLASSIC -> Box(Modifier.fillMaxSize().background(AppBackground))
             }
         }
         Column(
@@ -111,10 +113,12 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
                             if (abs(dx) > viewConfiguration.touchSlop || abs(change.position.y - down.position.y) > viewConfiguration.touchSlop) moved = true
                             change.consume()
                         }
+                        val all = Look.entries
+                        val cur = all.indexOf(look)
                         when {
                             !moved -> paused = !paused
-                            dx < -swipe -> choose(Look.IMMERSIVE)
-                            dx > swipe -> choose(Look.CLASSIC)
+                            dx < -swipe -> choose(all[(cur + 1) % all.size])
+                            dx > swipe -> choose(all[(cur - 1 + all.size) % all.size])
                         }
                     }
                 })
@@ -126,9 +130,13 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
             )
             Button(
                 onClick = onNext,
-                shape = if (immersive) RoundedCornerShape(14.dp) else ButtonDefaults.shape,
+                shape = if (immersive || playful) RoundedCornerShape(14.dp) else ButtonDefaults.shape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (immersive) Color.White else AppAccent,
+                    containerColor = when {
+                        playful -> com.music.spotui.ui.playful.Playful.Lime
+                        immersive -> Color.White
+                        else -> AppAccent
+                    },
                     contentColor = Color.Black,
                 ),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -138,7 +146,7 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
             }
             if (offer != null) {
                 TextButton(onClick = offer.onKeep, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.look_offer_keep), color = Color.White, fontFamily = family, fontSize = 15.sp)
+                    Text(stringResource(R.string.look_offer_keep), color = primaryInk, fontFamily = family, fontSize = 15.sp)
                 }
                 Text(stringResource(R.string.look_offer_note), style = text, color = dim.copy(alpha = 0.6f), fontSize = 12.sp,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -147,18 +155,35 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
     }
 }
 
-private fun Look.nameRes() = if (this == Look.IMMERSIVE) R.string.look_immersive else R.string.look_classic
-private fun Look.detailRes() = if (this == Look.IMMERSIVE) R.string.look_immersive_detail else R.string.look_classic_detail
+private fun Look.nameRes() = when (this) {
+    Look.CLASSIC -> R.string.look_classic
+    Look.IMMERSIVE -> R.string.look_immersive
+    Look.PLAYFUL -> R.string.look_playful
+}
 
-/** "Classic | Immersive", each with a line on what it shows; drawn in the chosen look. */
+private fun Look.detailRes() = when (this) {
+    Look.CLASSIC -> R.string.look_classic_detail
+    Look.IMMERSIVE -> R.string.look_immersive_detail
+    Look.PLAYFUL -> R.string.look_playful_detail
+}
+
+/** "Classic | Immersive | Playful", each with a line on what it shows; drawn in the chosen look. */
 @Composable
 private fun LookSegments(look: Look, immersive: Boolean, family: androidx.compose.ui.text.font.FontFamily, choose: (Look) -> Unit) {
-    val outer = if (immersive) RoundedCornerShape(18.dp) else RoundedCornerShape(24.dp)
-    val inner = if (immersive) RoundedCornerShape(14.dp) else RoundedCornerShape(20.dp)
+    val playful = look == Look.PLAYFUL
+    val outer = if (immersive || playful) RoundedCornerShape(18.dp) else RoundedCornerShape(24.dp)
+    val inner = if (immersive || playful) RoundedCornerShape(14.dp) else RoundedCornerShape(20.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (immersive) Color.White.copy(alpha = 0.14f) else Color(0xFF242424), outer)
+            .background(
+                when {
+                    playful -> com.music.spotui.ui.playful.Playful.Card
+                    immersive -> Color.White.copy(alpha = 0.14f)
+                    else -> Color(0xFF242424)
+                },
+                outer,
+            )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -167,24 +192,25 @@ private fun LookSegments(look: Look, immersive: Boolean, family: androidx.compos
             val fill by animateColorAsState(
                 when {
                     !selected -> Color.Transparent
+                    playful -> com.music.spotui.ui.playful.Playful.SunYellow
                     immersive -> Color.White.copy(alpha = 0.92f)
                     else -> AppAccent
                 },
                 label = "segmentFill",
             )
-            val ink = if (selected) Color.Black else Color.White
+            val ink = if (selected || playful) Color.Black else Color.White
             Column(
                 Modifier
                     .weight(1f)
                     .background(fill, inner)
                     .clickable { choose(option) }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(stringResource(option.nameRes()), color = ink, fontFamily = family, fontSize = 15.sp,
-                    fontWeight = if (immersive) FontWeight.SemiBold else FontWeight.Bold)
-                Text(stringResource(option.detailRes()), color = ink.copy(alpha = 0.72f), fontFamily = family, fontSize = 11.sp,
-                    lineHeight = 14.sp, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
+                Text(stringResource(option.nameRes()), color = ink, fontFamily = family, fontSize = 13.sp,
+                    fontWeight = if (immersive) FontWeight.SemiBold else FontWeight.Bold, maxLines = 1)
+                Text(stringResource(option.detailRes()), color = ink.copy(alpha = 0.72f), fontFamily = family, fontSize = 10.sp,
+                    lineHeight = 13.sp, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
             }
         }
     }

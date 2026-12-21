@@ -81,6 +81,7 @@ class SearchViewModel constructor(private val repository: AppRepository = Graph.
         RecentSearches.get(query)?.let { cached ->
             _results.value = Response.Success(cached)
             _songs.value = Response.Success(cached.songs)
+            prefetchSearchLogos(cached)
             return
         }
         searchJob = viewModelScope.launch(Dispatchers.IO) {
@@ -90,7 +91,10 @@ class SearchViewModel constructor(private val repository: AppRepository = Graph.
                 // While the next results load, the last ones stay on screen.
                 val keep = result is Response.Loading && (_results.value as? Response.Success)?.data?.let { it != SearchResults() } == true
                 if (!keep) _results.value = result
-                if (result is Response.Success) last = result.data
+                if (result is Response.Success) {
+                    last = result.data
+                    prefetchSearchLogos(result.data)
+                }
                 // Keep the legacy songs flow in sync for any remaining consumers.
                 _songs.value = when (result) {
                     is Response.Success -> Response.Success(result.data.songs)
@@ -101,6 +105,28 @@ class SearchViewModel constructor(private val repository: AppRepository = Graph.
             // Only a search that ran to its end (not one cut by the next letter, nor an error) is remembered.
             last?.let { RecentSearches.put(query, it) }
         }
+    }
+
+    private fun prefetchSearchLogos(data: SearchResults) {
+        val requests = buildList {
+            for (artist in data.artists.take(5)) {
+                val uri = if (artist.id.contains(':')) artist.id else if (artist.id.isNotBlank()) "spotify:artist:${artist.id}" else ""
+                add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ARTIST_LOGO, uri, artist.name))
+            }
+            for (album in data.albums.take(4)) {
+                val uri = if (album.spotifyId.contains(':')) album.spotifyId else if (album.spotifyId.isNotBlank()) "spotify:album:${album.spotifyId}" else ""
+                add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ALBUM_LOGO, uri, album.name, album.artists))
+            }
+            for (song in data.songs.take(3)) {
+                val primaryArtist = song.singer.substringBefore(',').trim()
+                val primaryId = song.artistIds.firstOrNull().orEmpty()
+                val uri = if (primaryId.contains(':')) primaryId else if (primaryId.isNotBlank()) "spotify:artist:$primaryId" else ""
+                if (primaryArtist.isNotBlank()) {
+                    add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ARTIST_LOGO, uri, primaryArtist))
+                }
+            }
+        }
+        com.music.spotui.data.api.ArtistLogoResolver.prefetchAll(Graph.app, requests, maxItems = 8)
     }
 
     /** The last searches by their text, for a few minutes; shared by every instance. */

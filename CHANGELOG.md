@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0-beta.7
+- **New 3rd UI Look: Playful (Neo-Brutalist Pop-Arcade + Balatro Screen Shake + Animated CRT Filter) on Android & Desktop!**
+  - Switch live anytime between **Classic**, **Immersive**, and **Playful** in Settings > Display (or the Look switcher on Desktop).
+  - Features bold Neo-Brutalist cream/yellow/lime/coral cards with thick crisp ink borders, solid hard offset comic shadows, physical press-squish & tilt rebound, an elastic liquid gliding bottom dock, a jelly-swipeable mini-player, stacked tilted fanned album art in the full player with 4 live mood palettes, high-contrast ink sticker badges for Official Artist & Album Logos, and a Retro Arcade Settings screen with spinning gears.
+  - **Balatro-style Screen Shake**: punchy damped micro-shake + haptic feedback on button taps (`NORMAL` / `WILD` / `OFF` in Arcade Settings & Desktop toggle).
+  - **Animated CRT Retro Overlay**: drifting CRT scanlines, rolling luminous phosphor refresh beam, subtle RGB phosphor edge glow, and arcade vignette (`ON` / `ARCADE` / `OFF` in Arcade Settings & Desktop toggle).
+- **New: Lobo Desktop for Windows (`.exe` Setup & Portable) and macOS (`.dmg` Apple Silicon `arm64` & Intel `x64`)!**
+  - Self-contained native installer with bundled minimal JRE + Lobo's pure-JVM Kotlin engine (`:desktop-server` reusing `:api-spotify`, `:host-cdp`, `:jam`, `:band`) — no Java install or terminal flags required.
+  - Switchable **Immersive**, **Playful**, & **Classic** desktop UI, full Spotify Widevine playback via auto-launched Chrome/Edge/Brave, **automatic official artist & album logos**, Lyrics & Queue drawer, Global Media Keys, cross-device **Lobo Jam (Android ↔ Windows ↔ Mac)**, and live **BS-01 BANDSYNC (`band.keroyokan.com`)** Band tab with 4-stem WAV import.
+- **Newbie-Friendly 1-Tap Lobo Jam UI (Android Classic/Immersive/Playful + Desktop):**
+  - Replaced the technical form wall with a super clean **1-Tap Start Room** button, **Nearby Wi-Fi Rooms** highlighted right at the top, **Scan QR** + **1-Tap Paste & Join**, a compact editable name chip, a built-in 3-step guide, and collapsible advanced options (room name, Online relay, permissions).
+  - Prominent **Show QR / Share / Copy** buttons inside active rooms so inviting friends takes 1 tap.
+- **Much Faster Artist & Album Logos on Android (Zero-Flash Prefetch):**
+  - Switched `ArtistLogoResolver` from sequential waterfall to **parallel 3-source lookup** (TheAudioDB + Wikidata + Logopedia concurrently) and eliminated redundant Wikidata fallback round-trips when Spotify ID matched — cutting cold lookup time by 4–6×!
+  - Added proactive background **logo prefetching** as soon as artists & albums appear in **Search**, **Home**, **Library**, **Now Playing**, and **Artist pages** (popular releases & related artists), plus an in-memory decoded `ImageBitmap` LRU cache (`PageArtwork`) so logos appear **instantly on frame 0** when opening an artist or album (including on the Immersive loading header!).
+
 ## 1.0.0-beta.6
 - Added **automatic official artist, band & album logos** across both **Classic** and **Immersive** looks (e.g., Hindia, Sheila On 7, Tulus, Coldplay, Arctic Monkeys, Dewa 19, and thousands more) — showing the crisp logo prominently alongside the readable name and seamlessly falling back to standard text when no source exists.
 - Built-in zero-config multi-source resolver (**TheAudioDB**, **Wikidata / Wikimedia Commons** exact Spotify ID & verified entity lookup, and **Logopedia** music-verified lookup) with persistent disk caching, smart margin trimming, white/black canvas cleanup, and automatic dark-theme contrast normalization for black SVG/PNG wordmarks.

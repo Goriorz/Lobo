@@ -94,7 +94,20 @@ internal data class BandVisualTokens(
 )
 
 @Composable
-internal fun rememberBandTokens(immersive: Boolean): BandVisualTokens {
+internal fun rememberBandTokens(immersive: Boolean, playful: Boolean = false): BandVisualTokens {
+    if (playful) {
+        return BandVisualTokens(
+            immersive = false,
+            accent = com.music.spotui.ui.playful.Playful.Coral,
+            cardBg = com.music.spotui.ui.playful.Playful.Card,
+            subCardBg = com.music.spotui.ui.playful.Playful.Cream,
+            border = com.music.spotui.ui.playful.Playful.Ink,
+            text = com.music.spotui.ui.playful.Playful.Ink,
+            muted = com.music.spotui.ui.playful.Playful.MutedInk,
+            fontFamily = AppSans,
+            cardRadius = 18.dp,
+        )
+    }
     return if (immersive) {
         BandVisualTokens(
             immersive = true,

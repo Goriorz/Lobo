@@ -1,0 +1,231 @@
+# Builds and packages Lobo Desktop for Windows (.exe Setup & Portable) and macOS (.dmg arm64 & x64)
+# with a bundled self-contained jlink JRE + Lobo Kotlin JVM backend (no Java install required).
+name: Desktop
+
+on:
+  push:
+    branches: [master, main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Test and build Lobo desktop-server fat JAR
+        working-directory: base
+        run: ./gradlew :desktop-server:test :desktop-server:fatJar
+
+      - name: Upload desktop server JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: lobo-desktop-server-jar
+          path: base/desktop-server/build/libs/lobo-desktop-server.jar
+          retention-days: 7
+
+  package-windows:
+    needs: build-server
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download server JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: lobo-desktop-server-jar
+          path: desktop/runtime
+
+      - name: Build bundled Windows x64 JRE (jlink)
+        shell: pwsh
+        run: |
+          if (Test-Path desktop/runtime/jre) { Remove-Item -Recurse -Force desktop/runtime/jre }
+          & "$env:JAVA_HOME\bin\jlink.exe" `
+            --add-modules java.base,java.desktop,java.logging,java.naming,java.net.http,jdk.httpserver,jdk.crypto.ec,jdk.unsupported `
+            --strip-debug --no-man-pages --no-header-files --compress=2 `
+            --output desktop/runtime/jre
+
+      - name: Smoke test bundled Windows JRE and server JAR
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "desktop/runtime/jre/bin/java.exe" `
+            -ArgumentList "-Xmx256m","-Djava.awt.headless=true","-jar","desktop/runtime/lobo-desktop-server.jar","--port","0","--data-dir","desktop/smoke-data","--version","smoke" `
+            -RedirectStandardOutput "desktop/smoke.out" -RedirectStandardError "desktop/smoke.err" -PassThru -NoNewWindow
+          $ready = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Milliseconds 300
+            if ((Test-Path desktop/smoke.out) -and (Get-Content desktop/smoke.out -Raw) -match "LOBO_DESKTOP_READY port=(\d+)") {
+              $ready = $true
+              Write-Host "Smoke OK: port $($Matches[1])"
+              break
+            }
+          }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          if (-not $ready) {
+            Get-Content desktop/smoke.err -ErrorAction SilentlyContinue
+            throw "Bundled Windows JRE failed smoke test"
+          }
+          Remove-Item -Recurse -Force desktop/smoke-data,desktop/smoke.out,desktop/smoke.err -ErrorAction SilentlyContinue
+
+      - name: Generate Windows icons
+        run: |
+          python -m pip install --quiet pillow
+          python desktop/scripts/make_icons.py
+
+      - name: Sync version from Git tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('desktop/package.json','utf8'));p.version=process.argv[1];fs.writeFileSync('desktop/package.json',JSON.stringify(p,null,2)+'\n');" "$ver"
+
+      - name: Package Windows installers (.exe)
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis portable --x64
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: lobo-desktop-windows
+          path: desktop/dist/Lobo-Desktop-*-Windows-*.exe
+          retention-days: 14
+
+  package-macos:
+    needs: build-server
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download server JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: lobo-desktop-server-jar
+          path: desktop/runtime
+
+      - name: Build bundled macOS ${{ matrix.arch }} JRE (jlink)
+        run: |
+          rm -rf desktop/runtime/jre
+          "$JAVA_HOME/bin/jlink" \
+            --add-modules java.base,java.desktop,java.logging,java.naming,java.net.http,jdk.httpserver,jdk.crypto.ec,jdk.unsupported \
+            --strip-debug --no-man-pages --no-header-files --compress=2 \
+            --output desktop/runtime/jre
+
+      - name: Smoke test bundled macOS JRE and server JAR
+        run: |
+          desktop/runtime/jre/bin/java -Xmx256m -Djava.awt.headless=true -jar desktop/runtime/lobo-desktop-server.jar --port 0 --data-dir desktop/smoke-data --version smoke > desktop/smoke.out 2> desktop/smoke.err &
+          PID=$!
+          READY=0
+          for i in $(seq 1 30); do
+            sleep 0.3
+            if grep -q "LOBO_DESKTOP_READY port=" desktop/smoke.out; then
+              READY=1
+              cat desktop/smoke.out
+              break
+            fi
+          done
+          kill "$PID" 2>/dev/null || true
+          if [ "$READY" -ne 1 ]; then
+            cat desktop/smoke.err || true
+            exit 1
+          fi
+          rm -rf desktop/smoke-data desktop/smoke.out desktop/smoke.err
+
+      - name: Generate macOS ICNS icons
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 desktop/scripts/make_icons.py
+
+      - name: Sync version from Git tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('desktop/package.json','utf8'));p.version=process.argv[1];fs.writeFileSync('desktop/package.json',JSON.stringify(p,null,2)+'\n');" "$VER"
+
+      - name: Package macOS DMG (${{ matrix.arch }})
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --mac dmg --${{ matrix.arch }}
+
+      - name: Upload macOS DMG (${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: lobo-desktop-macos-${{ matrix.arch }}
+          path: desktop/dist/Lobo-Desktop-*-macOS-*.dmg
+          retention-days: 14
+
+  publish-desktop-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package-windows, package-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all Desktop installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: lobo-desktop-*
+          path: desktop-dist
+          merge-multiple: true
+
+      - name: Verify Desktop release files
+        run: |
+          ls -lh desktop-dist/
+          test -n "$(find desktop-dist -name '*.exe' -print -quit)"
+          test -n "$(find desktop-dist -name '*.dmg' -print -quit)"
+
+      - name: Attach Windows (.exe) & macOS (.dmg) to GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: desktop-dist/*
+          prerelease: ${{ contains(github.ref_name, '-') }}

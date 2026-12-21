@@ -45,7 +45,11 @@ import com.music.spotui.ui.theme.AppBackground
 @Composable
 fun WallpaperLayer() {
     val w = WallpaperPref.shown ?: return
-    val scrim = if (LookPref.look == Look.CLASSIC) AppBackground else Immersive.Page
+    val scrim = when (LookPref.look) {
+        Look.CLASSIC -> AppBackground
+        Look.IMMERSIVE -> Immersive.Page
+        Look.PLAYFUL -> com.music.spotui.ui.playful.Playful.Cream
+    }
     // A new wallpaper is a new player or picture, never the old one reused.
     key(w.source, w.video) {
         // Recorded for the Immersive look's glass and frost (a no-op in Classic): before the black, so it is in the recording.

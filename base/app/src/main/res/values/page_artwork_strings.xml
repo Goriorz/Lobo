@@ -13,4 +13,6 @@
     <string name="header_font_invalid">Could not import this font. Choose a valid TTF or OTF file up to 8 MB.</string>
     <string name="settings_entity_logos_title">Artist &amp; album logos</string>
     <string name="settings_entity_logos_detail">Show official artist, band, and album logos on pages when available</string>
+    <string name="look_playful">Playful</string>
+    <string name="look_playful_detail">Bold pop cards, liquid spring animations, interactive player</string>
 </resources>

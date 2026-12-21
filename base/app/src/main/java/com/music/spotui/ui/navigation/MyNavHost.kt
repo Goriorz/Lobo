@@ -58,6 +58,7 @@ fun MyNavHost(
     // The look (Settings > Display) is read through State objects: the graph builder and the
     // transitions keep the same lambdas, so a switch never rebuilds the graph (or the back stack).
     val immersiveState = androidx.compose.runtime.rememberUpdatedState(isImmersive())
+    val playfulState = androidx.compose.runtime.rememberUpdatedState(isPlayful())
     val reduceState = androidx.compose.runtime.rememberUpdatedState(com.music.spotui.ui.look.rememberReduceMotion())
 
     com.music.spotui.ui.components.ArtistChooserHost()
@@ -65,17 +66,46 @@ fun MyNavHost(
         navController = navHostController,
         startDestination = startDestination,
         modifier = modifier,
-        // Pages: a short shift with a fade-through, tabs fade in, the player and queue rise
-        // from the bottom (see navEnter). The fades put a page in an offscreen layer for
-        // their 0.1-0.2 s: the owner's call, a page change read as a hard block without them.
-        // The Immersive look pushes pages like a navigation stack (ImmersiveMotion.Pages).
-        enterTransition = { if (immersiveState.value) IPages.enter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else navEnter(initialState, targetState) },
-        exitTransition = { if (immersiveState.value) IPages.exit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else navExit(initialState, targetState) },
-        popEnterTransition = { if (immersiveState.value) IPages.popEnter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else navPopEnter(initialState, targetState) },
-        popExitTransition = { if (immersiveState.value) IPages.popExit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else navPopExit(initialState, targetState) },
+        // Pages: Classic uses Material shared axis, Immersive uses stack push, Playful uses liquid spring pop!
+        enterTransition = {
+            when {
+                immersiveState.value -> IPages.enter(reduceState.value)(this)
+                reduceState.value -> EnterTransition.None
+                playfulState.value -> playfulNavEnter(initialState, targetState)
+                else -> navEnter(initialState, targetState)
+            }
+        },
+        exitTransition = {
+            when {
+                immersiveState.value -> IPages.exit(reduceState.value)(this)
+                reduceState.value -> ExitTransition.None
+                playfulState.value -> playfulNavExit(initialState, targetState)
+                else -> navExit(initialState, targetState)
+            }
+        },
+        popEnterTransition = {
+            when {
+                immersiveState.value -> IPages.popEnter(reduceState.value)(this)
+                reduceState.value -> EnterTransition.None
+                playfulState.value -> playfulNavPopEnter(initialState, targetState)
+                else -> navPopEnter(initialState, targetState)
+            }
+        },
+        popExitTransition = {
+            when {
+                immersiveState.value -> IPages.popExit(reduceState.value)(this)
+                reduceState.value -> ExitTransition.None
+                playfulState.value -> playfulNavPopExit(initialState, targetState)
+                else -> navPopExit(initialState, targetState)
+            }
+        },
     ){
         page(Routes.Home.route){
-            if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveHomeScreen(navHostController) else HomeScreen(navHostController)
+            when {
+                isPlayful() -> com.music.spotui.ui.playful.PlayfulHomeScreen(navHostController)
+                isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveHomeScreen(navHostController)
+                else -> HomeScreen(navHostController)
+            }
         }
         page("ytmbrowse/{id}?params={params}&title={title}", arguments = listOf(
             androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.StringType },
@@ -87,13 +117,25 @@ fun MyNavHost(
                 entry.arguments?.getString("title").orEmpty())
         }
         page(Routes.Search.route){
-            if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveSearchScreen(navHostController) else SearchScreen(navHostController)
+            when {
+                isPlayful() -> com.music.spotui.ui.playful.PlayfulSearchScreen(navHostController)
+                isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveSearchScreen(navHostController)
+                else -> SearchScreen(navHostController)
+            }
         }
         page(Routes.Library.route) {
-            if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveLibraryScreen(navHostController) else LibraryScreen(navHostController)
+            when {
+                isPlayful() -> com.music.spotui.ui.playful.PlayfulLibraryScreen(navHostController)
+                isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveLibraryScreen(navHostController)
+                else -> LibraryScreen(navHostController)
+            }
         }
         page(Routes.Band.route) {
-            if (isImmersive()) com.music.spotui.band.ui.ImmersiveBandScreen(navHostController) else com.music.spotui.band.ui.ClassicBandScreen(navHostController)
+            when {
+                isPlayful() -> com.music.spotui.band.ui.PlayfulBandScreen(navHostController)
+                isImmersive() -> com.music.spotui.band.ui.ImmersiveBandScreen(navHostController)
+                else -> com.music.spotui.band.ui.ClassicBandScreen(navHostController)
+            }
         }
         // Older links to the player route open the player sheet over the page instead.
         page(Routes.Player.route){
@@ -160,12 +202,20 @@ fun MyNavHost(
         }
 
         page(Routes.Liked.route){
-            if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveContextScreen(navHostController, type = "liked", id = "") else ContextScreen(navHostController, type = "liked", id = "")
+            when {
+                isPlayful() -> com.music.spotui.ui.playful.PlayfulContextScreen(navHostController, type = "liked", id = "")
+                isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveContextScreen(navHostController, type = "liked", id = "")
+                else -> ContextScreen(navHostController, type = "liked", id = "")
+            }
         }
 
         // Settings: sound quality, downloads, data, display, language.
         page(Routes.Settings.route){
-            if (isImmersive()) com.music.spotui.ui.immersive.pages.ImmersiveSettingsScreen(navHostController) else com.music.spotui.ui.screens.SettingsScreen(navHostController)
+            when {
+                isPlayful() -> com.music.spotui.ui.playful.PlayfulSettingsScreen(navHostController)
+                isImmersive() -> com.music.spotui.ui.immersive.pages.ImmersiveSettingsScreen(navHostController)
+                else -> com.music.spotui.ui.screens.SettingsScreen(navHostController)
+            }
         }
 
         // Extensions: the Store and Installed tabs; one installed extension's page; a repository's extension before install.
@@ -211,7 +261,11 @@ fun MyNavHost(
             /* We check if it's not null */
             val albumId = navBackStackEntry.arguments?.getString("albumId").orEmpty()
             uId?.let { name ->
-                if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveAlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId) else AlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId)
+                when {
+                    isPlayful() -> com.music.spotui.ui.playful.PlayfulAlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId)
+                    isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveAlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId)
+                    else -> AlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId)
+                }
             }
         }
 
@@ -221,7 +275,13 @@ fun MyNavHost(
         ) { navBackStackEntry ->
             val pId = navBackStackEntry.arguments?.getString("pId")
             val name = navBackStackEntry.arguments?.getString("name").orEmpty()
-            pId?.let { if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveContextScreen(navHostController, type = "playlist", id = it) else ContextScreen(navHostController, type = "playlist", id = it) }
+            pId?.let {
+                when {
+                    isPlayful() -> com.music.spotui.ui.playful.PlayfulContextScreen(navHostController, type = "playlist", id = it)
+                    isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveContextScreen(navHostController, type = "playlist", id = it)
+                    else -> ContextScreen(navHostController, type = "playlist", id = it)
+                }
+            }
         }
 
         page(
@@ -295,7 +355,11 @@ fun MyNavHost(
             val artistId = navBackStackEntry.arguments?.getString("artistId").orEmpty()
             /* We check if it's not null */
             aId?.let { aid->
-                if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveArtistScreen(navHostController, aid, artistId) else ArtistScreen(navHostController, aid, artistId)
+                when {
+                    isPlayful() -> com.music.spotui.ui.playful.PlayfulArtistScreen(navHostController, aid, artistId)
+                    isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveArtistScreen(navHostController, aid, artistId)
+                    else -> ArtistScreen(navHostController, aid, artistId)
+                }
             }
         }
     }
@@ -359,6 +423,32 @@ private fun navPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTran
     else -> pageOut(toLeft = false)
 }
 
+private val PlayfulSpringEasing = CubicBezierEasing(0.22f, 1.28f, 0.36f, 1f)
+
+private fun playfulNavEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
+    isTabSwitch(from, to) -> fadeIn(tween(180)) + slideInVertically(tween(240, easing = PlayfulSpringEasing)) { (it * 0.04f).toInt() }
+    to.isSheet() -> slideInVertically(tween(340, easing = PlayfulSpringEasing)) { it }
+    else -> slideInHorizontally(tween(320, easing = PlayfulSpringEasing)) { (it * 0.16f).toInt() } + fadeIn(tween(180))
+}
+
+private fun playfulNavExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition = when {
+    isTabSwitch(from, to) -> fadeOut(tween(120))
+    to.isSheet() -> fadeOut(tween(durationMillis = 1, delayMillis = 320))
+    else -> slideOutHorizontally(tween(220, easing = Accelerate)) { -(it * 0.10f).toInt() } + fadeOut(tween(130))
+}
+
+private fun playfulNavPopEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
+    isTabSwitch(from, to) -> fadeIn(tween(180))
+    from.isSheet() -> EnterTransition.None
+    else -> slideInHorizontally(tween(300, easing = PlayfulSpringEasing)) { -(it * 0.14f).toInt() } + fadeIn(tween(170))
+}
+
+private fun playfulNavPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition = when {
+    isTabSwitch(from, to) -> fadeOut(tween(120))
+    from.isSheet() -> slideOutVertically(tween(240, easing = Accelerate)) { it }
+    else -> slideOutHorizontally(tween(220, easing = Accelerate)) { (it * 0.16f).toInt() } + fadeOut(tween(130))
+}
+
 /** A destination on an opaque background, so sliding pages never show through each other. */
 private fun NavGraphBuilder.page(
     route: String,
@@ -394,9 +484,14 @@ private fun NavGraphBuilder.page(
         // Every page sits on its page colour (Immersive: its black, Classic fallbacks too). With a
         // wallpaper the colour is only there while the page moves (sliding pages never show through
         // each other) and fades away once it has settled, so the wallpaper is behind it.
-        val pageCover = if (immersive) com.music.spotui.ui.immersive.Immersive.Page else AppBackground
+        val playful = isPlayful()
+        val pageCover = when {
+            immersive -> com.music.spotui.ui.immersive.Immersive.Page
+            playful -> com.music.spotui.ui.playful.Playful.Cream
+            else -> AppBackground
+        }
         val coverAlpha by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (com.music.spotui.data.preferences.WallpaperPref.active && settled.value) 0f else 1f,
+            targetValue = if (!playful && com.music.spotui.data.preferences.WallpaperPref.active && settled.value) 0f else 1f,
             animationSpec = androidx.compose.animation.core.tween(180),
             label = "wallpaperCover",
         )
@@ -432,3 +527,8 @@ val LocalPageSettled = androidx.compose.runtime.staticCompositionLocalOf<android
 @Composable
 internal fun isImmersive(): Boolean =
     com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.IMMERSIVE
+
+/** The Playful Neo-Brutalist look is on (Settings > Display, or the onboarding's look step). */
+@Composable
+internal fun isPlayful(): Boolean =
+    com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.PLAYFUL

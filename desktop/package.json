@@ -1,0 +1,88 @@
+{
+  "name": "lobo-desktop",
+  "productName": "Lobo",
+  "version": "1.0.0-beta.7",
+  "description": "Lobo Desktop Music Player for Windows and macOS — Spotify, Official Artist Logos, Lobo Jam & Live BS-01 BANDSYNC",
+  "license": "GPL-3.0-only",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "dist:mac:arm64": "electron-builder --mac dmg --arm64",
+    "dist:mac:x64": "electron-builder --mac dmg --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.lobo.desktop",
+    "productName": "Lobo",
+    "copyright": "Copyright © 2026 Goriorz & Lobo Contributors (GPL-3.0)",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build-resources"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "runtime",
+        "to": "runtime",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build-resources/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Lobo",
+      "artifactName": "Lobo-Desktop-${version}-Windows-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Lobo-Desktop-${version}-Windows-Portable.${ext}"
+    },
+    "mac": {
+      "icon": "build-resources/icon.icns",
+      "category": "public.app-category.music",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Lobo-Desktop-${version}-macOS-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "Lobo Desktop ${version}"
+    }
+  }
+}

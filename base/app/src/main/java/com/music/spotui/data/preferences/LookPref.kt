@@ -9,9 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** The two looks. [CLASSIC] is the default, so nothing changes for anyone who has not chosen. */
+/** The three looks: [CLASSIC], [IMMERSIVE], and [PLAYFUL] (neo-brutalist liquid pop UI). */
 enum class Look {
-    CLASSIC, IMMERSIVE;
+    CLASSIC, IMMERSIVE, PLAYFUL;
 
     companion object {
         fun of(name: String?): Look = entries.firstOrNull { it.name == name } ?: CLASSIC

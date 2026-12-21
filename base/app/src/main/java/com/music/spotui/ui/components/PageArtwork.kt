@@ -2,6 +2,7 @@ package com.music.spotui.ui.components
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -84,6 +85,28 @@ fun rememberPageArtwork(slot: String, uri: String, name: String, artist: String 
 
 private val artworkCacheLock = Mutex()
 
+/**
+ * In-memory LRU cache of already-decoded logo bitmaps so prefetched or previously visited
+ * artist/album logos render synchronously on frame 0 with zero text-to-logo flash.
+ */
+private val decodedLogoCache = object : LruCache<String, ImageBitmap>(48) {}
+
+private fun peekDecodedLogo(file: File): ImageBitmap? =
+    synchronized(decodedLogoCache) { decodedLogoCache.get(file.path) }
+
+private fun decodeAndCacheLogo(file: File): ImageBitmap? {
+    peekDecodedLogo(file)?.let { return it }
+    if (!file.isFile) return null
+    val bmp = runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull() ?: return null
+    synchronized(decodedLogoCache) { decodedLogoCache.put(file.path, bmp) }
+    return bmp
+}
+
+private val logoWarmHookInstalled: Boolean = run {
+    ArtistLogoResolver.onLogoCached = { file -> decodeAndCacheLogo(file) }
+    true
+}
+
 /** Download through the extension media transport, including DNS and redirect checks, with bounded storage. */
 private suspend fun loadArtwork(context: Context, url: String): File? = withContext(Dispatchers.IO) {
     artworkCacheLock.withLock {
@@ -143,16 +166,18 @@ fun PageArtworkTitle(
     showNameCaption: Boolean = true,
     fallback: @Composable () -> Unit,
 ) {
-    // Decode cached local PNG off the main thread so loading/decode failure never causes double text.
-    val decodedBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = logo?.path) {
+    // Ensure the background prefetch bitmap-warmer hook is registered.
+    val hookReady = logoWarmHookInstalled
+    val initialBitmap = remember(logo?.path, hookReady) {
+        logo?.let { peekDecodedLogo(it) }
+    }
+    // Decode cached local PNG off the main thread only on cold cache miss; warmed logos draw on frame 0.
+    val decodedBitmap by produceState<ImageBitmap?>(initialValue = initialBitmap, key1 = logo?.path) {
+        if (value != null && logo != null) return@produceState
         value = if (logo == null || !logo.isFile) {
             null
         } else {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    BitmapFactory.decodeFile(logo.path)?.asImageBitmap()
-                }.getOrNull()
-            }
+            withContext(Dispatchers.IO) { decodeAndCacheLogo(logo) }
         }
     }
 

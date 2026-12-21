@@ -13,4 +13,6 @@
     <string name="header_font_invalid">Tidak dapat mengimpor font ini. Pilih file TTF atau OTF yang valid hingga 8 MB.</string>
     <string name="settings_entity_logos_title">Logo artis &amp; album</string>
     <string name="settings_entity_logos_detail">Tampilkan logo resmi artis, band, dan album di halaman jika tersedia</string>
+    <string name="look_playful">Playful</string>
+    <string name="look_playful_detail">Kartu pop ceria, animasi liquid mulus, dan player interaktif</string>
 </resources>

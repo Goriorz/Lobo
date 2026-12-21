@@ -145,7 +145,7 @@ fun ImmersiveArtistScreen(navController: NavController, artistName: String, arti
         val window = com.music.spotui.ui.components.windowSize()
         val artHeight = (maxWidth / ARTIST_PHOTO_RATIO).coerceAtMost(maxHeight * if (window.large || window.shortAndWide) 0.45f else 0.6f)
         when (val state = overview) {
-            is Response.Loading -> ArtistLoading(navController, artistName, artHeight)
+            is Response.Loading -> ArtistLoading(navController, artistName, artistId, artHeight)
             is Response.Error -> Box(Modifier.fillMaxSize()) {
                 ImmersiveMessageState(
                     message = stringResource(R.string.page_load_failed),
@@ -162,8 +162,11 @@ fun ImmersiveArtistScreen(navController: NavController, artistName: String, arti
 
 /** The name is all the row that was tapped knew; the rest stands as shimmer. */
 @Composable
-private fun ArtistLoading(navController: NavController, artistName: String, artHeight: Dp) {
+private fun ArtistLoading(navController: NavController, artistName: String, artistId: String, artHeight: Dp) {
     val listState = rememberLazyListState()
+    val loadingUri = artistId.let { if (it.isBlank()) "" else if (it.contains(':')) it else "spotify:artist:$it" }
+    val loadingLogo = com.music.spotui.ui.components.rememberPageArtwork(
+        app.myspoti.extensions.Artwork.ARTIST_LOGO, loadingUri, artistName)
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -171,7 +174,7 @@ private fun ArtistLoading(navController: NavController, artistName: String, artH
             contentPadding = PaddingValues(bottom = Immersive.BottomChrome),
             modifier = Modifier.fillMaxSize().immersiveHazeSource(),
         ) {
-            item(key = "header") { ArtistNameHeader(name = artistName, artHeight = artHeight) }
+            item(key = "header") { ArtistNameHeader(name = artistName, artHeight = artHeight, logo = loadingLogo) }
             immersiveDetailSkeleton(isArtist = true)
         }
         ImmersiveTopBar(title = "", collapse = { 0f }, onBack = { navController.navigateUp() })
@@ -235,6 +238,19 @@ private fun ArtistOverviewContent(
     val originalHeader = overview.headerImage.ifBlank { overview.avatarImage }
     val artistHeader = com.music.spotui.ui.components.rememberPageArtwork(
         app.myspoti.extensions.Artwork.ARTIST_HEADER, artworkUri, displayName, originalUrl = originalHeader)
+    LaunchedEffect(overview.id) {
+        val next = buildList {
+            for (rel in overview.popularReleases.take(4)) {
+                val u = if (rel.spotifyId.contains(':')) rel.spotifyId else if (rel.spotifyId.isNotBlank()) "spotify:album:${rel.spotifyId}" else ""
+                add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ALBUM_LOGO, u, rel.name, displayName))
+            }
+            for (sim in overview.relatedArtists.take(4)) {
+                val u = if (sim.id.contains(':')) sim.id else if (sim.id.isNotBlank()) "spotify:artist:${sim.id}" else ""
+                add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ARTIST_LOGO, u, sim.name))
+            }
+        }
+        com.music.spotui.data.api.ArtistLogoResolver.prefetchAll(context, next, maxItems = 6)
+    }
 
 
     var menuSong by remember { mutableStateOf<SongsModel?>(null) }

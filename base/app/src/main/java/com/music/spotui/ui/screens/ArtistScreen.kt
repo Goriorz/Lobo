@@ -98,7 +98,12 @@ fun ArtistScreen(navController: NavController, artistName: String, artistId: Str
     val artistViewModel: ArtistViewModel = viewModel()
     val overview by artistViewModel.overview.collectAsState()
 
-    LaunchedEffect(artistName, artistId) { artistViewModel.loadArtistOverview(artistName, artistId) }
+    val context = LocalContext.current
+    LaunchedEffect(artistName, artistId) {
+        val prefetchUri = artistId.let { if (it.isBlank()) "" else if (it.contains(':')) it else "spotify:artist:$it" }
+        com.music.spotui.data.api.ArtistLogoResolver.prefetch(context, app.myspoti.extensions.Artwork.ARTIST_LOGO, prefetchUri, artistName)
+        artistViewModel.loadArtistOverview(artistName, artistId)
+    }
 
     Surface(
         color = com.music.spotui.ui.theme.PageFill,
@@ -147,6 +152,19 @@ private fun ArtistOverviewContent(
     val originalHeader = overview.headerImage.ifBlank { overview.avatarImage }
     val artistHeader = com.music.spotui.ui.components.rememberPageArtwork(
         app.myspoti.extensions.Artwork.ARTIST_HEADER, artworkUri, displayName, originalUrl = originalHeader)
+    LaunchedEffect(overview.id) {
+        val next = buildList {
+            for (rel in overview.popularReleases.take(4)) {
+                val u = if (rel.spotifyId.contains(':')) rel.spotifyId else if (rel.spotifyId.isNotBlank()) "spotify:album:${rel.spotifyId}" else ""
+                add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ALBUM_LOGO, u, rel.name, displayName))
+            }
+            for (sim in overview.relatedArtists.take(4)) {
+                val u = if (sim.id.contains(':')) sim.id else if (sim.id.isNotBlank()) "spotify:artist:${sim.id}" else ""
+                add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ARTIST_LOGO, u, sim.name))
+            }
+        }
+        com.music.spotui.data.api.ArtistLogoResolver.prefetchAll(context, next, maxItems = 6)
+    }
 
 
     var menuSong by remember { mutableStateOf<com.music.spotui.data.entity.SongsModel?>(null) }
@@ -787,7 +805,12 @@ fun ArtistReleasesScreen(navController: NavController, artistName: String, artis
     val artistViewModel: ArtistViewModel = viewModel()
     val overview by artistViewModel.overview.collectAsState()
 
-    LaunchedEffect(artistName, artistId) { artistViewModel.loadArtistOverview(artistName, artistId) }
+    val context = LocalContext.current
+    LaunchedEffect(artistName, artistId) {
+        val prefetchUri = artistId.let { if (it.isBlank()) "" else if (it.contains(':')) it else "spotify:artist:$it" }
+        com.music.spotui.data.api.ArtistLogoResolver.prefetch(context, app.myspoti.extensions.Artwork.ARTIST_LOGO, prefetchUri, artistName)
+        artistViewModel.loadArtistOverview(artistName, artistId)
+    }
 
     Surface(
         color = com.music.spotui.ui.theme.PageFill,

@@ -148,10 +148,36 @@ class HomeViewModel constructor(private val repository: AppRepository = Graph.re
                 repository.provideHomeFeed(f).collect { feed ->
                     if (version != requestVersion) return@collect
                     if (previous == null || feed is Response.Success) _home.value = feed
-                    if (feed is Response.Success) fetchedAt = System.currentTimeMillis()
+                    if (feed is Response.Success) {
+                        fetchedAt = System.currentTimeMillis()
+                        prefetchHomeLogos(feed.data)
+                    }
                     if (previous != null && feed is Response.Error) _moreError.value = true
                 }
             } finally { if (version == requestVersion) _refreshing.value = false }
         }
+    }
+
+    private fun prefetchHomeLogos(feed: HomeFeedModel) {
+        val requests = buildList {
+            for (section in feed.sections) {
+                for (item in section.items) {
+                    when (item) {
+                        is com.music.spotui.data.entity.HomeItem.Artist -> {
+                            val uri = if (item.id.contains(':')) item.id else if (item.id.isNotBlank()) "spotify:artist:${item.id}" else ""
+                            add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ARTIST_LOGO, uri, item.name))
+                        }
+                        is com.music.spotui.data.entity.HomeItem.Album -> {
+                            val uri = if (item.id.contains(':')) item.id else if (item.id.isNotBlank()) "spotify:album:${item.id}" else ""
+                            add(com.music.spotui.data.api.ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ALBUM_LOGO, uri, item.name, item.artists.ifBlank { item.subtitle }))
+                        }
+                        else -> {}
+                    }
+                    if (size >= 10) break
+                }
+                if (size >= 10) break
+            }
+        }
+        com.music.spotui.data.api.ArtistLogoResolver.prefetchAll(Graph.app, requests, maxItems = 8)
     }
 }

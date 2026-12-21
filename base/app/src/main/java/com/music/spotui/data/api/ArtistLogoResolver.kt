@@ -3,10 +3,18 @@ package com.music.spotui.data.api
 import android.content.Context
 import app.myspoti.extensions.Artwork
 import com.music.spotui.data.DataSaver
+import com.music.spotui.data.preferences.EntityLogoPref
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -76,6 +84,55 @@ object ArtistLogoResolver {
     private val memoryCache = ConcurrentHashMap<String, MemEntry>()
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<File?>>()
     private val diskLock = Mutex()
+    private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val prefetchPermits = Semaphore(4)
+
+    /** Optional hook invoked right after a logo file is cached so UI can warm its decoded bitmap cache. */
+    @Volatile
+    var onLogoCached: ((File) -> Unit)? = null
+
+    data class PrefetchRequest(
+        val slot: String,
+        val uri: String,
+        val name: String,
+        val artist: String = "",
+    )
+
+    /**
+     * Proactively resolves and caches artist/album logos in the background (e.g., as soon as
+     * search results, home shelves, or related artists appear on screen) so opening the page
+     * displays the logo instantaneously on frame 0 with no text-to-logo flash.
+     */
+    fun prefetch(context: Context, slot: String, uri: String, name: String, artist: String = "") {
+        val appContext = context.applicationContext
+        if (!EntityLogoPref.enabled || DataSaver.active) return
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) return
+        val cached = peekCached(appContext, slot, uri, trimmed, artist)
+        if (cached != null) {
+            prefetchScope.launch { runCatching { onLogoCached?.invoke(cached) } }
+            return
+        }
+        prefetchScope.launch {
+            prefetchPermits.withPermit {
+                val file = runCatching { resolve(appContext, slot, uri, trimmed, artist) }.getOrNull()
+                if (file != null) runCatching { onLogoCached?.invoke(file) }
+            }
+        }
+    }
+
+    fun prefetchAll(context: Context, items: List<PrefetchRequest>, maxItems: Int = 8) {
+        if (items.isEmpty() || !EntityLogoPref.enabled || DataSaver.active) return
+        val seen = HashSet<String>()
+        var count = 0
+        for (item in items) {
+            if (count >= maxItems) break
+            val norm = "${item.slot}|${normalizeTitle(item.name)}"
+            if (item.name.isBlank() || !seen.add(norm)) continue
+            count++
+            prefetch(context, item.slot, item.uri, item.name, item.artist)
+        }
+    }
 
     /** Fast non-blocking check so cached logos paint on frame 0 without a text flash. */
     fun peekCached(context: Context, slot: String, uri: String, name: String, artist: String = ""): File? {
@@ -167,60 +224,89 @@ object ArtistLogoResolver {
         name: String,
         artist: String,
         key: String,
-    ): File? {
-        var anyNetworkSuccess = false
-        val candidates = mutableListOf<Pair<String, Boolean>>() // url to allowOpaque
+    ): File? = coroutineScope {
+        val anyNetworkSuccess = java.util.concurrent.atomic.AtomicBoolean(false)
+        val markOnline: () -> Unit = { anyNetworkSuccess.set(true) }
 
         if (kind == Kind.ARTIST) {
-            // Tier 1: TheAudioDB (curated music-player transparent PNG wordmarks).
-            val tadbJson = getText("https://www.theaudiodb.com/api/v1/json/123/search.php?s=${urlEncode(name)}")
-            if (tadbJson != null) {
-                anyNetworkSuccess = true
-                parseTheAudioDbArtistLogo(tadbJson, name)?.let { url ->
-                    downloadAndStore(context, key, url, allowOpaque = true)?.let { return it }
+            // Fire all 3 metadata providers in parallel so cold lookups finish in ~300-600ms
+            // instead of waiting sequentially for 2+ seconds.
+            val tadbDeferred = async(Dispatchers.IO) {
+                val json = getText("https://www.theaudiodb.com/api/v1/json/123/search.php?s=${urlEncode(name)}")
+                if (json != null) {
+                    markOnline()
+                    parseTheAudioDbArtistLogo(json, name)
+                } else null
+            }
+            val wdDeferred = async(Dispatchers.IO) {
+                resolveWikidata(kind, uri, name, artist, markOnline)
+            }
+            val logoDeferred = async(Dispatchers.IO) {
+                resolveLogopediaUrls(kind, name, artist, markOnline)
+            }
+
+            // Tier 1: TheAudioDB (curated transparent PNG wordmarks)
+            tadbDeferred.await()?.let { url ->
+                downloadAndStore(context, key, url, allowOpaque = true)?.let { file ->
+                    wdDeferred.cancel()
+                    logoDeferred.cancel()
+                    return@coroutineScope file
                 }
             }
 
-            // Tier 2: Wikidata P154 (exact Spotify ID P1902 first, then verified musician search).
-            val wd = resolveWikidata(kind, uri, name, artist) { anyNetworkSuccess = true }
+            // Tier 2: Wikidata P154 logo image
+            val wd = wdDeferred.await()
             wd?.logoUrl?.let { url ->
-                downloadAndStore(context, key, url, allowOpaque = false)?.let { return it }
+                downloadAndStore(context, key, url, allowOpaque = false)?.let { file ->
+                    logoDeferred.cancel()
+                    return@coroutineScope file
+                }
             }
 
-            // Tier 3: Logopedia (Fandom MediaWiki API — verified music categories; covers Hindia, etc.).
-            val logopediaUrls = resolveLogopediaUrls(kind, name, artist) { anyNetworkSuccess = true }
-            for (url in logopediaUrls) {
-                downloadAndStore(context, key, url, allowOpaque = false)?.let { return it }
+            // Tier 3: Logopedia (verified music categories — Hindia, Sheila On 7, Tulus, etc.)
+            for (url in logoDeferred.await()) {
+                downloadAndStore(context, key, url, allowOpaque = false)?.let { file ->
+                    return@coroutineScope file
+                }
             }
 
-            // Tier 4: Wikidata P109 official signature fallback (if available).
+            // Tier 4: Wikidata P109 official signature fallback
             wd?.signatureUrl?.let { url ->
-                candidates += url to false
+                downloadAndStore(context, key, url, allowOpaque = false)?.let { file ->
+                    return@coroutineScope file
+                }
             }
         } else {
             val cleanAlbum = cleanAlbumQuery(name)
-            // Tier 1: Wikidata P154 (exact Spotify Album ID P2205 first, then verified album search).
-            val wd = resolveWikidata(kind, uri, cleanAlbum, artist) { anyNetworkSuccess = true }
+            val wdDeferred = async(Dispatchers.IO) {
+                resolveWikidata(kind, uri, cleanAlbum, artist, markOnline)
+            }
+            val logoDeferred = async(Dispatchers.IO) {
+                resolveLogopediaUrls(kind, cleanAlbum, artist, markOnline)
+            }
+
+            // Tier 1: Wikidata P154 album logo
+            val wd = wdDeferred.await()
             wd?.logoUrl?.let { url ->
-                downloadAndStore(context, key, url, allowOpaque = false)?.let { return it }
+                downloadAndStore(context, key, url, allowOpaque = false)?.let { file ->
+                    logoDeferred.cancel()
+                    return@coroutineScope file
+                }
             }
 
-            // Tier 2: Logopedia (verified album/soundtrack/music categories).
-            val logopediaUrls = resolveLogopediaUrls(kind, cleanAlbum, artist) { anyNetworkSuccess = true }
-            for (url in logopediaUrls) {
-                downloadAndStore(context, key, url, allowOpaque = false)?.let { return it }
+            // Tier 2: Logopedia verified album/soundtrack logo
+            for (url in logoDeferred.await()) {
+                downloadAndStore(context, key, url, allowOpaque = false)?.let { file ->
+                    return@coroutineScope file
+                }
             }
-        }
-
-        for ((url, allowOpaque) in candidates) {
-            downloadAndStore(context, key, url, allowOpaque = allowOpaque)?.let { return it }
         }
 
         // Only write negative cache when at least one upstream query actually succeeded online.
-        if (anyNetworkSuccess) {
+        if (anyNetworkSuccess.get()) {
             recordMiss(context, key)
         }
-        return null
+        null
     }
 
     private fun resolveWikidata(
@@ -246,7 +332,10 @@ object ArtistLogoResolver {
                         "&ids=${ids.joinToString("|")}&props=claims|labels|aliases&format=json"
                     val entityJson = getText(entityUrl)
                     if (entityJson != null) {
-                        val match = parseWikidataEntityLogo(
+                        // We already found the exact Wikidata entity for this Spotify ID;
+                        // return immediately (even if it only has P109 or null) instead of wasting
+                        // extra round trips on name-search fallbacks.
+                        return parseWikidataEntityLogo(
                             json = entityJson,
                             entityIds = ids,
                             kind = kind,
@@ -254,9 +343,6 @@ object ArtistLogoResolver {
                             expectedArtist = artist,
                             trustExactId = true,
                         )
-                        if (match != null && (match.logoUrl != null || match.signatureUrl != null)) {
-                            return match
-                        }
                     }
                 }
             }
@@ -400,6 +486,7 @@ object ArtistLogoResolver {
                 if (!tempPng.renameTo(target)) return@withLock null
                 missFile.delete()
                 memoryCache[key] = MemEntry.Hit(target, target.lastModified())
+                runCatching { onLogoCached?.invoke(target) }
                 target
             } catch (_: Throwable) {
                 null

@@ -776,7 +776,16 @@ private fun LookRow() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.settings_look_title), color = AppText, fontSize = 16.sp)
         for (l in com.music.spotui.data.preferences.Look.entries) {
-            val classic = l == com.music.spotui.data.preferences.Look.CLASSIC
+            val titleRes = when (l) {
+                com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic
+                com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive
+                com.music.spotui.data.preferences.Look.PLAYFUL -> R.string.look_playful
+            }
+            val detailRes = when (l) {
+                com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic_detail
+                com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive_detail
+                com.music.spotui.data.preferences.Look.PLAYFUL -> R.string.look_playful_detail
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -786,8 +795,8 @@ private fun LookRow() {
             ) {
                 androidx.compose.material3.RadioButton(selected = current == l, onClick = null)
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text(stringResource(if (classic) R.string.look_classic else R.string.look_immersive), color = AppText, fontSize = 15.sp)
-                    Text(stringResource(if (classic) R.string.look_classic_detail else R.string.look_immersive_detail), color = AppMuted, fontSize = 12.sp)
+                    Text(stringResource(titleRes), color = AppText, fontSize = 15.sp)
+                    Text(stringResource(detailRes), color = AppMuted, fontSize = 12.sp)
                 }
             }
         }

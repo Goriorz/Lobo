@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
@@ -305,6 +306,8 @@ private fun LobbyView(state: LoboJamManager.UiState) {
     var selectedPerm by remember { mutableStateOf(JamPermissionMode.COLLABORATIVE) }
     var relayInput by remember { mutableStateOf(JamPreferences.relayUrl) }
     var joinInput by remember { mutableStateOf("") }
+    var showAdvanced by remember { mutableStateOf(false) }
+    var showNameDialog by remember { mutableStateOf(false) }
 
     // Automatically scan for nearby LAN Lobo Jam rooms while the lobby is open.
     DisposableEffect(Unit) {
@@ -312,12 +315,53 @@ private fun LobbyView(state: LoboJamManager.UiState) {
         onDispose { LanJamDiscovery.stopDiscovery() }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Default.Groups, contentDescription = null, tint = AppAccent, modifier = Modifier.size(28.dp))
-            Text(stringResource(R.string.lobo_jam_title), color = AppText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    if (showNameDialog) {
+        LoboJamTextSettingDialog(
+            title = stringResource(R.string.lobo_jam_display_name_label),
+            initialValue = displayName,
+            placeholder = "Lobo",
+            helper = stringResource(R.string.lobo_jam_settings_name_detail),
+            onDismiss = { showNameDialog = false },
+            onSave = { updated ->
+                val clean = updated.ifBlank { displayName }
+                displayName = clean
+                roomName = "$clean's Jam"
+                JamPreferences.setDisplayName(context, clean)
+            },
+        )
+    }
+
+    // ── Friendly Header + Compact Editable Name Chip ──
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Groups, contentDescription = null, tint = AppAccent, modifier = Modifier.size(26.dp))
+                Text(stringResource(R.string.lobo_jam_title), color = AppText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(stringResource(R.string.lobo_jam_simple_subtitle), color = AppMuted, fontSize = 13.sp)
         }
-        Text(stringResource(R.string.lobo_jam_subtitle), color = AppMuted, fontSize = 13.sp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.08f))
+                .clickable { showNameDialog = true }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+            Text(
+                stringResource(R.string.lobo_jam_your_name_chip, displayName),
+                color = AppText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(Icons.Default.Edit, contentDescription = null, tint = AppAccent, modifier = Modifier.size(13.dp))
+        }
     }
 
     state.lastError?.takeIf { it.isNotBlank() }?.let { err ->
@@ -332,62 +376,42 @@ private fun LobbyView(state: LoboJamManager.UiState) {
         }
     }
 
-    // ── Display name ──
-    JamTextField(
-        value = displayName,
-        onValueChange = {
-            displayName = it
-            if (it.isNotBlank()) JamPreferences.setDisplayName(context, it)
-        },
-        label = stringResource(R.string.lobo_jam_display_name_label),
-    )
+    // ── Nearby Wi-Fi Rooms RIGHT AT THE TOP (zero scrolling for friends on same Wi-Fi!) ──
+    val nearby = LanJamDiscovery.nearbyRooms
+    if (nearby.isNotEmpty()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(AppAccent.copy(alpha = 0.14f))
+                .border(1.dp, AppAccent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                .padding(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Wifi, contentDescription = null, tint = AppAccent, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.lobo_jam_nearby_found), color = AppText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            nearby.forEach { room ->
+                NearbyLanRow(room) {
+                    JamPreferences.setDisplayName(context, displayName)
+                    LoboJamManager.joinRoom(context, room.toInvite())
+                }
+            }
+        }
+    }
 
-    // ── Start a Jam card ──
+    // ── 1-Tap Start a Jam Card (zero forms required!) ──
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(CardBg)
-            .padding(14.dp),
+            .padding(16.dp),
     ) {
         Text(stringResource(R.string.lobo_jam_start_section), color = AppText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-
-        JamTextField(
-            value = roomName,
-            onValueChange = { roomName = it },
-            label = stringResource(R.string.lobo_jam_room_name_label),
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ModeChip(
-                label = stringResource(R.string.lobo_jam_mode_lan),
-                icon = Icons.Default.Wifi,
-                selected = selectedMode == JamTransportMode.LAN,
-                modifier = Modifier.weight(1f),
-                onClick = { selectedMode = JamTransportMode.LAN },
-            )
-            ModeChip(
-                label = stringResource(R.string.lobo_jam_mode_online),
-                icon = Icons.Default.Public,
-                selected = selectedMode == JamTransportMode.ONLINE,
-                modifier = Modifier.weight(1f),
-                onClick = { selectedMode = JamTransportMode.ONLINE },
-            )
-        }
-
-        if (selectedMode == JamTransportMode.ONLINE) {
-            JamTextField(
-                value = relayInput,
-                onValueChange = { relayInput = it },
-                label = stringResource(R.string.lobo_jam_relay_url_label),
-            )
-            Text(stringResource(R.string.lobo_jam_relay_hint), color = AppMuted, fontSize = 11.sp)
-        }
-
-        Text(stringResource(R.string.lobo_jam_perm_title), color = AppMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        PermissionSelector(selected = selectedPerm, onSelect = { selectedPerm = it })
-        Text(permissionDescription(selectedPerm), color = AppMuted, fontSize = 12.sp)
+        Text(stringResource(R.string.lobo_jam_quick_start_hint), color = AppMuted, fontSize = 12.sp)
 
         Box(
             contentAlignment = Alignment.Center,
@@ -397,60 +421,87 @@ private fun LobbyView(state: LoboJamManager.UiState) {
                 .background(AppAccent)
                 .clickable {
                     JamPreferences.setDisplayName(context, displayName)
-                    if (selectedMode == JamTransportMode.LAN) {
-                        LoboJamManager.hostLanRoom(context, roomName, selectedPerm)
+                    val effectiveRoom = roomName.trim().ifBlank { "$displayName's Jam" }
+                    if (selectedMode == JamTransportMode.ONLINE && relayInput.isNotBlank()) {
+                        LoboJamManager.hostOnlineRoom(context, effectiveRoom, selectedPerm, relayInput)
                     } else {
-                        LoboJamManager.hostOnlineRoom(context, roomName, selectedPerm, relayInput)
+                        LoboJamManager.hostLanRoom(context, effectiveRoom, selectedPerm)
                     }
                 }
-                .padding(vertical = 13.dp),
+                .padding(vertical = 14.dp),
         ) {
-            Text(stringResource(R.string.lobo_jam_start_button), color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.lobo_jam_quick_start_btn), color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+
+        // Collapsible advanced options so beginners never see confusing relay/permission fields.
+        Text(
+            text = stringResource(if (showAdvanced) R.string.lobo_jam_advanced_hide else R.string.lobo_jam_advanced_show),
+            color = AppAccent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { showAdvanced = !showAdvanced }
+                .padding(vertical = 4.dp),
+        )
+
+        if (showAdvanced) {
+            JamTextField(
+                value = roomName,
+                onValueChange = { roomName = it },
+                label = stringResource(R.string.lobo_jam_room_name_label),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                ModeChip(
+                    label = stringResource(R.string.lobo_jam_mode_lan_friendly),
+                    icon = Icons.Default.Wifi,
+                    selected = selectedMode == JamTransportMode.LAN,
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedMode = JamTransportMode.LAN },
+                )
+                ModeChip(
+                    label = stringResource(R.string.lobo_jam_mode_online),
+                    icon = Icons.Default.Public,
+                    selected = selectedMode == JamTransportMode.ONLINE,
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedMode = JamTransportMode.ONLINE },
+                )
+            }
+            if (selectedMode == JamTransportMode.ONLINE) {
+                JamTextField(
+                    value = relayInput,
+                    onValueChange = { relayInput = it },
+                    label = stringResource(R.string.lobo_jam_relay_url_label),
+                )
+                Text(stringResource(R.string.lobo_jam_relay_hint), color = AppMuted, fontSize = 11.sp)
+            }
+            Text(stringResource(R.string.lobo_jam_perm_title), color = AppMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            PermissionSelector(selected = selectedPerm, onSelect = { selectedPerm = it })
+            Text(permissionDescription(selectedPerm), color = AppMuted, fontSize = 12.sp)
         }
     }
 
-    // ── Join a Jam card ──
+    // ── Simple Join a Friend's Jam Card ──
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(CardBg)
-            .padding(14.dp),
+            .padding(16.dp),
     ) {
         Text(stringResource(R.string.lobo_jam_join_section), color = AppText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        JamTextField(
-            value = joinInput,
-            onValueChange = { joinInput = it },
-            label = stringResource(R.string.lobo_jam_join_input_label),
-        )
+
+        // Two big 1-tap join buttons: Scan QR or Paste & Join directly from clipboard!
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ActionPill(
-                label = stringResource(R.string.lobo_jam_join_action),
-                accent = true,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    val parsed = JamInvite.parse(joinInput, defaultRelayUrl = relayInput.ifBlank { JamPreferences.relayUrl })
-                    if (parsed == null) {
-                        Toast.makeText(context, R.string.lobo_jam_invalid_invite, Toast.LENGTH_SHORT).show()
-                    } else {
-                        JamPreferences.setDisplayName(context, displayName)
-                        LoboJamManager.joinRoom(context, parsed)
-                    }
-                },
-            )
-            ActionPill(
-                label = stringResource(R.string.lobo_jam_paste_action),
-                icon = Icons.Default.ContentPaste,
-                onClick = {
-                    val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
-                    val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                    if (text.isNotBlank()) joinInput = text.trim()
-                },
-            )
             ActionPill(
                 label = stringResource(R.string.lobo_jam_scan_qr),
                 icon = Icons.Default.QrCodeScanner,
+                accent = true,
+                modifier = Modifier.weight(1f),
                 onClick = {
                     GmsBarcodeScanning.getClient(context).startScan()
                         .addOnSuccessListener { barcode ->
@@ -468,33 +519,75 @@ private fun LobbyView(state: LoboJamManager.UiState) {
                         }
                 },
             )
+            ActionPill(
+                label = stringResource(R.string.lobo_jam_paste_join_action),
+                icon = Icons.Default.ContentPaste,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                    val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim()
+                    if (text.isBlank()) {
+                        Toast.makeText(context, R.string.lobo_jam_clipboard_empty, Toast.LENGTH_SHORT).show()
+                    } else {
+                        joinInput = text
+                        val parsed = JamInvite.parse(text, defaultRelayUrl = relayInput.ifBlank { JamPreferences.relayUrl })
+                        if (parsed != null) {
+                            JamPreferences.setDisplayName(context, displayName)
+                            LoboJamManager.joinRoom(context, parsed)
+                        } else {
+                            Toast.makeText(context, R.string.lobo_jam_invalid_invite, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+            )
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.weight(1f)) {
+                JamTextField(
+                    value = joinInput,
+                    onValueChange = { joinInput = it },
+                    label = stringResource(R.string.lobo_jam_join_simple_label),
+                )
+            }
+            if (joinInput.isNotBlank()) {
+                ActionPill(
+                    label = stringResource(R.string.lobo_jam_join_action),
+                    accent = true,
+                    onClick = {
+                        val parsed = JamInvite.parse(joinInput, defaultRelayUrl = relayInput.ifBlank { JamPreferences.relayUrl })
+                        if (parsed == null) {
+                            Toast.makeText(context, R.string.lobo_jam_invalid_invite, Toast.LENGTH_SHORT).show()
+                        } else {
+                            JamPreferences.setDisplayName(context, displayName)
+                            LoboJamManager.joinRoom(context, parsed)
+                        }
+                    },
+                )
+            }
+        }
+
+        if (nearby.isEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Default.Wifi, contentDescription = null, tint = AppMuted, modifier = Modifier.size(14.dp))
+                Text(stringResource(R.string.lobo_jam_nearby_scanning), color = AppMuted, fontSize = 11.sp)
+            }
         }
     }
 
-    // ── Nearby LAN rooms (mDNS auto-discovery) ──
+    // ── Friendly 3-Step Quick Guide ──
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(CardBg)
-            .padding(14.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.04f))
+            .padding(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Default.Wifi, contentDescription = null, tint = AppAccent, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.lobo_jam_nearby_section), color = AppText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        }
-        val nearby = LanJamDiscovery.nearbyRooms
-        if (nearby.isEmpty()) {
-            Text(stringResource(R.string.lobo_jam_nearby_empty), color = AppMuted, fontSize = 12.sp)
-        } else {
-            nearby.forEach { room ->
-                NearbyLanRow(room) {
-                    JamPreferences.setDisplayName(context, displayName)
-                    LoboJamManager.joinRoom(context, room.toInvite())
-                }
-            }
-        }
+        Text(stringResource(R.string.lobo_jam_guide_title), color = AppText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.lobo_jam_guide_step1), color = AppMuted, fontSize = 12.sp)
+        Text(stringResource(R.string.lobo_jam_guide_step2), color = AppMuted, fontSize = 12.sp)
+        Text(stringResource(R.string.lobo_jam_guide_step3), color = AppMuted, fontSize = 12.sp)
     }
 }
 
@@ -545,7 +638,7 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
                 )
             }
             val modeText = if (room.mode == JamTransportMode.LAN) {
-                stringResource(R.string.lobo_jam_mode_lan)
+                stringResource(R.string.lobo_jam_mode_lan_friendly)
             } else {
                 val rtt = if (state.clockRttMs > 0L) " · ${state.clockRttMs} ms" else ""
                 stringResource(R.string.lobo_jam_mode_online) + rtt
@@ -576,7 +669,7 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
         Text(banner, color = AppAccent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 
-    // ── Invite & Room Code card ──
+    // ── Invite & Room Code card (QR, Share, Copy prominent!) ──
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
@@ -587,20 +680,23 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Text("CODE", color = AppMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.lobo_jam_invite_friends), color = AppMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = room.roomCode,
                     color = AppText,
-                    fontSize = 24.sp,
+                    fontSize = 26.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 3.sp,
                 )
             }
             if (inviteUri.isNotBlank()) {
-                IconButton(onClick = { showQrDialog = true }) {
-                    Icon(Icons.Default.QrCode2, contentDescription = stringResource(R.string.lobo_jam_show_qr), tint = AppText)
-                }
+                ActionPill(
+                    label = stringResource(R.string.lobo_jam_show_qr),
+                    icon = Icons.Default.QrCode2,
+                    accent = true,
+                    onClick = { showQrDialog = true },
+                )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -618,7 +714,6 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
             ActionPill(
                 label = stringResource(R.string.lobo_jam_share_invite),
                 icon = Icons.Default.Share,
-                accent = true,
                 modifier = Modifier.weight(1f),
                 onClick = {
                     val text = context.getString(

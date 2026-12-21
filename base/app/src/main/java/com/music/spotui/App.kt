@@ -33,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import com.music.spotui.ui.navigation.MainBottomNavigation
 import com.music.spotui.ui.navigation.MyNavHost
 import com.music.spotui.ui.navigation.navigateSingleTop
+import com.music.spotui.ui.playful.balatroShakeHost
 
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -123,8 +124,9 @@ fun App() {
     shareTarget?.let { t -> com.music.spotui.ui.components.SpotifyCodeSheet(t) { com.music.spotui.ui.components.SpotifyCode.request.value = null } }
 
     // The look (Settings > Display) switches the shell live. The nav host keeps one place in the
-    // tree in both looks, so a switch keeps the back stack, the pages' state and the playback.
+    // tree in all looks, so a switch keeps the back stack, the pages' state and the playback.
     val immersive = com.music.spotui.ui.navigation.isImmersive()
+    val playful = com.music.spotui.ui.navigation.isPlayful()
     val haze = com.music.spotui.ui.immersive.shell.rememberImmersiveHazeState()
     // Liquid Glass (Settings > Display): the pages record themselves for the glass to refract.
     // Not provided while it is off or unsupported, so nothing is recorded for no reader.
@@ -143,39 +145,47 @@ fun App() {
         com.music.spotui.ui.immersive.shell.LocalImmersiveChrome provides if (immersive) chrome else null,
     ) {
     // Large windows (tablets, foldables, DeX) and a phone on its side: Classic's tabs in a rail at
-    // the side (at the bottom they took a third of a landscape phone's height); Immersive lays out
-    // its own bar (ImmersiveBottomChrome). Portrait phones keep the bottom bars.
+    // the side (at the bottom they took a third of a landscape phone's height); Immersive & Playful
+    // lay out their own floating docks. Portrait phones keep the bottom bars.
     val rail = com.music.spotui.ui.components.windowSize().navigationRail
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-      // The wallpaper (Settings > Wallpaper): under the pages in both looks. In the Immersive look it
-      // records itself into the glass and the frost like a page, so the bars show it through.
-      com.music.spotui.ui.components.WallpaperLayer()
+      // The wallpaper (Settings > Wallpaper): under the pages in Classic/Immersive.
+      if (!playful) com.music.spotui.ui.components.WallpaperLayer()
       // Colours that follow the wallpaper: made again when what was kept is not for the wallpaper that is set.
       val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
       androidx.compose.runtime.LaunchedEffect(Unit) { com.music.spotui.data.preferences.WallpaperPref.start(appContext) }
-      androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+      androidx.compose.foundation.layout.Row(
+          Modifier.fillMaxSize().then(if (playful) Modifier.balatroShakeHost() else Modifier),
+      ) {
         // Before the Scaffold, in a group of its own: the nav host keeps its place when the
         // window grows or shrinks past the threshold (back stack and pages kept).
-        if (rail && !immersive) com.music.spotui.ui.navigation.MainNavigationRail(navController)
+        if (rail && !immersive && !playful) com.music.spotui.ui.navigation.MainNavigationRail(navController)
         Scaffold(
             modifier = Modifier.weight(1f),
             // See-through while a wallpaper shows (the pages' fills are too).
-            containerColor = com.music.spotui.ui.theme.PageFill,
+            containerColor = if (playful) com.music.spotui.ui.playful.Playful.Cream else com.music.spotui.ui.theme.PageFill,
             bottomBar = {
-                if (!immersive) MainBottomNavigation(navController)
+                if (!immersive && !playful) MainBottomNavigation(navController)
             }
         ) {
             MyNavHost(
                 navHostController = navController,
                 // Immersive: each page marks its own list as what the glass bars blur (a source on
                 // the whole host would hold the pages' own top bars too).
-                modifier = if (immersive) Modifier.background(com.music.spotui.ui.immersive.Immersive.PageFill) else Modifier,
+                modifier = when {
+                    immersive -> Modifier.background(com.music.spotui.ui.immersive.Immersive.PageFill)
+                    playful -> Modifier.background(com.music.spotui.ui.playful.Playful.Cream)
+                    else -> Modifier
+                },
             )
         }
       }
-        if (immersive) ImmersiveShell(navController)
-        // Over the pages and the bottom bar: pulling it down shows them, already in place.
-        else com.music.spotui.ui.navigation.PlayerOverlay(navController)
+        when {
+            playful -> com.music.spotui.ui.playful.PlayfulShell(navController)
+            immersive -> ImmersiveShell(navController)
+            // Over the pages and the bottom bar: pulling it down shows them, already in place.
+            else -> com.music.spotui.ui.navigation.PlayerOverlay(navController)
+        }
         // "Not interested" and its Undo, over the pages and the players.
         com.music.spotui.ui.components.HiddenSongUndo()
         // A sponsor read skipped in a podcast (SponsorBlock), and its Undo.

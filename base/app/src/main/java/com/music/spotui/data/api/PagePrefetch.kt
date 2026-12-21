@@ -43,6 +43,21 @@ object PagePrefetch {
 
     /** Called with the library's first level each time it is read; runs at most every 10 minutes. */
     fun schedule(entries: List<LibraryEntry>) {
+        // Warm logos for the top artists and albums in the user's Library immediately.
+        runCatching {
+            val logoReqs = entries.mapNotNull { e ->
+                when {
+                    e.uri.startsWith("spotify:artist:") ->
+                        ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ARTIST_LOGO, e.uri, e.name)
+                    !e.isPlaylist && !e.isFolder -> {
+                        val albumUri = e.uri.ifBlank { if (e.spotifyId.isNotBlank()) "spotify:album:${e.spotifyId}" else "" }
+                        ArtistLogoResolver.PrefetchRequest(app.myspoti.extensions.Artwork.ALBUM_LOGO, albumUri, e.name, e.artists.ifBlank { e.subtitle })
+                    }
+                    else -> null
+                }
+            }
+            ArtistLogoResolver.prefetchAll(Graph.app, logoReqs, maxItems = 8)
+        }
         val now = System.currentTimeMillis()
         if (now - lastRun < MIN_GAP_MS) return
         lastRun = now

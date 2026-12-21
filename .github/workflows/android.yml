@@ -37,7 +37,7 @@ jobs:
       # testDebugUnitTest, the JVM modules (extensions, api-spotify, host-cdp) run test.
       # The live tests in host-cdp skip themselves without a browser to drive.
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest :host-android:testDebugUnitTest :extensions:test :api-spotify:test :host-cdp:test :jam:test :band:test
+        run: ./gradlew :app:testDebugUnitTest :host-android:testDebugUnitTest :extensions:test :api-spotify:test :host-cdp:test :jam:test :band:test :desktop-server:test
 
       - name: Test reports
         if: ${{ failure() }}
@@ -197,6 +197,15 @@ jobs:
               esac
               echo "| [$name]($url) | $desc |"
             done
+            echo ""
+            echo "### Desktop Downloads (Windows & macOS — tanpa perlu install Java)"
+            echo ""
+            echo "| File | Cocok untuk / Best for |"
+            echo "|---|---|"
+            echo "| [Lobo-Desktop-$VERSION-Windows-Setup.exe](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Lobo-Desktop-$VERSION-Windows-Setup.exe) | Windows 10/11 Installer (64-bit) |"
+            echo "| [Lobo-Desktop-$VERSION-Windows-Portable.exe](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Lobo-Desktop-$VERSION-Windows-Portable.exe) | Windows 10/11 Portable (langsung jalan tanpa install) |"
+            echo "| [Lobo-Desktop-$VERSION-macOS-arm64.dmg](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Lobo-Desktop-$VERSION-macOS-arm64.dmg) | Mac Apple Silicon (M1 / M2 / M3 / M4) |"
+            echo "| [Lobo-Desktop-$VERSION-macOS-x64.dmg](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Lobo-Desktop-$VERSION-macOS-x64.dmg) | Mac Intel (x86_64) |"
           } >> release-notes.md
           cat release-notes.md
 

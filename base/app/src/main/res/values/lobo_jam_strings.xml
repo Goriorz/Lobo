@@ -74,4 +74,21 @@
     <string name="lobo_jam_qr_title">Scan to join %1$s</string>
     <string name="lobo_jam_qr_hint">Open Lobo Jam → Scan QR, or point your phone camera at this code.</string>
     <string name="lobo_jam_save">Save</string>
+    <string name="lobo_jam_simple_subtitle">Listen to music in sync with friends on Android or PC in 1 tap.</string>
+    <string name="lobo_jam_your_name_chip">Name: %1$s</string>
+    <string name="lobo_jam_quick_start_btn">Start Room Now (1 Tap)</string>
+    <string name="lobo_jam_quick_start_hint">Friends on the same Wi-Fi or Hotspot can join in 1 tap — or scan your QR code.</string>
+    <string name="lobo_jam_advanced_show">Room name, Online mode &amp; permissions ▾</string>
+    <string name="lobo_jam_advanced_hide">Hide extra options ▴</string>
+    <string name="lobo_jam_paste_join_action">Paste &amp; Join</string>
+    <string name="lobo_jam_join_simple_label">Or paste invite link / room code</string>
+    <string name="lobo_jam_nearby_found">Friends nearby on Wi-Fi!</string>
+    <string name="lobo_jam_nearby_scanning">Looking for friends on the same Wi-Fi or Hotspot…</string>
+    <string name="lobo_jam_guide_title">How it works</string>
+    <string name="lobo_jam_guide_step1">1. One person taps Start Room Now.</string>
+    <string name="lobo_jam_guide_step2">2. Friends tap Scan QR or tap the room that appears on Wi-Fi.</string>
+    <string name="lobo_jam_guide_step3">3. Play any song — everyone listens together in sync!</string>
+    <string name="lobo_jam_clipboard_empty">Clipboard is empty — copy a Jam invite link first.</string>
+    <string name="lobo_jam_invite_friends">Invite friends</string>
+    <string name="lobo_jam_mode_lan_friendly">Wi-Fi / Hotspot</string>
 </resources>

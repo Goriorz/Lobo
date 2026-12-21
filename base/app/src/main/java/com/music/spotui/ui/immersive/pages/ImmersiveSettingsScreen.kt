@@ -1065,7 +1065,11 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
             row {
                 ImmersiveGroupRow(
                     stringResource(R.string.settings_look_title),
-                    value = stringResource(if (look == com.music.spotui.data.preferences.Look.CLASSIC) R.string.look_classic else R.string.look_immersive),
+                    value = stringResource(when (look) {
+                        com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic
+                        com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive
+                        com.music.spotui.data.preferences.Look.PLAYFUL -> R.string.look_playful
+                    }),
                     chevron = true, onClick = { open(SettingsPage.Look) },
                 )
             }
@@ -1273,12 +1277,21 @@ private fun LookPage(back: () -> Unit) {
     ImmersivePage(title = stringResource(R.string.settings_look_title), onBack = back) {
         immersiveGroup("choices") {
             for (l in com.music.spotui.data.preferences.Look.entries) {
-                val classic = l == com.music.spotui.data.preferences.Look.CLASSIC
+                val titleRes = when (l) {
+                    com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic
+                    com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive
+                    com.music.spotui.data.preferences.Look.PLAYFUL -> R.string.look_playful
+                }
+                val detailRes = when (l) {
+                    com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic_detail
+                    com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive_detail
+                    com.music.spotui.data.preferences.Look.PLAYFUL -> R.string.look_playful_detail
+                }
                 row {
                     ImmersiveChoiceRow(
-                        stringResource(if (classic) R.string.look_classic else R.string.look_immersive),
+                        stringResource(titleRes),
                         selected = current == l,
-                        detail = stringResource(if (classic) R.string.look_classic_detail else R.string.look_immersive_detail),
+                        detail = stringResource(detailRes),
                         onClick = { com.music.spotui.data.preferences.LookPref.set(ctx, l) },
                     )
                 }

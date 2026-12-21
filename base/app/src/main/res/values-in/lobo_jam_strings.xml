@@ -74,4 +74,21 @@
     <string name="lobo_jam_qr_title">Scan untuk gabung %1$s</string>
     <string name="lobo_jam_qr_hint">Buka Lobo Jam → Scan QR, atau arahkan kamera HP ke kode ini.</string>
     <string name="lobo_jam_save">Simpan</string>
+    <string name="lobo_jam_simple_subtitle">Dengar musik bareng teman di HP atau PC cukup 1 tap.</string>
+    <string name="lobo_jam_your_name_chip">Nama: %1$s</string>
+    <string name="lobo_jam_quick_start_btn">Buat Room Sekarang (1 Tap)</string>
+    <string name="lobo_jam_quick_start_hint">Teman di Wi-Fi atau Hotspot yang sama bisa langsung tap Gabung — atau scan QR.</string>
+    <string name="lobo_jam_advanced_show">Atur nama room, mode Online &amp; izin ▾</string>
+    <string name="lobo_jam_advanced_hide">Sembunyikan pengaturan tambahan ▴</string>
+    <string name="lobo_jam_paste_join_action">Tempel &amp; Gabung</string>
+    <string name="lobo_jam_join_simple_label">Atau ketik kode / tempel link undangan</string>
+    <string name="lobo_jam_nearby_found">Teman terdeteksi di Wi-Fi!</string>
+    <string name="lobo_jam_nearby_scanning">Mencari teman di Wi-Fi / Hotspot yang sama…</string>
+    <string name="lobo_jam_guide_title">Cara pakai (gampang banget)</string>
+    <string name="lobo_jam_guide_step1">1. Satu orang klik Buat Room Sekarang.</string>
+    <string name="lobo_jam_guide_step2">2. Teman klik Scan QR atau langsung tap room yang muncul di Wi-Fi.</string>
+    <string name="lobo_jam_guide_step3">3. Putar lagu apa saja — semua langsung dengar barengan!</string>
+    <string name="lobo_jam_clipboard_empty">Clipboard kosong — salin link undangan Jam dulu ya.</string>
+    <string name="lobo_jam_invite_friends">Undang teman</string>
+    <string name="lobo_jam_mode_lan_friendly">Wi-Fi / Hotspot</string>
 </resources>

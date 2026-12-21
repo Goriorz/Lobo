@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en" data-look="immersive">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lobo Desktop</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Dynamic ambient artwork glow for Immersive look -->
+  <div id="ambient-bg" class="ambient-bg"></div>
+  <!-- Animated retro CRT filter overlay for Playful look -->
+  <div id="playful-crt-overlay" class="playful-crt-overlay"></div>
+
+  <!-- Custom cross-platform title bar (macOS traffic lights / Windows overlay) -->
+  <header class="titlebar">
+    <div class="titlebar-left">
+      <div class="brand-pill">
+        <span class="brand-dot"></span>
+        <span class="brand-name">LOBO</span>
+        <span id="version-badge" class="version-pill">desktop</span>
+      </div>
+      <div class="nav-history">
+        <button id="btn-back" class="icon-btn" title="Back" disabled>←</button>
+      </div>
+    </div>
+
+    <div class="titlebar-center">
+      <div class="search-bar-wrap">
+        <span class="search-icon">⌕</span>
+        <input id="global-search" type="search" placeholder="Search songs, artists, albums..." autocomplete="off" />
+      </div>
+    </div>
+
+    <div class="titlebar-right">
+      <button id="btn-update" class="pill-btn accent hidden"></button>
+      <button id="btn-look" class="pill-btn" title="Switch Immersive / Playful / Classic look">Immersive</button>
+      <button id="btn-lang" class="pill-btn" title="Language">ID</button>
+      <button id="btn-auth-pill" class="pill-btn auth-pill">Connect Spotify</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="home"><span class="nav-ico">⌂</span><span data-i18n="nav_home">Home</span></button>
+        <button class="nav-item" data-tab="search"><span class="nav-ico">⌕</span><span data-i18n="nav_search">Search</span></button>
+        <button class="nav-item" data-tab="library"><span class="nav-ico">♫</span><span data-i18n="nav_library">Library</span></button>
+        <button class="nav-item" data-tab="jam"><span class="nav-ico">◎</span><span data-i18n="nav_jam">Lobo Jam</span></button>
+        <button class="nav-item" data-tab="band"><span class="nav-ico">♩</span><span data-i18n="nav_band">Band</span></button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="sidebar-heading" data-i18n="sidebar_quick">Quick Access</div>
+        <button id="btn-liked-shortcut" class="sidebar-quick-btn">
+          <span class="liked-heart">♥</span>
+          <span data-i18n="liked_songs">Liked Songs</span>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <label class="toggle-row">
+          <span data-i18n="setting_logos">Artist &amp; album logos</span>
+          <input id="toggle-logos" type="checkbox" checked />
+        </label>
+        <label class="toggle-row playful-only">
+          <span>CRT Filter</span>
+          <input id="toggle-crt" type="checkbox" checked />
+        </label>
+        <label class="toggle-row playful-only">
+          <span>Balatro Shake</span>
+          <input id="toggle-shake" type="checkbox" checked />
+        </label>
+        <div id="engine-status" class="engine-status">Starting engine…</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Viewport -->
+    <main class="main-stage">
+      <!-- Standard Music / Jam views -->
+      <section id="content-view" class="content-scroll"></section>
+
+      <!-- Persistent Band tab (BS-01 BANDSYNC live webview) so playback doesn't reload when switching tabs -->
+      <section id="band-view" class="band-stage hidden">
+        <div class="band-toolbar">
+          <div class="band-title-wrap">
+            <span class="band-badge">BS-01 BANDSYNC</span>
+            <span class="band-sub" data-i18n="band_live_sub">Live from band.keroyokan.com · Auto-updates</span>
+          </div>
+          <div class="band-actions">
+            <button id="btn-band-import" class="pill-btn accent" data-i18n="band_import">+ Import WAV (4-Stem)</button>
+            <button id="btn-band-songs" class="pill-btn" data-i18n="band_local_list">Lobo Songs (0)</button>
+            <button id="btn-band-reload" class="pill-btn" title="Reload BandSync">↻</button>
+            <button id="btn-band-ext" class="pill-btn" title="Open in Browser">↗</button>
+          </div>
+        </div>
+        <div id="band-import-status" class="band-banner hidden"></div>
+        <webview
+          id="band-webview"
+          class="band-webview"
+          src="https://band.keroyokan.com"
+          partition="persist:bandsync"
+          allowpopups
+        ></webview>
+      </section>
+    </main>
+
+    <!-- Collapsible Right Drawer (Lyrics & Queue) -->
+    <aside id="right-drawer" class="right-drawer hidden">
+      <div class="drawer-tabs">
+        <button id="drawer-tab-lyrics" class="drawer-tab active" data-i18n="lyrics">Lyrics</button>
+        <button id="drawer-tab-queue" class="drawer-tab" data-i18n="queue">Queue</button>
+        <button id="btn-close-drawer" class="icon-btn">✕</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- Bottom Playback Bar -->
+  <footer class="player-bar">
+    <div class="player-track">
+      <img id="np-cover" class="np-cover hidden" alt="" />
+      <div id="np-cover-placeholder" class="np-cover placeholder">♫</div>
+      <div class="np-meta">
+        <div id="np-title" class="np-title">Not playing</div>
+        <div id="np-artist" class="np-artist">Connect Spotify to play</div>
+      </div>
+    </div>
+
+    <div class="player-center">
+      <div class="player-controls">
+        <button id="btn-shuffle" class="ctrl-btn" title="Shuffle">⇄</button>
+        <button id="btn-prev" class="ctrl-btn" title="Previous">⏮</button>
+        <button id="btn-playpause" class="play-btn" title="Play / Pause">▶</button>
+        <button id="btn-next" class="ctrl-btn" title="Next">⏭</button>
+        <button id="btn-repeat" class="ctrl-btn" title="Repeat">↻</button>
+      </div>
+      <div class="seek-row">
+        <span id="time-elapsed" class="time-label">0:00</span>
+        <input id="seek-slider" type="range" min="0" max="1000" value="0" />
+        <span id="time-total" class="time-label">0:00</span>
+      </div>
+    </div>
+
+    <div class="player-right">
+      <button id="btn-lyrics" class="ctrl-btn" title="Lyrics">✎</button>
+      <button id="btn-queue" class="ctrl-btn" title="Queue">☰</button>
+      <span class="vol-icon">🔊</span>
+      <input id="volume-slider" type="range" min="0" max="100" value="80" />
+    </div>
+  </footer>
+
+  <!-- Band WAV Import Modal -->
+  <div id="modal-band-import" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 data-i18n="band_import_modal_title">Import WAV &amp; Separate 4 Stems</h3>
+      <p class="muted" data-i18n="band_import_modal_desc">Lobo will separate Drums, Vocals, Bass, Other + render a Click stem and inject it straight into BS-01 BANDSYNC.</p>
+      <div class="form-row">
+        <label>WAV File</label>
+        <div class="inline-row">
+          <input id="imp-wav-path" type="text" readonly placeholder="Choose a 16-bit WAV file..." />
+          <button id="btn-pick-wav" class="pill-btn">Browse…</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Title</label>
+        <input id="imp-title" type="text" placeholder="Song title" />
+      </div>
+      <div class="form-row">
+        <label>Artist</label>
+        <input id="imp-artist" type="text" placeholder="Artist / Band" />
+      </div>
+      <div class="inline-row">
+        <div class="form-row flex1">
+          <label>BPM</label>
+          <input id="imp-bpm" type="number" min="30" max="300" value="120" />
+        </div>
+        <div class="form-row flex1">
+          <label>Meter</label>
+          <select id="imp-meter">
+            <option value="4/4">4/4</option>
+            <option value="3/4">3/4</option>
+            <option value="6/8">6/8</option>
+            <option value="2/4">2/4</option>
+            <option value="5/4">5/4</option>
+            <option value="7/8">7/8</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-imp-cancel" class="pill-btn">Cancel</button>
+        <button id="btn-imp-submit" class="pill-btn accent">Separate &amp; Add to BandSync</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
