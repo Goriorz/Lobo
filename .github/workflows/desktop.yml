@@ -8,6 +8,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag to attach Desktop installers to (e.g. v1.0.0-beta.8)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -98,10 +103,11 @@ jobs:
           python desktop/scripts/make_icons.py
 
       - name: Sync version from Git tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         shell: pwsh
         run: |
-          $ver = "${{ github.ref_name }}".TrimStart('v')
+          $raw = "${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}"
+          $ver = $raw.TrimStart('v')
           node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('desktop/package.json','utf8'));p.version=process.argv[1];fs.writeFileSync('desktop/package.json',JSON.stringify(p,null,2)+'\n');" "$ver"
 
       - name: Package Windows installers (.exe)
@@ -123,7 +129,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          - runner: macos-14
             arch: arm64
           - runner: macos-15-intel
             arch: x64
@@ -184,9 +190,10 @@ jobs:
           python3 desktop/scripts/make_icons.py
 
       - name: Sync version from Git tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         run: |
-          VER="${GITHUB_REF_NAME#v}"
+          RAW="${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}"
+          VER="${RAW#v}"
           node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('desktop/package.json','utf8'));p.version=process.argv[1];fs.writeFileSync('desktop/package.json',JSON.stringify(p,null,2)+'\n');" "$VER"
 
       - name: Package macOS DMG (${{ matrix.arch }})
@@ -205,7 +212,7 @@ jobs:
           retention-days: 14
 
   publish-desktop-release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '') && (needs.package-windows.result == 'success' || needs.package-macos.result == 'success')
     needs: [package-windows, package-macos]
     runs-on: ubuntu-latest
     permissions:
@@ -221,13 +228,13 @@ jobs:
       - name: Verify Desktop release files
         run: |
           ls -lh desktop-dist/
-          test -n "$(find desktop-dist -name '*.exe' -print -quit)"
-          test -n "$(find desktop-dist -name '*.dmg' -print -quit)"
+          test -n "$(find desktop-dist \( -name '*.exe' -o -name '*.dmg' \) -print -quit)"
 
       - name: Attach Windows (.exe) & macOS (.dmg) to GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
           files: |
             desktop-dist/*.exe
             desktop-dist/*.dmg
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(inputs.release_tag != '' && inputs.release_tag || github.ref_name, '-') }}
