@@ -88,10 +88,11 @@ class ArtistLogoResolverTest {
             expectedName = "Hindia",
             trustExactId = true,
         )
-        assertNotNull(hindiaMatch)
-        assertNull(hindiaMatch!!.logoUrl)
-        assertTrue(hindiaMatch.signatureUrl!!.startsWith("https://commons.wikimedia.org/wiki/Special:FilePath/"))
-        assertTrue(hindiaMatch.signatureUrl!!.endsWith("?width=800"))
+        val match = requireNotNull(hindiaMatch)
+        assertNull(match.logoUrl)
+        val sigUrl = requireNotNull(match.signatureUrl)
+        assertTrue(sigUrl.startsWith("https://commons.wikimedia.org/wiki/Special:FilePath/"))
+        assertTrue(sigUrl.endsWith("?width=800"))
 
         val bandEntityJson = """
             {

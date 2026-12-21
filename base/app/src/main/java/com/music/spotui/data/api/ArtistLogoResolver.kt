@@ -903,7 +903,8 @@ object ArtistLogoResolver {
             if (fileLower.contains("wordmark") || fileLower.contains("logo")) score += 15
             if (fileLower.contains("present") || fileLower.contains("current")) score += 25
             // Prefer the most recent era logo if filenames carry 4-digit years (1950..2035).
-            val years = Regex("\\b(19[5-9]\\d|20[0-3]\\d)\\b")
+            // Use digit boundaries rather than \b because wiki filenames use underscores (e.g. Hindia_2023.svg).
+            val years = Regex("(?<!\\d)(19[5-9]\\d|20[0-3]\\d)(?!\\d)")
                 .findAll(fileTitle)
                 .mapNotNull { it.groupValues[1].toIntOrNull() }
                 .toList()
