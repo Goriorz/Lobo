@@ -53,6 +53,7 @@ body.platform-darwin .titlebar { padding: 0 18px 0 88px; }
 .titlebar-center { flex: 1; max-width: 440px; margin: 0 16px; }
 
 .brand-pill { display: flex; align-items: center; gap: 7px; font-weight: 800; letter-spacing: 0.1em; font-size: 13px; }
+.brand-logo { border-radius: 6px; flex-shrink: 0; box-shadow: 0 0 10px rgba(13, 255, 120, 0.28); }
 .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
 .version-pill { font-size: 10px; font-weight: 600; letter-spacing: 0; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--muted); }
 

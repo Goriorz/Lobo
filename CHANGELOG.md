@@ -1,6 +1,8 @@
 # Changelog
 
 ## 1.0.0-beta.8
+- **New Brand Logo Everywhere (Crisply Vectorized & Optically Centered):**
+  - Replaced all app icons, adaptive icon variants (Default, Blue, Orange, Pink, Purple, Monochrome), Splash screen mark, Notification bar icon (`msp_ic_notification`), Wear OS icons, Android TV banner, Playful header badge, Desktop titlebar SVG, and Windows `.ico` / macOS `.icns` Desktop icons with the new optically centered calligraphic **Lobo** logo!
 - **Playful UI — Navigation & Tab Fixes:**
   - Fixed bottom dock bug where opening an Artist, Playlist, or Album from **Your Library** snapped the active tab highlight back to **Home**.
   - Added smart **1st-tap vs 2nd-tap tab navigation**: tapping another tab once switches straight to it; tapping the active tab a 2nd+ time pops back to that tab's root page, scrolls smoothly to top, and refreshes the tab (Home, Search, Library, and Band).

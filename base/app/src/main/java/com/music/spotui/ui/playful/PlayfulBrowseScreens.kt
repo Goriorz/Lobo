@@ -61,6 +61,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -160,13 +162,27 @@ fun PlayfulHomeScreen(navController: NavController) {
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.clickable {
                             Haptics.click()
                             PlayfulJuice.triggerShake(1.4f)
                         },
                     ) {
-                        PlayfulPopTitle(text = "LOBO", fontSize = 28.sp, fillColor = Playful.SunYellow)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Playful.Ink)
+                                .border(2.dp, Playful.Ink, RoundedCornerShape(12.dp)),
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_launcher_foreground),
+                                contentDescription = "Lobo",
+                                modifier = Modifier.size(44.dp),
+                            )
+                        }
+                        PlayfulPopTitle(text = "LOBO", fontSize = 26.sp, fillColor = Playful.SunYellow)
                         PlayfulBadge(
                             text = "PLAYFUL",
                             containerColor = Playful.Lime,
