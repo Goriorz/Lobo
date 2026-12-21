@@ -13,7 +13,7 @@ kotlin {
 }
 
 application {
-    mainClass.set("app.lobo.desktop.MainKt")
+    mainClass.set("app.lobo.desktop.LoboDesktopServerKt")
 }
 
 dependencies {
@@ -37,7 +37,7 @@ tasks.register<Jar>("fatJar") {
     archiveFileName.set("lobo-desktop-server.jar")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest {
-        attributes["Main-Class"] = "app.lobo.desktop.MainKt"
+        attributes["Main-Class"] = "app.lobo.desktop.LoboDesktopServerKt"
     }
     from(sourceSets.main.get().output)
     dependsOn(configurations.runtimeClasspath)

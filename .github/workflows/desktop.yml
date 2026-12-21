@@ -227,5 +227,7 @@ jobs:
       - name: Attach Windows (.exe) & macOS (.dmg) to GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: desktop-dist/*
+          files: |
+            desktop-dist/*.exe
+            desktop-dist/*.dmg
           prerelease: ${{ contains(github.ref_name, '-') }}
