@@ -1086,6 +1086,14 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                     chevron = true, onClick = { open(SettingsPage.Themes) },
                 )
             }
+            row {
+                ImmersiveSwitchRow(
+                    stringResource(R.string.settings_entity_logos_title),
+                    checked = com.music.spotui.data.preferences.EntityLogoPref.enabled,
+                    onChecked = { com.music.spotui.data.preferences.EntityLogoPref.set(ctx, it) },
+                    detail = stringResource(R.string.settings_entity_logos_detail),
+                )
+            }
             row { com.music.spotui.ui.components.HeaderFontControls(Immersive.Text, Immersive.TextSecondary) }
             // Material You is the Classic look's: this look's colours come from the playing cover.
             if (look == com.music.spotui.data.preferences.Look.CLASSIC && com.music.spotui.data.preferences.DynamicColorPref.available) row {

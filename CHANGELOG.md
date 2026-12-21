@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta.6
+- Added **automatic official artist, band & album logos** across both **Classic** and **Immersive** looks (e.g., Hindia, Sheila On 7, Tulus, Coldplay, Arctic Monkeys, Dewa 19, and thousands more) — showing the crisp logo prominently alongside the readable name and seamlessly falling back to standard text when no source exists.
+- Built-in zero-config multi-source resolver (**TheAudioDB**, **Wikidata / Wikimedia Commons** exact Spotify ID & verified entity lookup, and **Logopedia** music-verified lookup) with persistent disk caching, smart margin trimming, white/black canvas cleanup, and automatic dark-theme contrast normalization for black SVG/PNG wordmarks.
+- Added **Artist & album logos / Logo artis & album** toggle in Display settings (enabled by default in both Classic & Immersive).
+- Replaced the remaining Revera notification status bar icon (`msp_ic_notification`) with the **Lobo** monochrome mark across media playback, Now Bar, download, and new release notifications.
+
 ## 1.0.0-beta.5
 - Connected the **Band** tab live to **BS-01 BANDSYNC (`https://band.keroyokan.com`)** so every upstream update on `band.keroyokan.com` automatically appears in Lobo without updating the `.apk` (wrapped cleanly in Classic & Immersive design styles, defaulting to dark `STAGE` theme).
 - Added direct **Lobo → BS-01 BANDSYNC bridge**: tapping **"Send to Lobo Band" / "Masukkan ke Lobo Band"** on any song (or picking via **`+ Song`** / **Search in Lobo** / **Now Playing**) separates 4 stems + renders Beat This! AI click track + 240 waveform peaks and injects the song directly into BS-01 BANDSYNC's **`TRACKS`** bank ready to mix & play!

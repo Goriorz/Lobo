@@ -564,6 +564,12 @@ fun SettingsScreen(navController: NavController) {
                 checked = com.music.spotui.data.preferences.AppFontPref.system,
                 onChecked = { com.music.spotui.data.preferences.AppFontPref.set(ctx, it) },
             )
+            OptionRow(
+                label = stringResource(R.string.settings_entity_logos_title),
+                detail = stringResource(R.string.settings_entity_logos_detail),
+                checked = com.music.spotui.data.preferences.EntityLogoPref.enabled,
+                onChecked = { com.music.spotui.data.preferences.EntityLogoPref.set(ctx, it) },
+            )
             com.music.spotui.ui.components.HeaderFontControls(AppText, AppMuted)
             LookRow()
             WallpaperLink(onOpen = { sub = SUB_WALLPAPER })

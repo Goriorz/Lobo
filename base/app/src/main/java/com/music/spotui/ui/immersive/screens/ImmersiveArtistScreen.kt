@@ -192,8 +192,16 @@ private fun ArtistNameHeader(
             modifier = Modifier.align(Alignment.BottomCenter),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            com.music.spotui.ui.components.PageArtworkTitle(logo, name,
-                Modifier.padding(horizontal = Immersive.Gutter + 8.dp, vertical = 7.dp)) {
+            com.music.spotui.ui.components.PageArtworkTitle(
+                logo = logo,
+                name = name,
+                modifier = Modifier.padding(horizontal = Immersive.Gutter + 8.dp, vertical = 7.dp),
+                alignment = Alignment.CenterHorizontally,
+                maxLogoHeight = 82.dp,
+                maxLogoWidth = 280.dp,
+                subtitleColor = Immersive.Text.copy(alpha = 0.85f),
+                captionFontFamily = com.music.spotui.data.preferences.HeaderFontPref.family(com.music.spotui.data.preferences.HeaderFontPref.Kind.ARTIST) ?: Immersive.LargeTitle.fontFamily,
+            ) {
                 Text(
                     text = name,
                     style = Immersive.LargeTitle.copy(fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.ExtraBold,

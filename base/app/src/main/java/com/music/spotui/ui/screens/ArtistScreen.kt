@@ -264,7 +264,15 @@ private fun ArtistOverviewContent(
                         .align(Alignment.BottomStart)
                         .padding(16.dp, 0.dp, 16.dp, 12.dp),
                 ) {
-                    com.music.spotui.ui.components.PageArtworkTitle(artistLogo, displayName) {
+                    com.music.spotui.ui.components.PageArtworkTitle(
+                        logo = artistLogo,
+                        name = displayName,
+                        alignment = Alignment.Start,
+                        maxLogoHeight = 76.dp,
+                        maxLogoWidth = 260.dp,
+                        subtitleColor = AppText.copy(alpha = 0.85f),
+                        captionFontFamily = com.music.spotui.data.preferences.HeaderFontPref.family(com.music.spotui.data.preferences.HeaderFontPref.Kind.ARTIST),
+                    ) {
                         com.music.spotui.ui.components.FitText(
                             text = displayName,
                             fontFamily = com.music.spotui.data.preferences.HeaderFontPref.family(com.music.spotui.data.preferences.HeaderFontPref.Kind.ARTIST),

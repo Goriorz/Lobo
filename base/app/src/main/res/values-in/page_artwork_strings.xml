@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_artwork_provide">Sediakan artwork artis dan album</string>
+    <string name="header_font_artist">Font judul artis</string>
+    <string name="header_font_album">Font judul album</string>
+    <string name="header_font_default">Default aplikasi</string>
+    <string name="header_font_serif">Serif</string>
+    <string name="header_font_sans">Sans serif</string>
+    <string name="header_font_mono">Monospace</string>
+    <string name="header_font_custom">Font impor</string>
+    <string name="header_font_import">Impor TTF / OTF…</string>
+    <string name="header_font_importing">Mengimpor…</string>
+    <string name="header_font_invalid">Tidak dapat mengimpor font ini. Pilih file TTF atau OTF yang valid hingga 8 MB.</string>
+    <string name="settings_entity_logos_title">Logo artis &amp; album</string>
+    <string name="settings_entity_logos_detail">Tampilkan logo resmi artis, band, dan album di halaman jika tersedia</string>
+</resources>
