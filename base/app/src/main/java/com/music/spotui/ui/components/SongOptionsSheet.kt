@@ -161,7 +161,7 @@ fun SongOptionsSheet(
     val downloadKey = episodeKey ?: song.spotifyTrackId
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
-    ModalBottomSheet(
+    LookSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MenuSheetColor,

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0-beta.9
+- **Android Playful UI — Fixed Bottom Pill Shadow Alignment & Dark Status Bar Icons:**
+  - Fixed `PlayfulPillButton` & `PlayfulCard` min-constraint propagation (`propagateMinConstraints = true`) so weighted buttons (`Lyrics`, `Band`, `Queue` on the full player, plus `Play` / `Follow` / `Shuffle` buttons) align pixel-for-pixel with their comic offset shadows.
+  - Enabled crisp dark system status bar & navigation bar icons on Playful's bright Cream/Yellow canvas (`Theme.kt`).
+- **100% Playful Neo-Brutalist Theming Everywhere (All Settings, Lobo Jam, Sheets, Equalizer & Dialogs):**
+  - **All Settings (`SettingsScreen`) & Equalizer**: Full Playful ArcadeRose header bar with `PlayfulPopTitle` + top-left Back button (eliminating duplicate bars), scrollable Neo-Brutalist pill tabs, comic yellow `Section` stickers, bordered white `OptionRow` cards with `PlayfulTogglePill` switches, and bordered Playful choice chips.
+  - **Lobo Jam (`LoboJamSheet`, Live Banner & Device Card)**: Full Playful Cream bottom sheet, bold Ink-bordered white cards with hard comic offset shadows, SunYellow/Sky/Lime/Coral Neo-Brutalist badges & buttons, and Playful QR/Name dialogs.
+  - **Global Secondary Screens & Modals**: Made `Color.kt`, `Theme.kt`, `LookSheet`, `LookAlertDialog`, `SongOptionsSheet`, `QueueSheet`, `DevicesSheet`, Downloads, Local Files, and confirmation dialogs automatically adopt Playful's Cream/Ink/Coral/Lime palette in Playful mode (leaving Classic & Immersive 100% untouched).
+- **Lobo Desktop (Windows & macOS) — Crisp Vector Controls, Fixed Tab Flash & Playful Lobo Jam:**
+  - Replaced all Unicode/emoji player & sidebar buttons (`⏮`, `⏭`, `▶`, `⏸`, `🔊`, etc. — which Windows rendered as blue emoji squares) with crisp uniform inline **SVG** icons styled as chunky Neo-Brutalist buttons in Playful mode.
+  - Fixed Playful Desktop bug where clicking playback/control buttons re-triggered the page zoom transition and made the current tab look like it was refreshing — zoom transitions now fire strictly on actual route navigation.
+  - Styled Desktop **Lobo Jam** (`.panel-card`, `.code-box`, `.member-pill`, form inputs), mini track buttons, and right-drawer tabs in full Neo-Brutalist Playful design.
+
 ## 1.0.0-beta.8
 - **New Brand Logo Everywhere (Crisply Vectorized & Optically Centered):**
   - Replaced all app icons, adaptive icon variants (Default, Blue, Orange, Pink, Purple, Monochrome), Splash screen mark, Notification bar icon (`msp_ic_notification`), Wear OS icons, Android TV banner, Playful header badge, Desktop titlebar SVG, and Windows `.ico` / macOS `.icns` Desktop icons with the new optically centered calligraphic **Lobo** logo!

@@ -57,6 +57,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -85,17 +88,50 @@ import com.music.spotui.jam.LanJamDiscovery
 import com.music.spotui.jam.LoboJamManager
 import com.music.spotui.jam.NearbyLanJam
 import com.music.spotui.pass.PassQr
+import com.music.spotui.data.preferences.Look
+import com.music.spotui.data.preferences.LookPref
+import com.music.spotui.ui.components.LookAlertDialog
 import com.music.spotui.ui.components.LookSheet
+import com.music.spotui.ui.playful.Playful
+import com.music.spotui.ui.playful.PlayfulJuice
 import com.music.spotui.ui.theme.AppAccent
 import com.music.spotui.ui.theme.AppMuted
 import com.music.spotui.ui.theme.AppText
 import com.music.spotui.ui.theme.tone
 
-private val CardBg: Color get() = tone(0xFF333333)
-private val SheetBg: Color get() = tone(0xFF282828)
-private val DestructiveRed = Color(0xFFFF6B6B)
+private val isJamPlayful: Boolean get() = LookPref.look == Look.PLAYFUL
+private val CardBg: Color get() = if (isJamPlayful) Playful.Card else tone(0xFF333333)
+private val SubSurfaceBg: Color get() = if (isJamPlayful) Playful.Cream else Color.White.copy(alpha = 0.08f)
+private val SheetBg: Color get() = if (isJamPlayful) Playful.Cream else tone(0xFF282828)
+private val JamPrimaryBg: Color get() = if (isJamPlayful) Playful.Lime else AppAccent
+private val JamBorderColor: Color get() = if (isJamPlayful) Playful.Ink else Color.White.copy(alpha = 0.12f)
+private val DestructiveRed = Color(0xFFE53935)
 private val SyncedGreen = Color(0xFF1ED760)
 private val ResolvingAmber = Color(0xFFFFB74D)
+
+private fun Modifier.jamCardModifier(radius: Int = 18, bg: Color = CardBg): Modifier =
+    if (isJamPlayful) {
+        val shape = RoundedCornerShape(radius.dp)
+        this
+            .padding(end = 3.5.dp, bottom = 3.5.dp)
+            .drawBehind {
+                val off = 3.5.dp.toPx()
+                val r = radius.dp.toPx()
+                drawRoundRect(
+                    color = Playful.Ink,
+                    topLeft = Offset(off, off),
+                    size = size,
+                    cornerRadius = CornerRadius(r, r),
+                )
+            }
+            .clip(shape)
+            .background(bg)
+            .border(2.5.dp, Playful.Ink, shape)
+    } else {
+        this
+            .clip(RoundedCornerShape(radius.dp))
+            .background(bg)
+    }
 
 /** Global host mounted in MainActivity so Lobo Jam opens cleanly over Classic and Immersive looks. */
 @Composable
@@ -124,23 +160,36 @@ fun LoboJamLiveBanner(modifier: Modifier = Modifier) {
         modifier = modifier
             .padding(top = 6.dp)
             .clip(RoundedCornerShape(50))
-            .background(AppAccent.copy(alpha = 0.22f))
-            .border(1.dp, AppAccent.copy(alpha = 0.5f), RoundedCornerShape(50))
-            .clickable { LoboJamManager.openSheet() }
+            .background(if (isJamPlayful) Playful.Lime else AppAccent.copy(alpha = 0.22f))
+            .border(
+                width = if (isJamPlayful) 2.dp else 1.dp,
+                color = if (isJamPlayful) Playful.Ink else AppAccent.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(50),
+            )
+            .clickable {
+                if (isJamPlayful) PlayfulJuice.triggerShake(0.85f)
+                LoboJamManager.openSheet()
+            }
             .padding(horizontal = 14.dp, vertical = 6.dp),
     ) {
         Box(
             Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (state.isConnected) SyncedGreen else ResolvingAmber),
+                .background(if (state.isConnected) SyncedGreen else ResolvingAmber)
+                .then(if (isJamPlayful) Modifier.border(1.dp, Playful.Ink, CircleShape) else Modifier),
         )
-        Icon(Icons.Default.Groups, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Icon(
+            Icons.Default.Groups,
+            contentDescription = null,
+            tint = if (isJamPlayful) Playful.Ink else Color.White,
+            modifier = Modifier.size(16.dp),
+        )
         Text(
             text = label,
-            color = Color.White,
+            color = if (isJamPlayful) Playful.Ink else Color.White,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (isJamPlayful) FontWeight.Black else FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -157,14 +206,22 @@ fun LoboJamDeviceCard(onDismissDevices: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (state.isConnected) AppAccent.copy(alpha = 0.18f) else CardBg)
-            .border(
-                width = 1.dp,
-                color = if (state.isConnected) AppAccent.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(16.dp),
+            .then(
+                if (isJamPlayful) {
+                    Modifier.jamCardModifier(16, bg = if (state.isConnected) Playful.Lime else Playful.Card)
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (state.isConnected) AppAccent.copy(alpha = 0.18f) else CardBg)
+                        .border(
+                            width = 1.dp,
+                            color = if (state.isConnected) AppAccent.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(16.dp),
+                        )
+                },
             )
             .clickable {
+                if (isJamPlayful) PlayfulJuice.triggerShake(0.9f)
                 onDismissDevices()
                 LoboJamManager.openSheet()
             }
@@ -175,12 +232,19 @@ fun LoboJamDeviceCard(onDismissDevices: () -> Unit) {
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(if (state.isConnected) AppAccent else Color.White.copy(alpha = 0.12f)),
+                .background(
+                    when {
+                        state.isConnected -> if (isJamPlayful) Playful.SunYellow else AppAccent
+                        isJamPlayful -> Playful.SunYellow
+                        else -> Color.White.copy(alpha = 0.12f)
+                    },
+                )
+                .then(if (isJamPlayful) Modifier.border(2.dp, Playful.Ink, CircleShape) else Modifier),
         ) {
             Icon(
                 Icons.Default.Groups,
                 contentDescription = null,
-                tint = if (state.isConnected) Color.Black else AppText,
+                tint = if (state.isConnected || isJamPlayful) Color.Black else AppText,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -338,8 +402,26 @@ private fun LobbyView(state: LoboJamManager.UiState) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Groups, contentDescription = null, tint = AppAccent, modifier = Modifier.size(26.dp))
-                Text(stringResource(R.string.lobo_jam_title), color = AppText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                if (isJamPlayful) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Playful.SunYellow)
+                            .border(2.dp, Playful.Ink, RoundedCornerShape(10.dp)),
+                    ) {
+                        Icon(Icons.Default.Groups, contentDescription = null, tint = Playful.Ink, modifier = Modifier.size(20.dp))
+                    }
+                } else {
+                    Icon(Icons.Default.Groups, contentDescription = null, tint = AppAccent, modifier = Modifier.size(26.dp))
+                }
+                Text(
+                    stringResource(R.string.lobo_jam_title),
+                    color = AppText,
+                    fontSize = 22.sp,
+                    fontWeight = if (isJamPlayful) FontWeight.Black else FontWeight.Bold,
+                )
             }
             Text(stringResource(R.string.lobo_jam_simple_subtitle), color = AppMuted, fontSize = 13.sp)
         }
@@ -348,8 +430,12 @@ private fun LobbyView(state: LoboJamManager.UiState) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.08f))
-                .clickable { showNameDialog = true }
+                .background(if (isJamPlayful) Playful.SunYellow else Color.White.copy(alpha = 0.08f))
+                .then(if (isJamPlayful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
+                .clickable {
+                    if (isJamPlayful) PlayfulJuice.triggerShake(0.7f)
+                    showNameDialog = true
+                }
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             Text(
@@ -383,13 +469,20 @@ private fun LobbyView(state: LoboJamManager.UiState) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(AppAccent.copy(alpha = 0.14f))
-                .border(1.dp, AppAccent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                .then(
+                    if (isJamPlayful) {
+                        Modifier.jamCardModifier(16, bg = Playful.Sky)
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AppAccent.copy(alpha = 0.14f))
+                            .border(1.dp, AppAccent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    },
+                )
                 .padding(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Wifi, contentDescription = null, tint = AppAccent, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Wifi, contentDescription = null, tint = if (isJamPlayful) Playful.Ink else AppAccent, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.lobo_jam_nearby_found), color = AppText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             nearby.forEach { room ->
@@ -406,8 +499,7 @@ private fun LobbyView(state: LoboJamManager.UiState) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(CardBg)
+            .jamCardModifier(18)
             .padding(16.dp),
     ) {
         Text(stringResource(R.string.lobo_jam_start_section), color = AppText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -418,8 +510,10 @@ private fun LobbyView(state: LoboJamManager.UiState) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
-                .background(AppAccent)
+                .background(JamPrimaryBg)
+                .then(if (isJamPlayful) Modifier.border(2.5.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
                 .clickable {
+                    if (isJamPlayful) PlayfulJuice.triggerShake(1.1f)
                     JamPreferences.setDisplayName(context, displayName)
                     val effectiveRoom = roomName.trim().ifBlank { "$displayName's Jam" }
                     if (selectedMode == JamTransportMode.ONLINE && relayInput.isNotBlank()) {
@@ -489,8 +583,7 @@ private fun LobbyView(state: LoboJamManager.UiState) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(CardBg)
+            .jamCardModifier(18)
             .padding(16.dp),
     ) {
         Text(stringResource(R.string.lobo_jam_join_section), color = AppText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -581,7 +674,8 @@ private fun LobbyView(state: LoboJamManager.UiState) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.04f))
+            .background(if (isJamPlayful) Playful.SunYellow.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.04f))
+            .then(if (isJamPlayful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(14.dp)) else Modifier)
             .padding(12.dp),
     ) {
         Text(stringResource(R.string.lobo_jam_guide_title), color = AppText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -598,8 +692,12 @@ private fun NearbyLanRow(room: NearbyLanJam, onJoin: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .clickable(onClick = onJoin)
+            .background(if (isJamPlayful) Playful.Card else Color.White.copy(alpha = 0.06f))
+            .then(if (isJamPlayful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(12.dp)) else Modifier)
+            .clickable {
+                if (isJamPlayful) PlayfulJuice.triggerShake(0.9f)
+                onJoin()
+            }
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Column(Modifier.weight(1f)) {
@@ -652,15 +750,19 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(DestructiveRed.copy(alpha = 0.2f))
-                .clickable { LoboJamManager.leaveOrEndRoom() }
+                .background(if (isJamPlayful) Playful.Coral else DestructiveRed.copy(alpha = 0.2f))
+                .then(if (isJamPlayful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
+                .clickable {
+                    if (isJamPlayful) PlayfulJuice.triggerShake(1.0f)
+                    LoboJamManager.leaveOrEndRoom()
+                }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             Text(
                 stringResource(if (state.isHost) R.string.lobo_jam_end_action else R.string.lobo_jam_leave_action),
-                color = DestructiveRed,
+                color = if (isJamPlayful) Color.White else DestructiveRed,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = if (isJamPlayful) FontWeight.Black else FontWeight.Bold,
             )
         }
     }
@@ -674,8 +776,7 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(CardBg)
+            .jamCardModifier(16)
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -735,8 +836,7 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(CardBg)
+            .jamCardModifier(16)
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -781,8 +881,7 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(CardBg)
+            .jamCardModifier(16)
             .padding(14.dp),
     ) {
         Text(stringResource(R.string.lobo_jam_perm_title), color = AppText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -799,8 +898,7 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(CardBg)
+            .jamCardModifier(16)
             .padding(14.dp),
     ) {
         Text(stringResource(R.string.lobo_jam_participants, room.members.size), color = AppText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -821,8 +919,7 @@ private fun ActiveRoomView(state: LoboJamManager.UiState, room: JamRoomState) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(CardBg)
+            .jamCardModifier(16)
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -875,7 +972,8 @@ private fun MemberRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.05f))
+            .background(SubSurfaceBg)
+            .then(if (isJamPlayful) Modifier.border(1.5.dp, Playful.Ink, RoundedCornerShape(10.dp)) else Modifier)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(matchStatusColor(member.matchStatus)))
@@ -883,8 +981,8 @@ private fun MemberRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(member.name, color = AppText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (member.isHost) BadgeChip(stringResource(R.string.lobo_jam_host_badge), AppAccent, Color.Black)
-                if (isMe) BadgeChip(stringResource(R.string.lobo_jam_you_badge), Color.White.copy(alpha = 0.16f), AppText)
+                if (member.isHost) BadgeChip(stringResource(R.string.lobo_jam_host_badge), JamPrimaryBg, Color.Black)
+                if (isMe) BadgeChip(stringResource(R.string.lobo_jam_you_badge), if (isJamPlayful) Playful.Sky else Color.White.copy(alpha = 0.16f), AppText)
             }
             val sub = buildList {
                 if (member.sourceLabel.isNotBlank()) add(member.sourceLabel)
@@ -923,7 +1021,8 @@ private fun SharedQueueRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.05f))
+            .background(SubSurfaceBg)
+            .then(if (isJamPlayful) Modifier.border(1.5.dp, Playful.Ink, RoundedCornerShape(10.dp)) else Modifier)
             .clickable(enabled = canPlay, onClick = onPlay)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
@@ -959,18 +1058,19 @@ private fun JamQrDialog(roomName: String, roomCode: String, uri: String, onDismi
             modifier = Modifier
                 .widthIn(max = 380.dp)
                 .padding(24.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF1C1C1E))
+                .clip(RoundedCornerShape(22.dp))
+                .background(if (isJamPlayful) Playful.Cream else Color(0xFF1C1C1E))
+                .then(if (isJamPlayful) Modifier.border(3.dp, Playful.Ink, RoundedCornerShape(22.dp)) else Modifier)
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.lobo_jam_qr_title, roomName), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(roomCode, color = AppAccent, fontSize = 20.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+            Text(stringResource(R.string.lobo_jam_qr_title, roomName), color = if (isJamPlayful) Playful.Ink else Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text(roomCode, color = if (isJamPlayful) Playful.Coral else AppAccent, fontSize = 20.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
             PassQr(uri)
-            Text(stringResource(R.string.lobo_jam_qr_hint), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.lobo_jam_qr_hint), color = if (isJamPlayful) Playful.MutedInk else Color.White.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center)
             TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.ok))
+                Text(stringResource(android.R.string.ok), fontWeight = FontWeight.Black)
             }
         }
     }
@@ -987,9 +1087,10 @@ fun LoboJamTextSettingDialog(
     onSave: (String) -> Unit,
 ) {
     var text by remember(initialValue) { mutableStateOf(initialValue) }
-    AlertDialog(
+    LookAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        containerColor = SheetBg,
+        title = { Text(title, color = AppText, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -999,7 +1100,7 @@ fun LoboJamTextSettingDialog(
                     placeholder = { Text(placeholder) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(helper, fontSize = 12.sp, color = Color.Gray)
+                Text(helper, fontSize = 12.sp, color = AppMuted)
             }
         },
         confirmButton = {
@@ -1032,8 +1133,12 @@ private fun PermissionSelector(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) AppAccent else Color.White.copy(alpha = 0.08f))
-                    .clickable(enabled = enabled) { onSelect(mode) }
+                    .background(if (active) JamPrimaryBg else SubSurfaceBg)
+                    .then(if (isJamPlayful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(10.dp)) else Modifier)
+                    .clickable(enabled = enabled) {
+                        if (isJamPlayful) PlayfulJuice.triggerShake(0.75f)
+                        onSelect(mode)
+                    }
                     .padding(horizontal = 6.dp, vertical = 9.dp),
             ) {
                 Text(
@@ -1062,8 +1167,12 @@ private fun ModeChip(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) AppAccent else Color.White.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
+            .background(if (selected) JamPrimaryBg else SubSurfaceBg)
+            .then(if (isJamPlayful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(12.dp)) else Modifier)
+            .clickable {
+                if (isJamPlayful) PlayfulJuice.triggerShake(0.75f)
+                onClick()
+            }
             .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
         Icon(icon, contentDescription = null, tint = if (selected) Color.Black else AppText, modifier = Modifier.size(16.dp))
@@ -1092,15 +1201,25 @@ private fun ActionPill(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(if (accent) AppAccent else Color.White.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
+            .background(
+                when {
+                    accent -> JamPrimaryBg
+                    isJamPlayful -> Playful.Card
+                    else -> Color.White.copy(alpha = 0.12f)
+                },
+            )
+            .then(if (isJamPlayful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
+            .clickable {
+                if (isJamPlayful) PlayfulJuice.triggerShake(0.95f)
+                onClick()
+            }
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = if (accent) Color.Black else AppText, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))
         }
-        Text(label, color = if (accent) Color.Black else AppText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = if (accent) Color.Black else AppText, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -1129,9 +1248,9 @@ private fun JamTextField(value: String, onValueChange: (String) -> Unit, label: 
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = AppText,
             unfocusedTextColor = AppText,
-            focusedBorderColor = AppAccent,
-            unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-            focusedLabelColor = AppAccent,
+            focusedBorderColor = if (isJamPlayful) Playful.Ink else AppAccent,
+            unfocusedBorderColor = JamBorderColor,
+            focusedLabelColor = if (isJamPlayful) Playful.Coral else AppAccent,
             unfocusedLabelColor = AppMuted,
             cursorColor = AppAccent,
         ),

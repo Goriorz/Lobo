@@ -101,7 +101,7 @@ private val SheetColor: androidx.compose.ui.graphics.Color get() = tone(0xFF2828
  * sheet (an opaque row there is a dark stripe across the glass).
  */
 private val RowGround: androidx.compose.ui.graphics.Color
-    @Composable get() = if (isImmersive()) androidx.compose.ui.graphics.Color.Transparent else SheetColor
+    @Composable get() = if (isImmersive() || com.music.spotui.ui.navigation.isPlayful()) androidx.compose.ui.graphics.Color.Transparent else SheetColor
 
 /**
  * Name of the output playing now: the Connect device, else the headphones this phone
@@ -229,8 +229,8 @@ fun DevicesSheet(onDismiss: () -> Unit) {
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (remote == null) Text(
                             stringResource(streamingLabel(com.music.spotui.data.preferences.getStreamingQuality(context, com.music.spotui.data.DataSaver.metered))),
-                            color = Color(0xFFDDDDDD), fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF4A4A4A))
+                            color = AppText, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(tone(0xFF4A4A4A))
                                 .clickable { quality = true }.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }

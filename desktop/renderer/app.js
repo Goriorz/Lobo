@@ -109,16 +109,34 @@
     $('content-view').classList.toggle('hidden', isBand);
   }
 
+  const SVG_ICONS = {
+    play: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6L19.2 12 8 5.2Z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 5h4v14h-4V5Zm7 0h4v14h-4V5Z"/></svg>',
+    repeat: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
+    repeatOne: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/><text x="12" y="15" text-anchor="middle" fill="currentColor" font-size="8.5" font-weight="900" font-family="sans-serif">1</text></svg>',
+  };
+
+  function triggerPlayfulPageZoom() {
+    if (state.look !== 'playful') return;
+    const cv = $('content-view');
+    if (!cv) return;
+    cv.classList.remove('playful-zooming');
+    void cv.offsetWidth;
+    cv.classList.add('playful-zooming');
+  }
+
   function pushRoute(route) {
     state.viewStack.push(route);
     $('btn-back').disabled = state.viewStack.length <= 1;
     renderCurrentRoute();
+    triggerPlayfulPageZoom();
   }
 
   function replaceRoute(route) {
     state.viewStack = [route];
     $('btn-back').disabled = true;
     renderCurrentRoute();
+    triggerPlayfulPageZoom();
   }
 
   function goBack() {
@@ -126,6 +144,7 @@
       state.viewStack.pop();
       $('btn-back').disabled = state.viewStack.length <= 1;
       renderCurrentRoute();
+      triggerPlayfulPageZoom();
     }
   }
 
@@ -201,10 +220,10 @@
       }
     };
 
-    $('btn-playpause').textContent = p.isPaused ? '▶' : '⏸';
+    $('btn-playpause').innerHTML = p.isPaused ? SVG_ICONS.play : SVG_ICONS.pause;
     $('btn-shuffle').classList.toggle('active', !!p.shuffle);
     $('btn-repeat').classList.toggle('active', p.repeat && p.repeat !== 'OFF');
-    $('btn-repeat').textContent = p.repeat === 'TRACK' ? '↻¹' : '↻';
+    $('btn-repeat').innerHTML = p.repeat === 'TRACK' ? SVG_ICONS.repeatOne : SVG_ICONS.repeat;
 
     const dur = item.durationMs || 0;
     const pos = p.positionMs || 0;
@@ -791,15 +810,9 @@
         const oy = `${Math.round(((rect.top + rect.height / 2) / Math.max(window.innerHeight, 1)) * 100)}%`;
         document.documentElement.style.setProperty('--ox', ox);
         document.documentElement.style.setProperty('--oy', oy);
-        const cv = $('content-view');
-        if (cv) {
-          cv.classList.remove('playful-zooming');
-          void cv.offsetWidth;
-          cv.classList.add('playful-zooming');
-        }
         if (state.shake) triggerBalatroShake();
       }
-    });
+    }, true);
     window.addEventListener('mousemove', (e) => {
       if (state.look !== 'playful') return;
       const px = ((e.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 2;

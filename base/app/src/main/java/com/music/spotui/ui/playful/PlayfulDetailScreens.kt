@@ -760,34 +760,10 @@ fun PlayfulSettingsScreen(navController: NavController) {
 
     LaunchedEffect(Unit) { PlayfulJuice.ensureLoaded(context) }
 
+    androidx.activity.compose.BackHandler(enabled = showFullSettings) { showFullSettings = false }
+
     if (showFullSettings) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(Playful.ArcadeRose)
-                .statusBarsPadding(),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Playful.ArcadeRose)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                PlayfulIconButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back to Arcade Settings",
-                    size = 42.dp,
-                    containerColor = Playful.SunYellow,
-                    onClick = { showFullSettings = false },
-                )
-                PlayfulPopTitle(text = "All Settings", fontSize = 24.sp, fillColor = Playful.SunYellow)
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                SettingsScreen(navController)
-            }
-        }
+        SettingsScreen(navController, onBack = { showFullSettings = false })
         return
     }
 

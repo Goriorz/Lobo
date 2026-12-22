@@ -7,8 +7,14 @@ import com.music.spotui.ui.theme.AppMuted
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +65,15 @@ import androidx.navigation.NavController
 import app.myspoti.engine.R
 import kotlinx.coroutines.launch
 import com.music.spotui.ui.components.DownloadQualityPicker
+import com.music.spotui.ui.components.LookAlertDialog
+import com.music.spotui.ui.components.LookSheet
 import com.music.spotui.ui.components.StreamingQualityPicker
+import com.music.spotui.ui.navigation.isPlayful
+import com.music.spotui.ui.playful.Playful
+import com.music.spotui.ui.playful.PlayfulIconButton
+import com.music.spotui.ui.playful.PlayfulJuice
+import com.music.spotui.ui.playful.PlayfulPopTitle
+import com.music.spotui.ui.playful.PlayfulTogglePill
 import com.music.spotui.ui.theme.AppBackground
 
 /**
@@ -67,9 +81,10 @@ import com.music.spotui.ui.theme.AppBackground
  * data and battery, display, language, and the player's own repair tools.
  */
 @Composable
-fun SettingsScreen(navController: NavController) {
+fun SettingsScreen(navController: NavController, onBack: (() -> Unit)? = null) {
     val energy by app.myspoti.power.EnergySettings.state.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val playful = isPlayful()
     var passSend by remember { mutableStateOf(false) }
     var passReceive by remember { mutableStateOf(false) }
     if (passSend) com.music.spotui.pass.PassSendFlow { passSend = false }
@@ -82,15 +97,49 @@ fun SettingsScreen(navController: NavController) {
     // Settings' search: null while closed.
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(enabled = query != null) { query = null }
-    Column(Modifier.fillMaxSize().background(com.music.spotui.ui.theme.PageFill).statusBarsPadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(4.dp)) {
-            IconButton(onClick = { if (sub != null) sub = null else navController.popBackStack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.accessibility_navigate_back), tint = AppText)
+    val headerTitle = stringResource(when (sub) { "library-backup" -> R.string.library_sync_title; SUB_TRANSITIONS -> R.string.settings_transitions_title; SUB_WALLPAPER -> R.string.wallpaper_title; SUB_THEMES -> R.string.themes_title; else -> R.string.settings_title })
+    Column(Modifier.fillMaxSize().background(com.music.spotui.ui.theme.PageFill).then(if (playful) Modifier else Modifier.statusBarsPadding())) {
+        if (playful) {
+            Column(Modifier.fillMaxWidth().background(Playful.ArcadeRose).statusBarsPadding()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    PlayfulIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.accessibility_navigate_back),
+                        size = 42.dp,
+                        containerColor = Playful.SunYellow,
+                        onClick = { if (sub != null) sub = null else onBack?.invoke() ?: navController.popBackStack() },
+                    )
+                    PlayfulPopTitle(
+                        text = headerTitle,
+                        fontSize = 24.sp,
+                        fillColor = Playful.SunYellow,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (sub == null) {
+                        PlayfulIconButton(
+                            icon = Icons.Default.Search,
+                            contentDescription = stringResource(R.string.settings_search),
+                            size = 42.dp,
+                            containerColor = if (query != null) Playful.Lime else Playful.Card,
+                            onClick = { query = if (query == null) "" else null },
+                        )
+                    }
+                }
+                HorizontalDivider(thickness = 2.5.dp, color = Playful.Ink)
             }
-            Text(stringResource(when (sub) { "library-backup" -> R.string.library_sync_title; SUB_TRANSITIONS -> R.string.settings_transitions_title; SUB_WALLPAPER -> R.string.wallpaper_title; SUB_THEMES -> R.string.themes_title; else -> R.string.settings_title }),
-                color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (sub == null) IconButton(onClick = { query = if (query == null) "" else null }) {
-                Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = stringResource(R.string.settings_search), tint = AppText)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(4.dp)) {
+                IconButton(onClick = { if (sub != null) sub = null else onBack?.invoke() ?: navController.popBackStack() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.accessibility_navigate_back), tint = AppText)
+                }
+                Text(headerTitle, color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (sub == null) IconButton(onClick = { query = if (query == null) "" else null }) {
+                    Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = stringResource(R.string.settings_search), tint = AppText)
+                }
             }
         }
         // The search button: a field over the tabs, the rows of every tab it finds; a tap opens its tab.
@@ -158,20 +207,62 @@ fun SettingsScreen(navController: NavController) {
         // account, then the sources that play and download), then how it is listened to, then the app.
         val tabs = listOf(R.string.settings_section_playback, R.string.settings_sources_tab, R.string.settings_section_lyrics, R.string.settings_section_downloads,
             R.string.settings_tab_appearance, R.string.settings_tab_about, R.string.accounts_title, R.string.settings_section_library)
-        androidx.compose.material3.ScrollableTabRow(
-            selectedTabIndex = TAB_ORDER.indexOf(tab).coerceAtLeast(0), containerColor = Color.Transparent, contentColor = AppText, edgePadding = 12.dp,
-            indicator = { positions ->
-                androidx.compose.material3.TabRowDefaults.SecondaryIndicator(
-                    Modifier.tabIndicatorOffset(positions[TAB_ORDER.indexOf(tab).coerceAtLeast(0)]), color = com.music.spotui.ui.theme.AppAccent)
-            },
-            divider = { HorizontalDivider(color = tone(0xFF2A2A2A)) },
-        ) {
-            TAB_ORDER.forEach { i ->
-                androidx.compose.material3.Tab(
-                    selected = tab == i, onClick = { tab = i },
-                    text = { Text(stringResource(tabs[i]), fontSize = 14.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) },
-                    selectedContentColor = AppText, unselectedContentColor = AppMuted,
-                )
+        if (playful) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Playful.Cream)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                TAB_ORDER.forEach { i ->
+                    val selected = tab == i
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 2.dp, bottom = 2.dp)
+                            .drawBehind {
+                                if (selected) {
+                                    val off = 2.5.dp.toPx()
+                                    val r = 50f
+                                    drawRoundRect(Playful.Ink, topLeft = Offset(off, off), size = size, cornerRadius = CornerRadius(r, r))
+                                }
+                            }
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) Playful.SunYellow else Playful.Card)
+                            .border(2.dp, Playful.Ink, RoundedCornerShape(50))
+                            .clickable {
+                                PlayfulJuice.triggerShake(0.65f)
+                                tab = i
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            stringResource(tabs[i]),
+                            color = Playful.Ink,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.Black else FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 2.dp, color = Playful.Ink)
+        } else {
+            androidx.compose.material3.ScrollableTabRow(
+                selectedTabIndex = TAB_ORDER.indexOf(tab).coerceAtLeast(0), containerColor = Color.Transparent, contentColor = AppText, edgePadding = 12.dp,
+                indicator = { positions ->
+                    androidx.compose.material3.TabRowDefaults.SecondaryIndicator(
+                        Modifier.tabIndicatorOffset(positions[TAB_ORDER.indexOf(tab).coerceAtLeast(0)]), color = com.music.spotui.ui.theme.AppAccent)
+                },
+                divider = { HorizontalDivider(color = tone(0xFF2A2A2A)) },
+            ) {
+                TAB_ORDER.forEach { i ->
+                    androidx.compose.material3.Tab(
+                        selected = tab == i, onClick = { tab = i },
+                        text = { Text(stringResource(tabs[i]), fontSize = 14.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) },
+                        selectedContentColor = AppText, unselectedContentColor = AppMuted,
+                    )
+                }
             }
         }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
@@ -761,6 +852,31 @@ private fun SourcesBlock(action: app.myspoti.extensions.Action, navController: N
 
 @Composable
 internal fun Section(title: Int) {
+    if (isPlayful()) {
+        Box(
+            modifier = Modifier
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)
+                .padding(end = 2.dp, bottom = 2.dp)
+                .drawBehind {
+                    val off = 2.dp.toPx()
+                    val r = 50f
+                    drawRoundRect(Playful.Ink, topLeft = Offset(off, off), size = size, cornerRadius = CornerRadius(r, r))
+                }
+                .clip(RoundedCornerShape(50))
+                .background(Playful.SunYellow)
+                .border(2.dp, Playful.Ink, RoundedCornerShape(50))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            Text(
+                stringResource(title).uppercase(),
+                color = Playful.Ink,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.8.sp,
+            )
+        }
+        return
+    }
     Text(stringResource(title).uppercase(), color = com.music.spotui.ui.theme.AppAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
         letterSpacing = 1.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp))
 }
@@ -882,14 +998,22 @@ private fun TransitionsRow() {
     val mode = transition.mode
     var intro by remember { mutableStateOf(false) }
     @Composable
-    fun Chip(label: String, selected: Boolean, onClick: () -> Unit) = Text(
-        label,
-        color = if (selected) Color.Black else AppText, fontSize = 14.sp,
-        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-            .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+    fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
+        val playful = isPlayful()
+        Text(
+            label,
+            color = if (selected) Color.Black else AppText, fontSize = 14.sp,
+            fontWeight = if (playful && selected) FontWeight.Black else FontWeight.Normal,
+            modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                .background(if (selected) (if (playful) Playful.Lime else com.music.spotui.ui.theme.AppAccent) else (if (playful) Playful.Card else tone(0xFF2A2A2A)))
+                .then(if (playful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
+                .clickable {
+                    if (playful) PlayfulJuice.triggerShake(0.75f)
+                    onClick()
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+    }
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.settings_transitions_title), color = AppText, fontSize = 16.sp)
         Text(
@@ -990,7 +1114,7 @@ private fun TransitionsRow() {
         AutoMixDiagnosticsPanel()
         AutoMixCacheRow()
     }
-    if (intro) androidx.compose.material3.AlertDialog(
+    if (intro) LookAlertDialog(
         onDismissRequest = { intro = false; com.music.spotui.ui.components.AutoMixIntro.markSeen() },
         containerColor = tone(0xFF282828),
         title = { Text(stringResource(R.string.settings_automix_intro_title), color = AppText) },
@@ -1131,15 +1255,19 @@ private fun AccountProviderRows() {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.settings_account_provider_title), color = AppText, fontSize = 16.sp)
         Text(stringResource(R.string.settings_account_provider_detail), color = AppMuted, fontSize = 12.sp)
+        val playfulChips = isPlayful()
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
             for (id in app.myspoti.api.account.AccountProviders.OFFERED) {
                 val selected = pref.id == id
                 Text(
                     com.music.spotui.ui.components.accountProviderLabel(id),
                     color = if (selected) Color.Black else AppText, fontSize = 14.sp,
+                    fontWeight = if (playfulChips && selected) FontWeight.Black else FontWeight.Normal,
                     modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
+                        .background(if (selected) (if (playfulChips) Playful.Lime else com.music.spotui.ui.theme.AppAccent) else (if (playfulChips) Playful.Card else tone(0xFF2A2A2A)))
+                        .then(if (playfulChips) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
                         .clickable {
+                            if (playfulChips) PlayfulJuice.triggerShake(0.75f)
                             pref.set(ctx, id)
                             if (id == app.myspoti.api.account.AccountProviders.SPOTIFY &&
                                 !ctx.getSharedPreferences("myspoti_prefs", android.content.Context.MODE_PRIVATE).getBoolean("LoggedIn", false)
@@ -1176,6 +1304,7 @@ private fun OrientationRow() {
     val pref = com.music.spotui.data.preferences.OrientationPref
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text(stringResource(R.string.settings_rotation_title), color = AppText, fontSize = 16.sp)
+        val playfulRot = isPlayful()
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
             for ((value, label) in listOf(
                 pref.PORTRAIT to R.string.settings_rotation_portrait,
@@ -1186,9 +1315,14 @@ private fun OrientationRow() {
                 Text(
                     stringResource(label),
                     color = if (selected) Color.Black else AppText, fontSize = 14.sp,
+                    fontWeight = if (playfulRot && selected) FontWeight.Black else FontWeight.Normal,
                     modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
-                        .clickable { pref.set(ctx, value) }
+                        .background(if (selected) (if (playfulRot) Playful.Lime else com.music.spotui.ui.theme.AppAccent) else (if (playfulRot) Playful.Card else tone(0xFF2A2A2A)))
+                        .then(if (playfulRot) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
+                        .clickable {
+                            if (playfulRot) PlayfulJuice.triggerShake(0.75f)
+                            pref.set(ctx, value)
+                        }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -1211,7 +1345,7 @@ private fun LanguageRow() {
         Text(stringResource(R.string.settings_item_app_language_title), color = AppText, fontSize = 16.sp)
         Text(label(current), color = AppMuted, fontSize = 12.sp)
     }
-    if (picking) androidx.compose.material3.ModalBottomSheet(
+    if (picking) LookSheet(
         onDismissRequest = { picking = false },
         containerColor = tone(0xFF282828),
     ) {
@@ -1267,7 +1401,7 @@ private fun LyricsTranslationRow() {
         Text(stringResource(R.string.lyrics_translation_title), color = AppText, fontSize = 16.sp)
         Text(label(current), color = AppMuted, fontSize = 12.sp)
     }
-    if (picking) androidx.compose.material3.ModalBottomSheet(
+    if (picking) LookSheet(
         onDismissRequest = { picking = false },
         containerColor = tone(0xFF282828),
     ) {
@@ -1326,15 +1460,21 @@ internal fun StorageRows() {
             stringResource(if (open != null && open != storage.mediaCacheMb) R.string.settings_storage_media_cache_restart else R.string.settings_storage_media_cache_detail),
             color = AppMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp),
         )
+        val playfulCache = isPlayful()
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
             for (mb in storage.MEDIA_CACHE_CHOICES) {
                 val selected = storage.mediaCacheMb == mb
                 Text(
                     cacheSizeLabel(mb),
                     color = if (selected) Color.Black else AppText, fontSize = 14.sp,
+                    fontWeight = if (playfulCache && selected) FontWeight.Black else FontWeight.Normal,
                     modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(if (selected) com.music.spotui.ui.theme.AppAccent else tone(0xFF2A2A2A))
-                        .clickable { storage.chooseMediaCacheMb(mb) }
+                        .background(if (selected) (if (playfulCache) Playful.Lime else com.music.spotui.ui.theme.AppAccent) else (if (playfulCache) Playful.Card else tone(0xFF2A2A2A)))
+                        .then(if (playfulCache) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
+                        .clickable {
+                            if (playfulCache) PlayfulJuice.triggerShake(0.75f)
+                            storage.chooseMediaCacheMb(mb)
+                        }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
@@ -1371,7 +1511,7 @@ private fun RemoveDownloadsRow() {
         Text(stringResource(R.string.settings_item_remove_downloads_title), color = AppText, fontSize = 16.sp)
         Text(stringResource(R.string.downloads_size, size), color = AppMuted, fontSize = 12.sp)
     }
-    if (ask) androidx.compose.material3.AlertDialog(
+    if (ask) LookAlertDialog(
         onDismissRequest = { ask = false },
         containerColor = tone(0xFF282828),
         title = { Text(stringResource(R.string.settings_storage_remove_downloads_dialog_title), color = AppText) },
@@ -1395,6 +1535,37 @@ private fun RemoveDownloadsRow() {
 @Composable
 internal fun OptionRow(label: String, detail: String, checked: Boolean,
     enabled: Boolean = true, onChecked: (Boolean) -> Unit) {
+    if (isPlayful()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .padding(end = 2.5.dp, bottom = 2.5.dp)
+                .drawBehind {
+                    val off = 2.5.dp.toPx()
+                    val r = 16.dp.toPx()
+                    drawRoundRect(Playful.Ink, topLeft = Offset(off, off), size = size, cornerRadius = CornerRadius(r, r))
+                }
+                .clip(RoundedCornerShape(16.dp))
+                .background(Playful.Card)
+                .border(2.dp, Playful.Ink, RoundedCornerShape(16.dp))
+                .toggleable(checked, enabled = enabled, role = Role.Switch) { next ->
+                    PlayfulJuice.triggerShake(0.85f)
+                    onChecked(next)
+                }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(label, color = if (enabled) Playful.Ink else Playful.MutedInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (detail.isNotBlank()) {
+                    Text(detail, color = Playful.MutedInk, fontSize = 12.sp)
+                }
+            }
+            PlayfulTogglePill(checked = checked, onCheckedChange = { if (enabled) onChecked(it) })
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChecked)

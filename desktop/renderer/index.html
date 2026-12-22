@@ -47,11 +47,11 @@
     <!-- Left Navigation Sidebar -->
     <aside class="sidebar">
       <nav class="nav-list">
-        <button class="nav-item active" data-tab="home"><span class="nav-ico">⌂</span><span data-i18n="nav_home">Home</span></button>
-        <button class="nav-item" data-tab="search"><span class="nav-ico">⌕</span><span data-i18n="nav_search">Search</span></button>
-        <button class="nav-item" data-tab="library"><span class="nav-ico">♫</span><span data-i18n="nav_library">Library</span></button>
-        <button class="nav-item" data-tab="jam"><span class="nav-ico">◎</span><span data-i18n="nav_jam">Lobo Jam</span></button>
-        <button class="nav-item" data-tab="band"><span class="nav-ico">♩</span><span data-i18n="nav_band">Band</span></button>
+        <button class="nav-item active" data-tab="home"><span class="nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3 10.5V21h6.5v-6h5v6H21V10.5L12 3Z"/></svg></span><span data-i18n="nav_home">Home</span></button>
+        <button class="nav-item" data-tab="search"><span class="nav-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span data-i18n="nav_search">Search</span></button>
+        <button class="nav-item" data-tab="library"><span class="nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 5h2.5v14H4V5Zm5.5 0H12v14H9.5V5Zm5.2.7 2.4-.6L20.5 19l-2.4.6L14.7 5.7Z"/></svg></span><span data-i18n="nav_library">Library</span></button>
+        <button class="nav-item" data-tab="jam"><span class="nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7 1a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 19c0-2.8 2.7-5 6-5s6 2.2 6 5H3Zm12.5 0c0-1.6-.6-3-1.6-4 .7-.3 1.4-.5 2.2-.5 2.7 0 4.9 1.9 4.9 4.5h-5.5Z"/></svg></span><span data-i18n="nav_jam">Lobo Jam</span></button>
+        <button class="nav-item" data-tab="band"><span class="nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 10h2.5v4H4v-4Zm4-4h2.5v12H8V6Zm4-3h2.5v18H12V3Zm4 4h2.5v10H16V7Zm4 3h2.5v4H20v-4Z"/></svg></span><span data-i18n="nav_band">Band</span></button>
       </nav>
 
       <div class="sidebar-section">
@@ -133,11 +133,11 @@
 
     <div class="player-center">
       <div class="player-controls">
-        <button id="btn-shuffle" class="ctrl-btn" title="Shuffle">⇄</button>
-        <button id="btn-prev" class="ctrl-btn" title="Previous">⏮</button>
-        <button id="btn-playpause" class="play-btn" title="Play / Pause">▶</button>
-        <button id="btn-next" class="ctrl-btn" title="Next">⏭</button>
-        <button id="btn-repeat" class="ctrl-btn" title="Repeat">↻</button>
+        <button id="btn-shuffle" class="ctrl-btn" title="Shuffle"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+        <button id="btn-prev" class="ctrl-btn" title="Previous"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 5h2.4v14H6V5Zm3.8 7 9.2 6.5v-13L9.8 12Z"/></svg></button>
+        <button id="btn-playpause" class="play-btn" title="Play / Pause"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6L19.2 12 8 5.2Z"/></svg></button>
+        <button id="btn-next" class="ctrl-btn" title="Next"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M15.6 5H18v14h-2.4V5ZM5 18.5 14.2 12 5 5.5v13Z"/></svg></button>
+        <button id="btn-repeat" class="ctrl-btn" title="Repeat"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
       </div>
       <div class="seek-row">
         <span id="time-elapsed" class="time-label">0:00</span>
@@ -147,9 +147,9 @@
     </div>
 
     <div class="player-right">
-      <button id="btn-lyrics" class="ctrl-btn" title="Lyrics">✎</button>
-      <button id="btn-queue" class="ctrl-btn" title="Queue">☰</button>
-      <span class="vol-icon">🔊</span>
+      <button id="btn-lyrics" class="ctrl-btn" title="Lyrics"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m7-4v5a2 2 0 1 1-1.5-1.94V11l4-1v2"/></svg></button>
+      <button id="btn-queue" class="ctrl-btn" title="Queue"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+      <span class="vol-icon"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 9.5v5h4l5 4.2V5.3L8 9.5H4Zm11.5 2.5a3.5 3.5 0 0 0-1.9-3.1v6.2a3.5 3.5 0 0 0 1.9-3.1Zm-1.9-6.9v2.1a5.5 5.5 0 0 1 0 9.6v2.1a7.6 7.6 0 0 0 0-13.8Z"/></svg></span>
       <input id="volume-slider" type="range" min="0" max="100" value="80" />
     </div>
   </footer>

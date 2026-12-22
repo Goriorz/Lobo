@@ -553,6 +553,7 @@ fun PlayfulCard(
                 cameraDistance = 15f * density
             }
             .padding(end = shadowOffset, bottom = shadowOffset),
+        propagateMinConstraints = true,
     ) {
         // Hard solid comic offset shadow reacting in 3D parallax opposite to tilt!
         Box(
@@ -635,6 +636,7 @@ fun PlayfulPillButton(
                 cameraDistance = 14f * density
             }
             .padding(end = shadowOffset, bottom = shadowOffset),
+        propagateMinConstraints = true,
     ) {
         Box(
             Modifier
@@ -657,7 +659,7 @@ fun PlayfulPillButton(
                     PlayfulJuice.triggerShake(1.0f)
                     onClick()
                 }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))

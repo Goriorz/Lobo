@@ -4,6 +4,10 @@ import android.app.Activity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import com.music.spotui.data.preferences.Look
+import com.music.spotui.data.preferences.LookPref
+import com.music.spotui.ui.playful.Playful
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,6 +59,41 @@ private fun spotifyColorScheme(accent: Color) = darkColorScheme(
     scrim = Color.Black,
 )
 
+private fun playfulColorScheme() = lightColorScheme(
+    primary = Playful.Coral,
+    onPrimary = Color.White,
+    primaryContainer = Playful.Lime,
+    onPrimaryContainer = Playful.Ink,
+    secondary = Playful.SunYellow,
+    onSecondary = Playful.Ink,
+    secondaryContainer = Playful.SunYellow,
+    onSecondaryContainer = Playful.Ink,
+    tertiary = Playful.Sky,
+    onTertiary = Playful.Ink,
+    background = Playful.Cream,
+    onBackground = Playful.Ink,
+    surface = Playful.Card,
+    onSurface = Playful.Ink,
+    surfaceVariant = Color(0xFFFFF1D6),
+    onSurfaceVariant = Playful.MutedInk,
+    surfaceTint = Color.Transparent,
+    surfaceDim = Color(0xFFF6EBD5),
+    surfaceBright = Playful.Card,
+    surfaceContainerLowest = Playful.Card,
+    surfaceContainerLow = Playful.Cream,
+    surfaceContainer = Playful.Card,
+    surfaceContainerHigh = Color(0xFFFFF9EE),
+    surfaceContainerHighest = Color(0xFFF6EBD5),
+    inverseSurface = Playful.Ink,
+    inverseOnSurface = Color.White,
+    inversePrimary = Playful.Lime,
+    outline = Playful.Ink,
+    outlineVariant = Color(0xFFE0D2B8),
+    error = Playful.Coral,
+    onError = Color.White,
+    scrim = Playful.Ink,
+)
+
 @Composable
 fun SpotuiTheme(
     content: @Composable () -> Unit
@@ -67,8 +106,8 @@ fun SpotuiTheme(
     // A new wallpaper recreates the activity: its accent is read again (Material You, see DynamicColorPref).
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     androidx.compose.runtime.remember(configuration) { com.music.spotui.data.preferences.DynamicColorPref.refresh() }
-    // Dark only, like Spotify: a saved choice from the withdrawn light palette is ignored.
-    val visualScheme: ColorScheme = spotifyColorScheme(AppAccent)
+    val playful = LookPref.look == Look.PLAYFUL
+    val visualScheme: ColorScheme = if (playful) playfulColorScheme() else spotifyColorScheme(AppAccent)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -89,15 +128,15 @@ fun SpotuiTheme(
                 window.attributes = attrs.apply { preferredRefreshRate = policy.displayRefreshCap; preferredDisplayModeId = modeId }
             }
             window.statusBarColor = Color.Transparent.toArgb()
-            // White icons on the dark palette.
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            // Dark status/nav icons on bright Playful Cream/Yellow canvas, white icons on dark looks.
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = playful
             // B19: the navigation bar was left to the system — a white band under the always-dark
             // UI (reported in the modal sheets, where the bar was opaque) with dark icons on it.
             window.navigationBarColor = Color.Transparent.toArgb()
             // Without this Android lays its own translucent scrim on a transparent bar (API 29+),
             // which showed as a differently coloured strip under the full-screen Canvas.
             window.isNavigationBarContrastEnforced = false
-            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = false
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = playful
             // Behind the first frame and under overscroll: the palette's page colour.
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(AppBackground.toArgb()))
         }
