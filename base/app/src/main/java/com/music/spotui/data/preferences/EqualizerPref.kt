@@ -62,6 +62,12 @@ object EqualizerPref {
         private set
     var spatialWidth by mutableStateOf(p.getFloat("spatial_width", Spatial.DEFAULT_WIDTH).coerceIn(Spatial.MIN_WIDTH, Spatial.MAX_WIDTH))
         private set
+    /** Live Karaoke vocal reduction (0f = off, 1f = full center-band vocal removal). */
+    var vocalReduction by mutableStateOf(p.getFloat("vocal_reduction", 0f).coerceIn(0f, 1f))
+        private set
+    /** Bit-Perfect USB DAC Output (Android 14+): bypasses Android mixer & in-app DSP on USB DACs. */
+    var bitPerfectUsb by mutableStateOf(p.getBoolean("bit_perfect_usb", false))
+        private set
 
     /** The gains shown and heard: the preset's, or the user's own. */
     val gains: FloatArray get() = if (preset == EqPreset.CUSTOM) customGains else preset.gains
@@ -136,11 +142,31 @@ object EqualizerPref {
         if (save) prefs(c).edit().putFloat("spatial_width", spatialWidth).apply()
     }
 
-    /** Hands the curve and the width to the players' audio stages (read on their audio threads). */
+    /** Live Karaoke vocal reducer slider (0f..1f); glides click-free while playing. */
+    fun setVocalReduction(c: Context, value: Float, save: Boolean = true) {
+        vocalReduction = value.coerceIn(0f, 1f)
+        push()
+        if (save) prefs(c).edit().putFloat("vocal_reduction", vocalReduction).apply()
+    }
+
+    /** Enables or disables Android 14+ Bit-Perfect USB DAC Exclusive mode. */
+    fun setBitPerfectUsb(c: Context, on: Boolean) {
+        bitPerfectUsb = on
+        prefs(c).edit().putBoolean("bit_perfect_usb", on).apply()
+        com.music.spotui.di.BitPerfectUsbAudio.refresh(c)
+        push()
+    }
+
+    /** Re-evaluates active DSP processors (called when a USB DAC attaches/detaches). */
+    internal fun refreshDsp() = push()
+
+    /** Hands the curve, width, and karaoke vocal cut to the players' audio stages (read on their audio threads). */
     private fun push() {
-        Equalizer.current = if (enabled) EqTuning(gains, preamp) else null
-        Spatial.current = if (spatial) spatialWidth else null
-        // The audio offload is allowed only with both doing nothing.
+        val bypass = com.music.spotui.di.BitPerfectUsbAudio.isBypassingDsp
+        Equalizer.current = if (enabled && !bypass) EqTuning(gains, preamp) else null
+        Spatial.current = if (spatial && !bypass) spatialWidth else null
+        com.music.spotui.di.Karaoke.level = if (bypass) 0f else vocalReduction
+        // The audio offload is allowed only with all stages idle and Bit-Perfect USB off.
         com.music.spotui.di.LocalPlayer.applyOffload()
     }
 }

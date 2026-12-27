@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Optional Face-Tracked 3D Parallax (front camera, requested only when enabled by user). -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <!-- In-app updates: the release APK goes through Android's package installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -32,6 +34,8 @@
          a TV is landscape and may be on Ethernet only. -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
 
     <application
         android:name="app.myspoti.MyspotiApplication"

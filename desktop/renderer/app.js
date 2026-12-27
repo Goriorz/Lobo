@@ -39,6 +39,7 @@
     shake: localStorage.getItem('lobo.shake') !== '0',
     lang: localStorage.getItem('lobo.lang') || 'id',
     logosEnabled: localStorage.getItem('lobo.logos') !== '0',
+    discordRpc: localStorage.getItem('lobo.rpc') !== '0',
     tab: 'home',
     viewStack: [],
     auth: { state: 'disconnected' },
@@ -200,6 +201,9 @@
       $('np-title').textContent = 'Not playing';
       $('np-artist').textContent = state.auth?.state === 'ready' ? 'Pick a song to play' : 'Connect Spotify to play';
       $('ambient-bg').classList.remove('has-art');
+      if (window.loboDesktop?.updateDiscordRpc) {
+        window.loboDesktop.updateDiscordRpc({ enabled: state.discordRpc, track: null }).catch(() => {});
+      }
       return;
     }
 
@@ -231,6 +235,21 @@
     $('time-total').textContent = fmtTime(dur);
     if (dur > 0) {
       $('seek-slider').value = String(Math.round((pos / dur) * 1000));
+    }
+
+    if (window.loboDesktop?.updateDiscordRpc) {
+      window.loboDesktop.updateDiscordRpc({
+        enabled: state.discordRpc,
+        track: {
+          title: item.name || '',
+          artist: item.artistText || '',
+          album: item.albumName || '',
+          coverUrl: item.image || '',
+          playing: !p.isPaused,
+          positionMs: pos,
+          durationMs: dur,
+        },
+      }).catch(() => {});
     }
 
     // Refresh lyrics when track changes and lyrics drawer is open.
@@ -814,12 +833,20 @@
       }
     }, true);
     window.addEventListener('mousemove', (e) => {
-      if (state.look !== 'playful') return;
+      if (state.look !== 'playful' && state.look !== 'immersive') return;
       const px = ((e.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 2;
       const py = ((e.clientY / Math.max(window.innerHeight, 1)) - 0.5) * 2;
       document.documentElement.style.setProperty('--px', px.toFixed(3));
       document.documentElement.style.setProperty('--py', py.toFixed(3));
     }, { passive: true });
+    if ($('toggle-rpc')) {
+      $('toggle-rpc').checked = state.discordRpc;
+      $('toggle-rpc').onchange = (e) => {
+        state.discordRpc = !!e.target.checked;
+        localStorage.setItem('lobo.rpc', state.discordRpc ? '1' : '0');
+        updatePlayerUi();
+      };
+    }
     $('btn-lang').onclick = () => {
       state.lang = state.lang === 'id' ? 'en' : 'id';
       localStorage.setItem('lobo.lang', state.lang);

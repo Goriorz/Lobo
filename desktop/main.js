@@ -2,10 +2,12 @@ const { app, BrowserWindow, ipcMain, dialog, shell, session, globalShortcut } = 
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const { DiscordIpcClient } = require('./discord-rpc');
 
 let mainWindow = null;
 let backendProcess = null;
 let backendPort = null;
+const discordRpc = new DiscordIpcClient();
 
 function resolveRuntimePaths() {
   const isPackaged = app.isPackaged;
@@ -214,6 +216,16 @@ ipcMain.handle('lobo:open-external', (_ev, url) => {
   }
 });
 
+ipcMain.handle('lobo:discord-rpc', (_ev, payload) => {
+  if (!payload || typeof payload !== 'object') return;
+  if (typeof payload.enabled === 'boolean') {
+    discordRpc.setEnabled(payload.enabled);
+  }
+  if ('track' in payload) {
+    discordRpc.update(payload.track);
+  }
+});
+
 app.whenReady().then(async () => {
   try {
     const port = await startBackend();
@@ -231,6 +243,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('will-quit', () => {
+  discordRpc.disconnect();
   globalShortcut.unregisterAll();
   stopBackend();
 });

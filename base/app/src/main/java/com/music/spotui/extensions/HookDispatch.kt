@@ -19,8 +19,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  * longer than its own limit.
  */
 object HookDispatch {
+    /**
+     * Max extra time a slower top-priority audio source gets once a lower-priority source already
+     * answered: high enough that healthy lossless FLAC (typically 0.5–3 s) still wins over instant
+     * lossy sources, but low enough that a stalled extension never freezes playback for 12 s.
+     */
+    const val AUDIO_GRACE_MS = 3_500L
+
     suspend fun <C, R : Any> audioSource(candidates: List<C>, ask: suspend (C) -> R?): Pair<C, R>? =
-        firstInOrder(candidates, ask)
+        firstInOrderWithin(candidates, graceMs = AUDIO_GRACE_MS, ask = ask)
 
     /**
      * The first non-null answer in [candidates]' order. Answers behind it are not waited for

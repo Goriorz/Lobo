@@ -87,8 +87,12 @@ fun SettingsScreen(navController: NavController, onBack: (() -> Unit)? = null) {
     val playful = isPlayful()
     var passSend by remember { mutableStateOf(false) }
     var passReceive by remember { mutableStateOf(false) }
+    var showSocialSheet by remember { mutableStateOf(false) }
+    val onFaceToggle = com.music.spotui.social.rememberFaceTrackingToggle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.music.spotui.ui.look.SpatialParallaxPref.ensureLoaded(ctx) }
     if (passSend) com.music.spotui.pass.PassSendFlow { passSend = false }
     if (passReceive) com.music.spotui.pass.PassReceiveDialog { passReceive = false }
+    if (showSocialSheet) com.music.spotui.social.SocialIntegrationsSheet { showSocialSheet = false }
     // A page inside Settings (Transitions and AutoMix's options): its own screen, back returns to the tab.
     var sub by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(enabled = sub != null) { sub = null }
@@ -568,6 +572,21 @@ fun SettingsScreen(navController: NavController, onBack: (() -> Unit)? = null) {
 
             Section(R.string.settings_section_display)
             OptionRow(
+                label = "Deep 3D Spatial Parallax",
+                detail = "Multi-layer 3D depth across backdrop, floating album sleeve, cards, and chrome (Immersive & Playful).",
+                checked = com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax,
+                onChecked = { com.music.spotui.ui.look.SpatialParallaxPref.setImmersiveParallax(ctx, it) },
+            )
+            OptionRow(
+                label = if (com.music.spotui.ui.look.SpatialParallaxPref.faceLocked) "Face Tracker 3D Parallax · Locked" else "Face Tracker 3D Parallax",
+                detail = "Uses front camera hardware face tracking for real 3D window depth in Immersive & Playful (auto-stops in background).",
+                checked = com.music.spotui.ui.look.SpatialParallaxPref.faceTracking,
+                onChecked = { want ->
+                    if (want) com.music.spotui.ui.look.SpatialParallaxPref.setImmersiveParallax(ctx, true)
+                    onFaceToggle(want)
+                },
+            )
+            OptionRow(
                 label = stringResource(R.string.settings_amoled_theme),
                 detail = stringResource(R.string.settings_amoled_theme_subtitle),
                 checked = energy.blackPreference,
@@ -762,6 +781,10 @@ fun SettingsScreen(navController: NavController, onBack: (() -> Unit)? = null) {
             Column(Modifier.fillMaxWidth().clickable { passReceive = true }.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text(stringResource(R.string.pass_receive), color = AppText, fontSize = 16.sp)
                 Text(stringResource(R.string.pass_receive_detail), color = AppMuted, fontSize = 12.sp)
+            }
+            Column(Modifier.fillMaxWidth().clickable { showSocialSheet = true }.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text("Discord RPC & Scrobbling", color = AppText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(com.music.spotui.social.socialIntegrationsSummary(), color = AppMuted, fontSize = 12.sp)
             }
             Divider()
             Section(R.string.lobo_jam_settings_section)

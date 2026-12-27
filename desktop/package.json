@@ -1,7 +1,7 @@
 {
   "name": "lobo-desktop",
   "productName": "Lobo",
-  "version": "1.0.0-beta.9",
+  "version": "1.0.0-beta.10",
   "description": "Lobo Desktop Music Player for Windows and macOS — Spotify, Official Artist Logos, Lobo Jam & Live BS-01 BANDSYNC",
   "license": "GPL-3.0-only",
   "main": "main.js",
@@ -26,6 +26,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "discord-rpc.js",
       "renderer/**/*",
       "package.json"
     ],

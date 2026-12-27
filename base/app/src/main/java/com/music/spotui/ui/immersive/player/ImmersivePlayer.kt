@@ -140,9 +140,12 @@ import com.music.spotui.ui.immersive.sheets.ImmersiveSongOptionsSheet
 import com.music.spotui.ui.immersive.Immersive
 import com.music.spotui.ui.immersive.lyrics.ImmersiveLyricsPanel
 import com.music.spotui.ui.immersive.lyrics.ImmersiveQueuePanel
+import com.music.spotui.ui.look.LocalSpatialParallax
 import com.music.spotui.ui.look.MeshGradientBackground
 import com.music.spotui.ui.look.MeshPalette
 import com.music.spotui.ui.look.lerp
+import com.music.spotui.ui.look.spatialDepthLayer
+import com.music.spotui.ui.look.spatialSpecularSheen
 import com.music.spotui.ui.components.SongBlend
 import com.music.spotui.ui.components.SongBlendCover
 import com.music.spotui.ui.components.mixSqueeze
@@ -785,6 +788,8 @@ fun ImmersivePlayer(
                         }
                     }
 
+                    val spatial = LocalSpatialParallax.current
+                    val coverDepth = (1f - p()).coerceIn(0f, 1f) * (1f - canvasOpen.value).coerceIn(0f, 1f)
                     val activeGapPx = if (heroMode) 0f else gapPx
                     Box(
                         modifier = Modifier
@@ -800,6 +805,17 @@ fun ImmersivePlayer(
                                 val corner = 8.dp * (1f - coverSize * (1f - p()))
                                 shape = RoundedCornerShape(corner)
                                 clip = true
+                                if (spatial.active && coverDepth > 0.02f) {
+                                    val mult = if (heroMode) 0.45f else 1f
+                                    translationX = spatial.x * 16.dp.toPx() * coverDepth * mult
+                                    translationY = spatial.y * 13.dp.toPx() * coverDepth * mult
+                                    rotationY = spatial.x * 12.5f * coverDepth * mult
+                                    rotationX = -spatial.y * 10.5f * coverDepth * mult
+                                    cameraDistance = 11.5f * density
+                                    val zScale = 1f + spatial.z * 0.07f * coverDepth * mult
+                                    scaleX = zScale
+                                    scaleY = zScale
+                                }
                                 compositingStrategy = if (heroMode && p() < 0.995f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                             }
                             .drawWithContent {
@@ -873,6 +889,7 @@ fun ImmersivePlayer(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .spatialSpecularSheen(intensity = if (heroMode) 0.12f else 0.22f, enabled = spatial.active && coverDepth > 0.05f)
                                 .graphicsLayer {
                                     val opened = canvasOpen.value * (1f - p())
                                     val beat = 1f + MIX_BEAT_GROW * (state.mixPulse?.level() ?: 0f) * (1f - p())
@@ -927,6 +944,7 @@ fun ImmersivePlayer(
                     Row(
                         modifier = Modifier
                             .zIndex(2f)
+                            .spatialDepthLayer(shiftX = 10.dp, shiftY = 7.dp, tiltDeg = 2.5f, depthZoom = 0.025f, enabled = panel == Panel.NONE)
                             .offset {
                                 IntOffset(
                                     left.roundToPx(),
@@ -970,6 +988,7 @@ fun ImmersivePlayer(
                         .widthIn(max = PLAYER_MAX_WIDTH + PLAYER_GUTTER * 2)
                         .fillMaxWidth()
                         .padding(horizontal = PLAYER_GUTTER)
+                        .spatialDepthLayer(shiftX = 12.dp, shiftY = 9.dp, tiltDeg = 3.2f, depthZoom = 0.03f, enabled = panel == Panel.NONE)
                         .zIndex(2f),
                 ) {
                     val showVolume = com.music.spotui.data.preferences.PlayerVolumePref.on
@@ -1082,11 +1101,26 @@ private fun PlayerBackdrop(
     coverUrl: String = "",
     portrait: Boolean = false,
 ) {
-    MeshGradientBackground(
-        palette = if (blend == null) palette else lerp(outgoing, palette, blend.progress()),
-        trackKey = trackKey,
-        colorFadeMillis = if (blend == null) 1400 else 250,
-    )
+    val spatial = LocalSpatialParallax.current
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                if (spatial.active) {
+                    val s = 1.16f + spatial.z * 0.05f
+                    scaleX = s
+                    scaleY = s
+                    translationX = -spatial.x * 28.dp.toPx()
+                    translationY = -spatial.y * 24.dp.toPx()
+                }
+            },
+    ) {
+        MeshGradientBackground(
+            palette = if (blend == null) palette else lerp(outgoing, palette, blend.progress()),
+            trackKey = trackKey,
+            colorFadeMillis = if (blend == null) 1400 else 250,
+        )
+    }
     if (portrait && coverUrl.isNotBlank()) {
         GlideImage(
             model = coverUrl,
@@ -1095,8 +1129,13 @@ private fun PlayerBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = 1.35f
-                    scaleY = -1.35f
+                    val s = 1.42f + spatial.z * 0.07f
+                    scaleX = s
+                    scaleY = -s
+                    if (spatial.active) {
+                        translationX = -spatial.x * 44.dp.toPx()
+                        translationY = -spatial.y * 38.dp.toPx()
+                    }
                     alpha = 0.44f
                 },
             requestBuilderTransform = { it.override(96).transform(BackdropBlurTransformation) },
@@ -1457,17 +1496,26 @@ private fun LandscapePlayer(
                                         )
                                     }
                                 }
+                                val landSpatial = LocalSpatialParallax.current
                                 Box(
                                     Modifier
                                         .fillMaxSize()
+                                        .spatialSpecularSheen(intensity = 0.22f, enabled = landSpatial.active)
                                         .graphicsLayer {
                                             val beat = 1f + MIX_BEAT_GROW * (state.mixPulse?.level() ?: 0f)
                                             val dx = coverSwipe.offsetX.value
                                             val span = (size.width + TRACK_SWIPE_CARD_GAP.toPx()).coerceAtLeast(1f)
                                             val dragFrac = (abs(dx) / span).coerceIn(0f, 1f)
-                                            val s = pauseScale.value * beat * (1f - 0.06f * dragFrac)
-                                            translationX = dx
+                                            val zScale = if (landSpatial.active) 1f + landSpatial.z * 0.06f else 1f
+                                            val s = pauseScale.value * beat * (1f - 0.06f * dragFrac) * zScale
+                                            translationX = dx + if (landSpatial.active) landSpatial.x * 14.dp.toPx() else 0f
+                                            translationY = if (landSpatial.active) landSpatial.y * 11.dp.toPx() else 0f
                                             rotationZ = (dx / span) * 4.5f
+                                            if (landSpatial.active) {
+                                                rotationY = landSpatial.x * 11.5f
+                                                rotationX = -landSpatial.y * 9.5f
+                                                cameraDistance = 12f * density
+                                            }
                                             scaleX = s
                                             scaleY = s
                                             alpha = (1f - 0.20f * dragFrac) * coverSwipe.enterAlpha.value

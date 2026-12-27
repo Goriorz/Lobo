@@ -117,6 +117,48 @@ fun ImmersiveEqualizerScreen(navController: NavController) {
                     onChecked = { pref.setSkipSilence(ctx, it) }, detail = stringResource(R.string.equalizer_skip_silence_detail))
             }
         }
+        immersiveGroup("karaoke", header = "Karaoke Vocal Reducer", footer = "Attenuates center-panned lead vocals live while keeping bass, drums, and stereo instruments punchy.") {
+            row {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp)) {
+                    Text("Cut", style = Immersive.Body, modifier = Modifier.width(48.dp))
+                    ThinSlider(
+                        value = pref.vocalReduction,
+                        onValueChange = { pref.setVocalReduction(ctx, it, save = false) },
+                        onValueChangeFinished = { pref.setVocalReduction(ctx, pref.vocalReduction, save = true) },
+                        modifier = Modifier.weight(1f),
+                        activeColor = Immersive.Accent,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        if (pref.vocalReduction <= 0.01f) "Off" else "${(pref.vocalReduction * 100).toInt()}%",
+                        style = Immersive.Caption,
+                        modifier = Modifier.width(48.dp),
+                        textAlign = TextAlign.End,
+                    )
+                }
+            }
+            if (pref.vocalReduction > 0.01f) row {
+                ImmersiveGroupRow("Reset Vocal Cut to Off", onClick = { pref.setVocalReduction(ctx, 0f, save = true) })
+            }
+        }
+        val bp = com.music.spotui.di.BitPerfectUsbAudio.status
+        val bpDetail = when {
+            bp.active -> "Active on ${bp.deviceName.ifBlank { "USB DAC" }} (${bp.sampleRateHz / 1000} kHz · ${bp.bitDepth}-bit)"
+            !bp.supportedByOs -> "Requires Android 14+ (API 34) for hardware Bit-Perfect USB output."
+            bp.usbConnected -> "USB DAC connected (${bp.deviceName.ifBlank { "USB Audio" }}). Enable to bypass mixer & DSP."
+            else -> "Send lossless audio directly to a USB DAC at native sample rate & bit depth."
+        }
+        immersiveGroup("bitperfect", header = "USB DAC Audio") {
+            row {
+                ImmersiveSwitchRow(
+                    "Bit-Perfect USB Output",
+                    checked = pref.bitPerfectUsb,
+                    enabled = bp.supportedByOs,
+                    onChecked = { pref.setBitPerfectUsb(ctx, it) },
+                    detail = bpDetail,
+                )
+            }
+        }
     }
 }
 

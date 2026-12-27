@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -171,7 +172,11 @@ private fun SettingsRoot(navController: NavController, open: (SettingsPage) -> U
     val audioLine = com.music.spotui.ui.screens.sourceLineSummary(app.myspoti.extensions.Action.AUDIO_SOURCE)
     // The search button: a field over the page, the rows of every page it finds, a tap opens one.
     var query by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSocialSheet by remember { mutableStateOf(false) }
     BackHandler(enabled = query != null) { query = null }
+    if (showSocialSheet) {
+        com.music.spotui.social.SocialIntegrationsSheet(onDismiss = { showSocialSheet = false })
+    }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     ImmersivePage(
@@ -213,6 +218,15 @@ private fun SettingsRoot(navController: NavController, open: (SettingsPage) -> U
                 ImmersiveGroupRow(
                     stringResource(R.string.accounts_title), detail = com.music.spotui.ui.components.switchAccountDetail(),
                     icon = Icons.Rounded.Person, chevron = true, onClick = { open(SettingsPage.Accounts) },
+                )
+            }
+            row {
+                ImmersiveGroupRow(
+                    "Discord RPC & Scrobbling",
+                    detail = com.music.spotui.social.socialIntegrationsSummary(),
+                    icon = Icons.Rounded.GraphicEq,
+                    chevron = true,
+                    onClick = { showSocialSheet = true },
                 )
             }
             row {
@@ -1060,6 +1074,8 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
     val rotation = com.music.spotui.data.preferences.OrientationPref.mode
     val language = remember { com.music.spotui.data.AppLanguage.current(ctx) }
     val auto = stringResource(R.string.language_auto)
+    val onFaceToggle = com.music.spotui.social.rememberFaceTrackingToggle()
+    LaunchedEffect(Unit) { com.music.spotui.ui.look.SpatialParallaxPref.ensureLoaded(ctx) }
     ImmersivePage(title = stringResource(R.string.settings_section_display), onBack = back) {
         immersiveGroup("look") {
             row {
@@ -1126,6 +1142,44 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                         },
                     ),
                 )
+            }
+            if (look == com.music.spotui.data.preferences.Look.IMMERSIVE) {
+                row {
+                    ImmersiveSwitchRow(
+                        "Deep 3D Spatial Parallax",
+                        checked = com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax,
+                        onChecked = { com.music.spotui.ui.look.SpatialParallaxPref.setImmersiveParallax(ctx, it) },
+                        detail = "Multi-layer 3D depth across backdrop mesh, floating album sleeve, specular glass sheen, and dock.",
+                    )
+                }
+                row {
+                    val faceOn = com.music.spotui.ui.look.SpatialParallaxPref.faceTracking
+                    val faceLocked = com.music.spotui.ui.look.SpatialParallaxPref.faceLocked
+                    ImmersiveSwitchRow(
+                        "Face Tracker 3D Parallax",
+                        checked = faceOn,
+                        onChecked = { want ->
+                            if (want) com.music.spotui.ui.look.SpatialParallaxPref.setImmersiveParallax(ctx, true)
+                            onFaceToggle(want)
+                        },
+                        detail = if (faceLocked) "Front camera locked onto your face — real 3D window depth active!"
+                        else "Uses the front camera hardware face detector for real head-tracked 3D depth (stops automatically in background).",
+                    )
+                }
+                if (com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax) row {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        val strength = com.music.spotui.ui.look.SpatialParallaxPref.depthStrength
+                        Text("3D Parallax Depth (${String.format(java.util.Locale.US, "%.1f×", strength)})", style = Immersive.Body, color = Immersive.Text)
+                        androidx.compose.material3.Slider(
+                            value = strength,
+                            onValueChange = { com.music.spotui.ui.look.SpatialParallaxPref.setDepthStrength(ctx, it) },
+                            valueRange = 0.5f..2.0f,
+                            colors = androidx.compose.material3.SliderDefaults.colors(
+                                thumbColor = Immersive.Accent, activeTrackColor = Immersive.Accent,
+                            ),
+                        )
+                    }
+                }
             }
             row {
                 ImmersiveSwitchRow(stringResource(R.string.settings_amoled_theme), checked = energy.blackPreference,

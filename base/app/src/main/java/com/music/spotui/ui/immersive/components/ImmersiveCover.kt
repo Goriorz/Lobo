@@ -37,7 +37,10 @@ import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.music.spotui.ui.components.spotifyImageUrl
 import com.music.spotui.ui.immersive.Immersive
+import com.music.spotui.ui.look.LocalSpatialParallax
 import com.music.spotui.ui.look.rememberReduceMotion
+import com.music.spotui.ui.look.spatialSpecularSheen
+import androidx.compose.ui.graphics.graphicsLayer
 
 /** The hairline every cover carries, so a cover with light edges does not dissolve into the page. */
 fun Modifier.immersiveThumbnailBorder(shape: Shape): Modifier =
@@ -62,10 +65,21 @@ fun ImmersiveCover(
     placeholderIcon: ImageVector = Icons.Rounded.MusicNote,
 ) {
     val model = spotifyImageUrl(url)
+    val spatial = LocalSpatialParallax.current
     Box(
         modifier = modifier
+            .graphicsLayer {
+                if (spatial.active && size.width >= 96.dp.toPx()) {
+                    rotationY = spatial.x * 6.5f
+                    rotationX = -spatial.y * 5.5f
+                    translationX = spatial.x * 3.5.dp.toPx()
+                    translationY = spatial.y * 2.8.dp.toPx()
+                    cameraDistance = 13f * density
+                }
+            }
             .clip(shape)
             .background(Immersive.Raised)
+            .spatialSpecularSheen(intensity = 0.14f, enabled = spatial.active)
             .then(if (border) Modifier.immersiveThumbnailBorder(shape) else Modifier),
     ) {
         if (model == null) {

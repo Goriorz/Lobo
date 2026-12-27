@@ -11,6 +11,9 @@ import com.music.spotui.data.offline.OfflineStore
 import com.music.spotui.di.LocalPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -211,13 +214,32 @@ object ExtensionAudio {
                 val list = AudioRoute.songsFor(trackId, songs) { song ?: lookup(trackId) } ?: return@withContext null
                 val picked = list.first { it.spotifyTrackId == trackId }
                 if (!Extensions.hasAudioSource() && !Extensions.awaitStarted(START_WAIT_MS)) return@withContext null
-                val info = Extensions.trackInfo(trackId, picked.title, picked.singer, picked.album, picked.durationMs.toLong(), picked.coverUri)
-                val stream = Extensions.audio(info) ?: return@withContext null
+                val cached = known[trackId]?.takeIf { it.fresh && com.music.spotui.data.preferences.LosslessWifiPref.allows(it.stream) }?.stream
+                val stream = cached
+                    ?: awaitInFlight(trackId)
+                    ?: Extensions.audio(
+                        Extensions.trackInfo(trackId, picked.title, picked.singer, picked.album, picked.durationMs.toLong(), picked.coverUri),
+                    )
+                    ?: return@withContext null
+                // Pre-warm the first 512 KB / DASH init segment while Spotify is still playing so
+                // the standby ExoPlayer deck reaches STATE_READY in milliseconds.
+                if (!com.music.spotui.data.DataSaver.active) {
+                    com.music.spotui.data.offline.StreamHead.warmStream(trackId, stream, KEEP_MS)
+                }
                 val (queue, index) = AudioRoute.queue(list, picked)
                 Handoff(queue.map(::localTrack), index, stream)
             }
         } finally {
             picking.decrementAndGet()
+        }
+    }
+
+    private suspend fun awaitInFlight(trackId: String): AudioStream? {
+        val pending = asking[trackId] ?: return null
+        return withContext(Dispatchers.IO) {
+            runCatching { pending.get(Extensions.PICK_AUDIO_MS, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                .getOrNull()
+                ?.takeIf { com.music.spotui.data.preferences.LosslessWifiPref.allows(it) }
         }
     }
 
@@ -228,38 +250,50 @@ object ExtensionAudio {
     private val picking = java.util.concurrent.atomic.AtomicInteger()
 
     /**
-     * A page just opened: the first of its [songs] are asked ahead, and a DASH answer's index and
-     * first segment fetched, so a tap starts at once. 3 songs on Wi-Fi, 1 on mobile data; none
-     * offline or with the data saver on. A song asked a moment ago is not asked again.
+     * A page just opened: the first of its [songs] are resolved in parallel, and both DASH init
+     * segments and direct HTTP stream heads (first 512 KB) are pre-warmed into RAM so tapping a
+     * song starts almost instantaneously. 3 tracks concurrently on Wi-Fi, 1 on mobile data; none
+     * offline or with Data Saver on.
      */
     suspend fun warm(songs: List<SongsModel>) {
         if (!Extensions.hasAudioSource() || com.music.spotui.data.DataSaver.active || !OfflineStore.isOnline(com.music.spotui.di.Graph.app)) return
         if (com.music.spotui.di.SongPlayer.activeDevice.value != null) return
         val count = if (com.music.spotui.data.DataSaver.metered) 1 else 3
-        songs.asSequence()
+        val targets = songs.asSequence()
             .filter { it.spotifyTrackId.isNotBlank() && it.playable && !OfflineStore.isDownloaded(it.spotifyTrackId) }
             .filter { known[it.spotifyTrackId]?.fresh != true }
             .take(count).toList()
-            .forEach { s ->
-                // A tap came meanwhile: its song is asked, not these (a slow source held the tap
-                // behind three asks ahead of up to 15 s each, seen with a large Liked Songs).
-                if (picking.get() > 0) return
-                if (!warming.add(s.spotifyTrackId)) return@forEach
-                try {
-                    val a = withContext(Dispatchers.IO) {
-                        Extensions.audio(Extensions.trackInfo(s.spotifyTrackId, s.title, s.singer, s.album, s.durationMs.toLong(), s.coverUri), timeoutMs = Extensions.PICK_AUDIO_MS)
-                    } ?: return@forEach
-                    if (!com.music.spotui.data.preferences.LosslessWifiPref.allows(a)) return@forEach
-                    keep(s.spotifyTrackId, a)
-                    a.manifest?.let { m ->
-                        withContext(Dispatchers.IO) {
-                            runCatching { com.music.spotui.data.offline.DashLive.open(m, a.headers, com.music.spotui.data.offline.OfflineDownloader.DownloadUa).warm() }
+        if (targets.isEmpty()) return
+        coroutineScope {
+            targets.map { s ->
+                async(Dispatchers.IO) {
+                    if (picking.get() > 0) return@async
+                    val id = s.spotifyTrackId
+                    if (!warming.add(id)) return@async
+                    val mine = java.util.concurrent.CompletableFuture<AudioStream?>()
+                    val registered = asking.putIfAbsent(id, mine) == null
+                    try {
+                        val a = Extensions.audio(
+                            Extensions.trackInfo(id, s.title, s.singer, s.album, s.durationMs.toLong(), s.coverUri),
+                            timeoutMs = Extensions.PICK_AUDIO_MS,
+                            ahead = true,
+                        )
+                        if (registered) mine.complete(a)
+                        if (a == null || !com.music.spotui.data.preferences.LosslessWifiPref.allows(a)) return@async
+                        keep(id, a)
+                        if (!com.music.spotui.data.DataSaver.metered) {
+                            com.music.spotui.data.offline.StreamHead.warmStream(id, a, KEEP_MS) { picking.get() == 0 }
                         }
+                    } catch (t: Throwable) {
+                        if (registered) mine.complete(null)
+                        if (t is CancellationException) throw t
+                    } finally {
+                        if (registered) asking.remove(id, mine)
+                        warming.remove(id)
                     }
-                } finally {
-                    warming.remove(s.spotifyTrackId)
                 }
-            }
+            }.awaitAll()
+        }
     }
 
     /** The extension that gave the audio of the song with Spotify id [trackId] last, or null. */
@@ -354,10 +388,12 @@ object ExtensionAudio {
             val wasStarting = Extensions.starting()
             val info = Extensions.trackInfo(picked.spotifyTrackId, picked.title, picked.singer, picked.album, picked.durationMs.toLong(), picked.coverUri)
             val first = try {
-                cached ?: withTimeoutOrNull(Extensions.PICK_AUDIO_MS + 1_000) {
-                    Extensions.audio(info, timeoutMs = Extensions.AUDIO_MS)
-                        ?: if (wasStarting && Extensions.awaitStarted(START_WAIT_MS)) Extensions.audio(info, timeoutMs = Extensions.AUDIO_MS) else null
-                }
+                cached
+                    ?: awaitInFlight(picked.spotifyTrackId)
+                    ?: withTimeoutOrNull(Extensions.PICK_AUDIO_MS + 1_000) {
+                        Extensions.audio(info, timeoutMs = Extensions.AUDIO_MS)
+                            ?: if (wasStarting && Extensions.awaitStarted(START_WAIT_MS)) Extensions.audio(info, timeoutMs = Extensions.AUDIO_MS) else null
+                    }
             } finally { picking.decrementAndGet() } ?: run {
                 AppLog.d("audio: no timely extension answer for ${picked.title}")
                 return false

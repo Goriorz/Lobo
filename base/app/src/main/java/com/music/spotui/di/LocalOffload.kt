@@ -7,6 +7,16 @@ internal object LocalOffload {
      * the equalizer off or flat, no spatial width (null or 1), AutoMix and the crossfade off, the
      * speed at 1, no silence skipping.
      */
-    fun allowed(eqFlat: Boolean, spatialWidth: Float?, autoMix: Boolean, crossfadeSeconds: Int, speed: Float, skipSilence: Boolean): Boolean =
-        eqFlat && (spatialWidth == null || spatialWidth <= 1f) && !autoMix && crossfadeSeconds <= 0 && speed == 1f && !skipSilence
+    fun allowed(
+        eqFlat: Boolean,
+        spatialWidth: Float?,
+        autoMix: Boolean,
+        crossfadeSeconds: Int,
+        speed: Float,
+        skipSilence: Boolean,
+        vocalReduction: Float = 0f,
+        bitPerfectUsb: Boolean = false,
+    ): Boolean =
+        eqFlat && (spatialWidth == null || spatialWidth <= 1f) && !autoMix && crossfadeSeconds <= 0 &&
+            speed == 1f && !skipSilence && vocalReduction <= 0.001f && !bitPerfectUsb
 }

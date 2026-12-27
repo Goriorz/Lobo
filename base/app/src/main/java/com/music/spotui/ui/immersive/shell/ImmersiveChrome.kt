@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -217,6 +218,7 @@ fun ImmersiveBottomChrome(
     val pillPx = with(density) { PILL_SIZE.roundToPx() }
     val gapPx = with(density) { CHROME_GAP.roundToPx() }
     val insetPx = with(density) { TAB_INSET.roundToPx() }
+    val spatial = com.music.spotui.ui.look.LocalSpatialParallax.current
 
     Box(modifier.fillMaxWidth().windowInsetsPadding(ImmersiveBarInsets), contentAlignment = Alignment.BottomCenter) {
         Layout(
@@ -233,7 +235,17 @@ fun ImmersiveBottomChrome(
                 .widthIn(max = ImmersiveBarMaxWidth + TAB_INSET * 2)
                 .fillMaxWidth()
                 .padding(horizontal = MINI_MARGIN)
-                .padding(bottom = 2.dp),
+                .padding(bottom = 2.dp)
+                .then(
+                    if (spatial.active) {
+                        Modifier.offset {
+                            androidx.compose.ui.unit.IntOffset(
+                                (spatial.x * 8.dp.toPx()).roundToInt(),
+                                (spatial.y * 5.dp.toPx()).roundToInt(),
+                            )
+                        }
+                    } else Modifier,
+                ),
         ) { (tabSlot, pillSlot, miniSlot), constraints ->
             val p = progress.value
             val width = constraints.maxWidth

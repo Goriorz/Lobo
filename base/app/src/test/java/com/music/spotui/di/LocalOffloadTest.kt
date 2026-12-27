@@ -19,5 +19,7 @@ class LocalOffloadTest {
         assertFalse(allowed(speed = 1.25f))
         assertFalse(allowed(skip = true))
         assertTrue(allowed(spatial = 1f))
+        assertFalse(LocalOffload.allowed(true, null, false, 0, 1f, false, vocalReduction = 0.5f))
+        assertFalse(LocalOffload.allowed(true, null, false, 0, 1f, false, bitPerfectUsb = true))
     }
 }

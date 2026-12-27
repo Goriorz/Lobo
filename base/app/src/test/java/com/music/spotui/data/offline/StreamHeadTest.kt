@@ -35,4 +35,16 @@ class StreamHeadTest {
         assertNull(StreamHead.total("bytes 10-20/30"))
         assertNull(StreamHead.total(null))
     }
+
+    @Test fun multiSlotKeepsMultipleWarmedSongsSimultaneously() {
+        val a = head("s1")
+        val b = head("s2")
+        val c = head("s3")
+        StreamHead.put(a)
+        StreamHead.put(b)
+        StreamHead.put(c)
+        assertSame(b, StreamHead.take("s2", b.url, now = 10))
+        assertSame(a, StreamHead.take("s1", a.url, now = 10))
+        assertSame(c, StreamHead.take("s3", c.url, now = 10))
+    }
 }

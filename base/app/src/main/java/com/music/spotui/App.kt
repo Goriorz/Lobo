@@ -137,13 +137,17 @@ fun App() {
     val frostPage = immersive && !liquidGlass && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
     // The floating chrome's fold (iOS 26): pages scroll it through immersiveChromeScroll().
     val chrome = com.music.spotui.ui.immersive.shell.rememberImmersiveChromeState()
-    val playfulTilt = com.music.spotui.ui.playful.rememberPlayfulTilt(enabled = playful)
+    val parallaxEnabled = (immersive && com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax) ||
+        (playful && com.music.spotui.ui.playful.PlayfulJuice.parallax3d)
+    val spatialPose = com.music.spotui.ui.look.rememberSpatialParallax(enabled = parallaxEnabled)
+    val playfulTilt = if (playful) com.music.spotui.ui.playful.PlayfulTilt(spatialPose.x, spatialPose.y) else com.music.spotui.ui.playful.PlayfulTilt()
     androidx.compose.runtime.CompositionLocalProvider(
         com.music.spotui.ui.look.LocalReduceMotion provides com.music.spotui.ui.look.rememberReduceMotion(),
         com.music.spotui.ui.immersive.shell.LocalImmersiveHaze provides if (immersive) haze else null,
         com.music.spotui.ui.immersive.shell.LocalImmersiveBackdrop provides if (liquidGlass) glassPage else null,
         com.music.spotui.ui.immersive.shell.LocalImmersiveFrostPage provides if (frostPage) glassPage else null,
         com.music.spotui.ui.immersive.shell.LocalImmersiveChrome provides if (immersive) chrome else null,
+        com.music.spotui.ui.look.LocalSpatialParallax provides if (immersive && com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax) spatialPose else com.music.spotui.ui.look.SpatialParallaxPose(),
         com.music.spotui.ui.playful.LocalPlayfulTilt provides playfulTilt,
     ) {
     // Large windows (tablets, foldables, DeX) and a phone on its side: Classic's tabs in a rail at
@@ -155,7 +159,11 @@ fun App() {
       if (!playful) com.music.spotui.ui.components.WallpaperLayer()
       // Colours that follow the wallpaper: made again when what was kept is not for the wallpaper that is set.
       val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-      androidx.compose.runtime.LaunchedEffect(Unit) { com.music.spotui.data.preferences.WallpaperPref.start(appContext) }
+      androidx.compose.runtime.LaunchedEffect(Unit) {
+          com.music.spotui.data.preferences.WallpaperPref.start(appContext)
+          com.music.spotui.di.BitPerfectUsbAudio.ensureWatching(appContext)
+          com.music.spotui.social.SocialPlaybackBridge.start(appContext)
+      }
       androidx.compose.foundation.layout.Row(
           Modifier.fillMaxSize().then(if (playful) Modifier.balatroShakeHost() else Modifier),
       ) {

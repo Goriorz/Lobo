@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0-beta.10
+- **Seamless Lossless Switch & 3–4× Faster Song Startup (Zero Dead-Silence Cuts!):**
+  - **Shadow-Deck Pre-Buffer + Equal-Power Crossfade (`LocalPlayer` & `SongPlayer`)**: Switching from Spotify or another source to a Lossless FLAC extension now keeps current audio playing smoothly while a silent shadow ExoPlayer pre-buffers the Lossless stream to `STATE_READY`, then ramps/crossfades seamlessly over `200–260 ms` — eliminating the abrupt 2–4 second stop-and-restart silence!
+  - **Fast-Start ExoPlayer `LoadControl`**: Lowered initial playback buffer threshold from `2,500 ms` → `550 ms` (while keeping a generous `15–60 s` steady-state buffer), cutting cold Hi-Res FLAC start time dramatically.
+  - **Parallel Pre-Warm + Multi-Slot `StreamHead` (6 tracks in RAM) + Smart `HookDispatch` Grace Window**: Opening albums/playlists warms top tracks concurrently (both DASH init segments and direct URL heads), skips start prefetching after `2.5 s` instead of `10 s`, in-flight requests are deduplicated, and a lagging #1 extension can no longer stall playback for 12 s when #2 already answered.
+- **Immersive & Playful — Deep 5-Layer 3D Spatial Parallax + Hardware Face Tracker (Front Camera!):**
+  - Built a unified **`SpatialParallaxEngine`** using Android's native ISP `Camera2` hardware face detection (`STATISTICS_FACE_DETECT_MODE_SIMPLE`, zero extra APK bloat) + smooth Gravity/Tilt fallback.
+  - Moving your head shifts deep backdrop mesh & blurred bloom behind the glass while the floating album art sleeve, specular light sheen, credits, controls, covers, and floating Liquid Glass dock pop forward in true 3D window depth!
+  - Independent **Deep 3D Spatial Parallax**, **Parallax Depth (`0.5×–2.0×`)**, and **Face Tracker 3D** toggles in **Immersive Settings > Display**, **Playful Arcade Settings**, and **All Settings** (front camera permission requested only on enable and closed immediately when app goes to background).
+  - Enhanced Desktop **Immersive** mode with live deep 3D mouse parallax across ambient backdrop, hero headers, and cards.
+- **BitChord-Inspired Audiophile & Social Upgrades:**
+  - **Karaoke Mode (Live Vocal Reducer 0%–100%)**: Real-time 3-band Mid/Side ExoPlayer DSP (`KaraokeProcessor`) that attenuates center-panned lead vocals while preserving kick/bass (<180 Hz) & air (>6.5 kHz), click-free in **Equalizer** across Playful, Immersive, and Classic!
+  - **Bit-Perfect USB DAC Output (Android 14+)**: Negotiates hardware `MIXER_BEHAVIOR_BIT_PERFECT` matching each track's native sample rate & bit depth (`BitPerfectUsbAudio`), automatically bypassing in-app DSP while plugged in and reporting live status in **Stats for Nerds**.
+  - **Discord Rich Presence (Android & PC Desktop)**: Live *"Listening to Lobo"* status via Discord Gateway v10 on Android and zero-token native local Discord IPC pipe/socket on Windows & macOS!
+  - **Last.fm & ListenBrainz Scrobbling**: Automatic live "Now Playing" + standard scrobbling (`min(50%, 4 min)`) across Spotify, YouTube Music, Lossless Extensions, Local Files, and Downloads!
+
 ## 1.0.0-beta.9
 - **Android Playful UI — Fixed Bottom Pill Shadow Alignment & Dark Status Bar Icons:**
   - Fixed `PlayfulPillButton` & `PlayfulCard` min-constraint propagation (`propagateMinConstraints = true`) so weighted buttons (`Lyrics`, `Band`, `Queue` on the full player, plus `Play` / `Follow` / `Shuffle` buttons) align pixel-for-pixel with their comic offset shadows.

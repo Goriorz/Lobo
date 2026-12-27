@@ -117,6 +117,43 @@ fun EqualizerScreen(navController: NavController) {
                 checked = pref.skipSilence,
                 onChecked = { pref.setSkipSilence(ctx, it) },
             )
+
+            // ── BitChord-inspired Karaoke Vocal Reducer (live center-band DSP, 0–100%) ──
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text("Karaoke Mode (Vocal Reducer)", color = AppText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Attenuates center-panned lead vocals live while preserving bass & stereo instruments.", color = AppMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Text("Vocals", color = AppText, fontSize = 13.sp, modifier = Modifier.width(64.dp))
+                    Slider(
+                        value = pref.vocalReduction,
+                        onValueChange = { pref.setVocalReduction(ctx, it, save = false) },
+                        onValueChangeFinished = { pref.setVocalReduction(ctx, pref.vocalReduction, save = true) },
+                        valueRange = 0f..1f,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(thumbColor = AppAccent, activeTrackColor = AppAccent, inactiveTrackColor = tone(0xFF3A3A3A)),
+                    )
+                    Text("${(pref.vocalReduction * 100).toInt()}%", color = AppMuted, fontSize = 12.sp, modifier = Modifier.width(52.dp).padding(start = 8.dp))
+                }
+            }
+            Chips(listOf(0f, 0.5f, 0.85f, 1f), { kotlin.math.abs(it - pref.vocalReduction) < 0.04f }, { v -> if (v == 0f) "Off" else "${(v * 100).toInt()}%" }) {
+                pref.setVocalReduction(ctx, it, save = true)
+            }
+
+            // ── BitChord-inspired Bit-Perfect USB DAC Output (Android 14+) ──
+            val bp = com.music.spotui.di.BitPerfectUsbAudio.status
+            val bpDetail = when {
+                bp.active -> "Active on ${bp.deviceName.ifBlank { "USB DAC" }} (${bp.sampleRateHz / 1000} kHz · ${bp.bitDepth}-bit) — DSP bypassed"
+                !bp.supportedByOs -> "Requires Android 14+ (API 34) for hardware Bit-Perfect USB mixer bypass."
+                bp.usbConnected -> "USB DAC detected (${bp.deviceName.ifBlank { "USB Audio" }}). Enable to send bit-exact Hi-Res audio."
+                else -> "Sends lossless FLAC/ALAC directly to an external USB DAC at native sample rate (bypasses EQ & Android mixer)."
+            }
+            OptionRow(
+                label = "Bit-Perfect USB DAC Output",
+                detail = bpDetail,
+                checked = pref.bitPerfectUsb,
+                enabled = bp.supportedByOs,
+                onChecked = { pref.setBitPerfectUsb(ctx, it) },
+            )
         }
     }
 }

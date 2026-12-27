@@ -1917,6 +1917,7 @@ object SongPlayer {
             fun sameItem(a: PlayerState?, b: PlayerState?): Boolean = a != null && b != null &&
                 a.item?.uri == uri && b.item?.uri == uri && a.item?.uid == b.item?.uid && a.contextUri == b.contextUri
 
+            var preparedStandby: androidx.media3.exoplayer.ExoPlayer? = null
             try {
                 spotifyFirstRoute(
                     startSpotify = {
@@ -1954,6 +1955,22 @@ object SongPlayer {
                         matched != null
                     },
                     handoff = { answer ->
+                        // Pre-buffer the lossless stream on a muted shadow ExoPlayer WHILE Spotify
+                        // keeps playing smoothly — zero 2–4 s dead-silence cut during handoff!
+                        val preState = api.player.state.value
+                        if (current() && preState != null && sameItem(matched, preState) && !preState.isPaused &&
+                            answer.stream.webVideoId == null && Extensions.canUseAudioAnswer(answer.stream.providerId)
+                        ) {
+                            val preLen = preState.item?.durationMs ?: 0L
+                            val livePos = preState.positionAt(System.currentTimeMillis())
+                            if (preLen > 0L && livePos < preLen - HANDOFF_END_GUARD_MS) {
+                                ExtensionAudio.use(trackId, answer.stream)
+                                preparedStandby = LocalPlayer.prepareLosslessStandby(
+                                    track = answer.tracks[answer.index],
+                                    targetPositionMs = livePos + 450L,
+                                )
+                            }
+                        }
                         transportLock.withLock {
                             val spotify = MyspotiRuntime.spotify.player
                             val state = api.player.state.value
@@ -1995,12 +2012,21 @@ object SongPlayer {
                         spotifyPlayed.remove(trackId)
                         spotifyFallbackId = null; fallbackRest = null
                         intendPaused(); playing = false // Already paused by the handoff.
-                        LocalPlayer.play(answer.tracks, answer.index, shuffle, context, contextUri, position, continues = true)
-                        AppLog.d("audio: Spotify-first handoff after ${SystemClock.elapsedRealtime() - issuedAt} ms")
+                        val readyDeck = preparedStandby
+                        preparedStandby = null
+                        if (readyDeck != null) {
+                            LocalPlayer.playFromStandby(readyDeck, answer.tracks, answer.index, shuffle, context, contextUri, position, continues = true)
+                        } else {
+                            LocalPlayer.play(answer.tracks, answer.index, shuffle, context, contextUri, position, continues = true)
+                        }
+                        AppLog.d("audio: Spotify-first smooth handoff after ${SystemClock.elapsedRealtime() - issuedAt} ms (standby=${readyDeck != null})")
                     },
                 )
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { Log.w(TAG, "Spotify-first handoff failed: ${e.javaClass.simpleName}") }
+            finally {
+                LocalPlayer.releaseStandby(preparedStandby)
+            }
         }
         return true
     }
@@ -2357,11 +2383,41 @@ object SongPlayer {
                 if (nowId != trackId || routing) { done(SourceSwitch.NEXT_SONG); return@post }
                 com.music.spotui.extensions.ExtensionAudio.use(trackId, stream)
                 if (nowLocal) { done(if (LocalPlayer.reopen()) SourceSwitch.PLAYING else SourceSwitch.NEXT_SONG); return@post }
-                // Spotify played it: the extension plays it from there, the engine's queue after it, as a resume does.
+                // Spotify played it: pre-buffer the lossless extension while Spotify keeps playing,
+                // then promote the standby deck seamlessly with zero dead-silence cut!
                 val np = _nowPlaying.value
                 val q = _queue.value
                 val songs = (listOfNotNull(q.current) + (q.queued + q.nextUp).map { it.song }).takeIf { l -> l.any { it.spotifyTrackId == trackId } }
                 if (if (YtmWebPlayback.active) !YtmWebPlayback.playWhenReady else !isPlaying()) { putPausedOnExtension(trackId, songs ?: listOf(song), done); return@post }
+                val targetList = songs ?: listOf(song)
+                val pickedSong = targetList.firstOrNull { it.spotifyTrackId == trackId } ?: song
+                if (stream.webVideoId == null && !YtmWebPlayback.active) {
+                    val ctxUri = np.contextUri.ifBlank { contextRegistry[np.uri].orEmpty() }
+                    val ctxName = knownContextName(ctxUri)
+                    val (queueSongs, queueIndex) = com.music.spotui.extensions.AudioRoute.queue(targetList, pickedSong)
+                    val localTracks = queueSongs.map(com.music.spotui.extensions.ExtensionAudio::localTrack)
+                    done(SourceSwitch.PLAYING)
+                    scope.launch {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.music.spotui.data.offline.StreamHead.warmStream(trackId, stream)
+                        }
+                        val liveStart = (getCurrentPosition() + 500L).coerceAtLeast(0L)
+                        val standby = LocalPlayer.prepareLosslessStandby(localTracks[queueIndex], liveStart)
+                        main.post {
+                            val stillSame = !LocalPlayer.active.value && trackIdOf(_nowPlaying.value.uri) == trackId && !routing && isPlaying()
+                            if (stillSame && standby != null) {
+                                val exactPos = getCurrentPosition()
+                                LocalPlayer.playFromStandby(standby, localTracks, queueIndex, shuffle = isShuffleOn(), context = ctxName, contextUri = ctxUri, startMs = exactPos, continues = true)
+                            } else {
+                                LocalPlayer.releaseStandby(standby)
+                                if (stillSame) {
+                                    playSong(np.uri, contextUri = np.contextUri.ifBlank { null }, positionMs = getCurrentPosition(), songs = songs, spotifyFirst = false)
+                                }
+                            }
+                        }
+                    }
+                    return@post
+                }
                 playSong(np.uri, contextUri = np.contextUri.ifBlank { null }, positionMs = getCurrentPosition(), songs = songs, spotifyFirst = false)
                 done(SourceSwitch.PLAYING)
             }

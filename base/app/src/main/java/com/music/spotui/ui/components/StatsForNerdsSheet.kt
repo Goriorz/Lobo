@@ -227,18 +227,20 @@ internal object NerdStats {
                 c.getString(R.string.nerd_resampling_no)
             }
         }
-        val dspActive = com.music.spotui.data.preferences.EqualizerPref.enabled ||
+        val bp = com.music.spotui.di.BitPerfectUsbAudio.status
+        val dspActive = !bp.active && (com.music.spotui.data.preferences.EqualizerPref.enabled ||
+            com.music.spotui.data.preferences.EqualizerPref.spatial ||
+            com.music.spotui.data.preferences.EqualizerPref.vocalReduction > 0.01f ||
             com.music.spotui.data.preferences.EqualizerPref.speed != 1f ||
             com.music.spotui.data.preferences.EqualizerPref.skipSilence ||
             (CrossfadePref.seconds > 0 && !AutoMix.on) ||
-            AutoMix.on
-        rows += c.getString(R.string.nerd_bit_perfect) to c.getString(
-            when {
-                dspActive -> R.string.nerd_bit_perfect_dsp
-                directSupported && route.kind == AudioRoute.Kind.USB_DAC -> R.string.nerd_bit_perfect_direct
-                else -> R.string.nerd_bit_perfect_mixer
-            }
-        )
+            AutoMix.on)
+        rows += c.getString(R.string.nerd_bit_perfect) to when {
+            bp.active -> "Bit-Perfect USB Active (${khz(bp.sampleRateHz)} · ${bp.bitDepth}-bit)"
+            dspActive -> c.getString(R.string.nerd_bit_perfect_dsp)
+            directSupported && route.kind == AudioRoute.Kind.USB_DAC -> c.getString(R.string.nerd_bit_perfect_direct)
+            else -> c.getString(R.string.nerd_bit_perfect_mixer)
+        }
         val cellular = com.music.spotui.data.DataSaver.metered
         val customProfile = com.music.spotui.data.preferences.getOutputStreamingQuality(c, route.kind, cellular)
         val eff = customProfile ?: com.music.spotui.data.preferences.getStreamingQuality(c, cellular)

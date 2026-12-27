@@ -98,6 +98,7 @@ import com.music.spotui.jam.LoboJamManager
 import com.music.spotui.ui.components.PageArtworkTitle
 import com.music.spotui.ui.components.SongOptionsSheet
 import com.music.spotui.ui.components.rememberPageArtwork
+import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.navigation.albumRoute
 import com.music.spotui.ui.navigation.artistRoute
 import com.music.spotui.ui.screens.ContextViewModel
@@ -755,10 +756,19 @@ private data class ArcadeOption<T>(
 fun PlayfulSettingsScreen(navController: NavController) {
     val context = LocalContext.current
     var showFullSettings by remember { mutableStateOf(false) }
+    var showSocialSheet by remember { mutableStateOf(false) }
     var expandedDropdown by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val onFaceToggle = com.music.spotui.social.rememberFaceTrackingToggle()
 
-    LaunchedEffect(Unit) { PlayfulJuice.ensureLoaded(context) }
+    LaunchedEffect(Unit) {
+        PlayfulJuice.ensureLoaded(context)
+        com.music.spotui.ui.look.SpatialParallaxPref.ensureLoaded(context)
+    }
+
+    if (showSocialSheet) {
+        com.music.spotui.social.SocialIntegrationsSheet(onDismiss = { showSocialSheet = false })
+    }
 
     androidx.activity.compose.BackHandler(enabled = showFullSettings) { showFullSettings = false }
 
@@ -924,6 +934,26 @@ fun PlayfulSettingsScreen(navController: NavController) {
                 }
             }
 
+            // 5b. HARDWARE FACE TRACKER 3D PARALLAX TOGGLE (Front Camera)
+            item(key = "arcade:row:facetrack") {
+                val faceOn = com.music.spotui.ui.look.SpatialParallaxPref.faceTracking
+                val faceLocked = com.music.spotui.ui.look.SpatialParallaxPref.faceLocked
+                ArcadeSettingRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    label = if (faceLocked) "FACE TRACKER · LOCKED" else "FACE TRACKER 3D",
+                ) {
+                    PlayfulTogglePill(
+                        checked = faceOn,
+                        onCheckedChange = { want ->
+                            if (want && !parallaxOn) PlayfulJuice.setParallax3d(context, true)
+                            onFaceToggle(want)
+                        },
+                        onLabel = if (faceLocked) "LIVE" else "ON",
+                        offLabel = "OFF",
+                    )
+                }
+            }
+
             // 6. OFFICIAL ARTIST & ALBUM LOGOS
             item(key = "arcade:row:logos") {
                 ArcadeSettingRow(
@@ -937,7 +967,36 @@ fun PlayfulSettingsScreen(navController: NavController) {
                 }
             }
 
-            // 7. LOBO JAM
+            // 7. KARAOKE & EQUALIZER (Vocal Reducer + Bit-Perfect USB)
+            item(key = "arcade:row:eq") {
+                val vocalPct = (com.music.spotui.data.preferences.EqualizerPref.vocalReduction * 100).toInt()
+                ArcadeSettingRow(
+                    icon = Icons.Rounded.GraphicEq,
+                    label = if (vocalPct > 0) "KARAOKE · -$vocalPct%" else "KARAOKE & EQ",
+                ) {
+                    ArcadeBlackPill(
+                        text = "OPEN ▸",
+                        accentDot = Playful.Pink,
+                        onClick = { navController.navigate(Routes.Equalizer.route) },
+                    )
+                }
+            }
+
+            // 8. DISCORD RPC & SCROBBLING (Last.fm / ListenBrainz)
+            item(key = "arcade:row:social") {
+                ArcadeSettingRow(
+                    icon = Icons.Rounded.Groups,
+                    label = "DISCORD & SCROBBLE",
+                ) {
+                    ArcadeBlackPill(
+                        text = "OPEN ▸",
+                        accentDot = Playful.Sky,
+                        onClick = { showSocialSheet = true },
+                    )
+                }
+            }
+
+            // 9. LOBO JAM
             item(key = "arcade:row:jam") {
                 ArcadeSettingRow(
                     icon = Icons.Rounded.Groups,
@@ -951,7 +1010,7 @@ fun PlayfulSettingsScreen(navController: NavController) {
                 }
             }
 
-            // 8. ALL ADVANCED SETTINGS (Audio, Downloads, Extensions, Language, Updates, About)
+            // 10. ALL ADVANCED SETTINGS (Audio, Downloads, Extensions, Language, Updates, About)
             item(key = "arcade:row:all") {
                 ArcadeSettingRow(
                     icon = Icons.Rounded.Tune,
