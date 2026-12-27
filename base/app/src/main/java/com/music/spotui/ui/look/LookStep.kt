@@ -62,22 +62,22 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
     val context = LocalContext.current
     val look = LocalLook.current
     val immersive = look == Look.IMMERSIVE
-    val playful = look == Look.PLAYFUL
+    val kinetic = look == Look.KINETIC
     val reduceMotion = rememberReduceMotion()
     var paused by remember { mutableStateOf(false) }
     val clock = rememberDemoClock(running = !paused && !reduceMotion)
     val choose: (Look) -> Unit = { if (it != look) LookPref.set(context, it) }
     val family = if (immersive) ImmersiveSans else AppSans
-    val primaryInk = if (playful) com.music.spotui.ui.playful.Playful.Ink else Color.White
+    val primaryInk = if (kinetic) com.music.spotui.ui.kinetic.Kinetic.Ink else Color.White
     val text = TextStyle(fontFamily = family, color = primaryInk)
-    val dim = primaryInk.copy(alpha = if (immersive || playful) 0.72f else 1f)
-    val subtle = if (playful) com.music.spotui.ui.playful.Playful.MutedInk else if (immersive) Color.White.copy(alpha = 0.7f) else Color(0xFFB3B3B3)
+    val dim = primaryInk.copy(alpha = if (immersive || kinetic) 0.72f else 1f)
+    val subtle = if (kinetic) com.music.spotui.ui.kinetic.Kinetic.Muted else if (immersive) Color.White.copy(alpha = 0.7f) else Color(0xFFB3B3B3)
 
     Box(Modifier.fillMaxSize()) {
         Crossfade(look, animationSpec = tween(350), label = "lookBackdrop") {
             when (it) {
                 Look.IMMERSIVE -> MeshGradientBackground(cyclingMeshPalette(LookMeshPalettes), colorFadeMillis = MESH_CYCLE_MILLIS)
-                Look.PLAYFUL -> Box(Modifier.fillMaxSize().background(com.music.spotui.ui.playful.Playful.Cream))
+                Look.KINETIC -> Box(Modifier.fillMaxSize().background(com.music.spotui.ui.kinetic.Kinetic.Bg))
                 Look.CLASSIC -> Box(Modifier.fillMaxSize().background(AppBackground))
             }
         }
@@ -130,10 +130,10 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
             )
             Button(
                 onClick = onNext,
-                shape = if (immersive || playful) RoundedCornerShape(14.dp) else ButtonDefaults.shape,
+                shape = if (immersive || kinetic) RoundedCornerShape(14.dp) else ButtonDefaults.shape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = when {
-                        playful -> com.music.spotui.ui.playful.Playful.Lime
+                        kinetic -> com.music.spotui.ui.kinetic.Kinetic.Accent
                         immersive -> Color.White
                         else -> AppAccent
                     },
@@ -158,27 +158,27 @@ fun LookStep(onNext: () -> Unit, offer: LookOffer? = null) {
 private fun Look.nameRes() = when (this) {
     Look.CLASSIC -> R.string.look_classic
     Look.IMMERSIVE -> R.string.look_immersive
-    Look.PLAYFUL -> R.string.look_playful
+    Look.KINETIC -> R.string.look_kinetic
 }
 
 private fun Look.detailRes() = when (this) {
     Look.CLASSIC -> R.string.look_classic_detail
     Look.IMMERSIVE -> R.string.look_immersive_detail
-    Look.PLAYFUL -> R.string.look_playful_detail
+    Look.KINETIC -> R.string.look_kinetic_detail
 }
 
-/** "Classic | Immersive | Playful", each with a line on what it shows; drawn in the chosen look. */
+/** "Classic | Immersive | Kinetic", each with a line on what it shows; drawn in the chosen look. */
 @Composable
 private fun LookSegments(look: Look, immersive: Boolean, family: androidx.compose.ui.text.font.FontFamily, choose: (Look) -> Unit) {
-    val playful = look == Look.PLAYFUL
-    val outer = if (immersive || playful) RoundedCornerShape(18.dp) else RoundedCornerShape(24.dp)
-    val inner = if (immersive || playful) RoundedCornerShape(14.dp) else RoundedCornerShape(20.dp)
+    val kinetic = look == Look.KINETIC
+    val outer = if (immersive || kinetic) RoundedCornerShape(18.dp) else RoundedCornerShape(24.dp)
+    val inner = if (immersive || kinetic) RoundedCornerShape(14.dp) else RoundedCornerShape(20.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .background(
                 when {
-                    playful -> com.music.spotui.ui.playful.Playful.Card
+                    kinetic -> com.music.spotui.ui.kinetic.Kinetic.Surface
                     immersive -> Color.White.copy(alpha = 0.14f)
                     else -> Color(0xFF242424)
                 },
@@ -192,13 +192,13 @@ private fun LookSegments(look: Look, immersive: Boolean, family: androidx.compos
             val fill by animateColorAsState(
                 when {
                     !selected -> Color.Transparent
-                    playful -> com.music.spotui.ui.playful.Playful.SunYellow
+                    kinetic -> com.music.spotui.ui.kinetic.Kinetic.Accent
                     immersive -> Color.White.copy(alpha = 0.92f)
                     else -> AppAccent
                 },
                 label = "segmentFill",
             )
-            val ink = if (selected || playful) Color.Black else Color.White
+            val ink = if (selected) Color.Black else if (kinetic) com.music.spotui.ui.kinetic.Kinetic.Ink else Color.White
             Column(
                 Modifier
                     .weight(1f)

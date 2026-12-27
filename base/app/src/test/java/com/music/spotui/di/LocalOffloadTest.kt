@@ -21,5 +21,6 @@ class LocalOffloadTest {
         assertTrue(allowed(spatial = 1f))
         assertFalse(LocalOffload.allowed(true, null, false, 0, 1f, false, vocalReduction = 0.5f))
         assertFalse(LocalOffload.allowed(true, null, false, 0, 1f, false, bitPerfectUsb = true))
+        assertFalse(LocalOffload.allowed(true, null, false, 0, 1f, false, dolbyAtmos = true))
     }
 }

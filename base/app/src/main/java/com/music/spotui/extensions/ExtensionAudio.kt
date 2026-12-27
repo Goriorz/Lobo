@@ -204,6 +204,19 @@ object ExtensionAudio {
         return known[trackId]?.let { it.fresh && com.music.spotui.data.preferences.LosslessWifiPref.allows(it.stream) } == true
     }
 
+    /**
+     * True only when the track's audio stream is already resolved AND its first bytes are sitting
+     * hot in RAM (`StreamHead` or DASH init), so playback can start immediately without a cold
+     * network wait. Otherwise Spotify-first starts music immediately and crossfades into Lossless.
+     */
+    internal fun hasInstantBuffer(trackId: String): Boolean {
+        Saved.load()
+        val k = known[trackId]?.takeIf { it.fresh && com.music.spotui.data.preferences.LosslessWifiPref.allows(it.stream) } ?: return false
+        val s = k.stream
+        if (s.webVideoId != null) return false
+        return s.manifest != null || com.music.spotui.data.offline.StreamHead.hasFresh(trackId, s.url)
+    }
+
     internal data class Handoff(val tracks: List<LocalTrack>, val index: Int, val stream: AudioStream)
 
     /** Resolve in the ordinary provider order, without changing the active player or answer cache. */

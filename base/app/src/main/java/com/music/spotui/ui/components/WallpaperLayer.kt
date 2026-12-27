@@ -48,7 +48,7 @@ fun WallpaperLayer() {
     val scrim = when (LookPref.look) {
         Look.CLASSIC -> AppBackground
         Look.IMMERSIVE -> Immersive.Page
-        Look.PLAYFUL -> com.music.spotui.ui.playful.Playful.Cream
+        Look.KINETIC -> com.music.spotui.ui.kinetic.Kinetic.Bg
     }
     // A new wallpaper is a new player or picture, never the old one reused.
     key(w.source, w.video) {

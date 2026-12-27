@@ -1881,7 +1881,7 @@ object SongPlayer {
         api.jam.session.value == null && !adState.value && !MyspotiRuntime.spotify.player.adPlaying.value &&
         !com.music.spotui.data.DataSaver.active && !com.music.spotui.cast.CastPlayback.active
 
-    /** Keep ready preferred sources (and downloads) direct; only a cold answer races Spotify startup. */
+    /** Keep downloaded / RAM-buffered preferred sources direct; otherwise ALWAYS start Spotify first (<0.3s) and crossfade smoothly into Lossless! */
     private fun startSpotifyFirst(
         trackId: String, song: SongsModel?, songs: List<SongsModel>?, context: String, contextUri: String,
         spotifySkip: Boolean, continueCurrent: Boolean = false, start: () -> Unit,
@@ -1889,7 +1889,7 @@ object SongPlayer {
         if (com.music.spotui.data.preferences.ExtensionStartupPref.waitForExtensions ||
             trackId.isBlank() || !MyspotiRuntime.isStarted || !spotifyPlaysHere() || !Extensions.hasAudioSource() || !OfflineStore.isOnline(Graph.app) ||
             MyspotiRuntime.host.licenseLimited() || MyspotiRuntime.spotify.player.licencesHeld ||
-            (!continueCurrent && (OfflineStore.isDownloaded(trackId) || ExtensionAudio.hasFreshAnswer(trackId)))) return false
+            (!continueCurrent && (OfflineStore.isDownloaded(trackId) || ExtensionAudio.hasInstantBuffer(trackId)))) return false
         val uri = SPOTIFY_TRACK_PREFIX + trackId
         val session = sessionGen.get()
         val sourceOrder = Extensions.sourceLine(app.myspoti.extensions.Action.AUDIO_SOURCE)
@@ -1918,6 +1918,7 @@ object SongPlayer {
                 a.item?.uri == uri && b.item?.uri == uri && a.item?.uid == b.item?.uid && a.contextUri == b.contextUri
 
             var preparedStandby: androidx.media3.exoplayer.ExoPlayer? = null
+            var handoffCrossfaded = false
             try {
                 spotifyFirstRoute(
                     startSpotify = {
@@ -1955,8 +1956,9 @@ object SongPlayer {
                         matched != null
                     },
                     handoff = { answer ->
-                        // Pre-buffer the lossless stream on a muted shadow ExoPlayer WHILE Spotify
-                        // keeps playing smoothly — zero 2–4 s dead-silence cut during handoff!
+                        // Phase-lock & pre-buffer Lossless on a silent shadow deck WHILE Spotify
+                        // keeps playing audibly — then run a TRUE overlapping 360 ms equal-power
+                        // crossfade (Spotify fades out 1->0 while Lossless fades in 0->1)!
                         val preState = api.player.state.value
                         if (current() && preState != null && sameItem(matched, preState) && !preState.isPaused &&
                             answer.stream.webVideoId == null && Extensions.canUseAudioAnswer(answer.stream.providerId)
@@ -1965,9 +1967,11 @@ object SongPlayer {
                             val livePos = preState.positionAt(System.currentTimeMillis())
                             if (preLen > 0L && livePos < preLen - HANDOFF_END_GUARD_MS) {
                                 ExtensionAudio.use(trackId, answer.stream)
-                                preparedStandby = LocalPlayer.prepareLosslessStandby(
+                                preparedStandby = LocalPlayer.prepareSynchronizedStandby(
                                     track = answer.tracks[answer.index],
-                                    targetPositionMs = livePos + 450L,
+                                    livePosMs = {
+                                        api.player.state.value?.positionAt(System.currentTimeMillis()) ?: livePos
+                                    },
                                 )
                             }
                         }
@@ -1979,12 +1983,47 @@ object SongPlayer {
                                 !Extensions.canUseAudioAnswer(answer.stream.providerId)) return@withLock null
                             val length = state.item?.durationMs ?: return@withLock null
                             val streamLength = answer.stream.durationMs
-                            if (length <= 0L || state.positionAt(System.currentTimeMillis()) >= length - HANDOFF_END_GUARD_MS ||
+                            val liveNow = state.positionAt(System.currentTimeMillis())
+                            if (length <= 0L || liveNow >= length - HANDOFF_END_GUARD_MS ||
                                 (streamLength != null && kotlin.math.abs(streamLength - length) > HANDOFF_END_GUARD_MS)) return@withLock null
+
+                            // TRUE OVERLAPPING CROSSFADE PATH: start Lossless fade-in at the EXACT
+                            // millisecond Spotify starts its 340 ms fade-out (zero dead silence!).
+                            val readyDeck = preparedStandby
+                            if (readyDeck != null) {
+                                preparedStandby = null
+                                handoffCrossfaded = true
+                                ExtensionAudio.use(trackId, answer.stream)
+                                spotifyPlayed.remove(trackId)
+                                spotifyFallbackId = null; fallbackRest = null
+                                intendPaused(); playing = false
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                                    LocalPlayer.playFromStandby(
+                                        standby = readyDeck,
+                                        list = answer.tracks,
+                                        index = answer.index,
+                                        shuffle = shuffle,
+                                        context = context,
+                                        contextUri = contextUri,
+                                        startMs = liveNow,
+                                        continues = true,
+                                        crossfadeMs = 380L,
+                                        delayFocusUntilFaded = true,
+                                    )
+                                }
+                                // Simultaneously fade Spotify out smoothly over 340 ms & pause cleanly!
+                                runCatching { api.player.pauseSlowly(340L) }
+                                    .onFailure { runCatching { api.player.pause() } }
+                                AppLog.d("audio: Spotify-first zero-gap 360 ms crossfade to Lossless after ${SystemClock.elapsedRealtime() - issuedAt} ms")
+                                return@withLock liveNow
+                            }
+
                             val position = kotlinx.coroutines.withTimeoutOrNull(HANDOFF_PAUSE_WAIT_MS) {
-                                try { api.player.pause() }
+                                try { api.player.pauseSlowly(220L) }
                                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                catch (e: Exception) { return@withTimeoutOrNull null }
+                                catch (e: Exception) {
+                                    try { api.player.pause() } catch (_: Exception) { return@withTimeoutOrNull null }
+                                }
                                 val paused = api.player.state.first { s ->
                                     !current() || !sameItem(state, s) || s?.isPaused == true
                                 }
@@ -2006,20 +2045,15 @@ object SongPlayer {
                     },
                     isCurrent = ::current,
                     startLocal = { answer, position ->
+                        if (handoffCrossfaded) return@spotifyFirstRoute
                         val confirmed = api.player.state.value
                         if (!sameItem(matched, confirmed) || confirmed?.isPaused != true) return@spotifyFirstRoute
                         ExtensionAudio.use(trackId, answer.stream)
                         spotifyPlayed.remove(trackId)
                         spotifyFallbackId = null; fallbackRest = null
                         intendPaused(); playing = false // Already paused by the handoff.
-                        val readyDeck = preparedStandby
-                        preparedStandby = null
-                        if (readyDeck != null) {
-                            LocalPlayer.playFromStandby(readyDeck, answer.tracks, answer.index, shuffle, context, contextUri, position, continues = true)
-                        } else {
-                            LocalPlayer.play(answer.tracks, answer.index, shuffle, context, contextUri, position, continues = true)
-                        }
-                        AppLog.d("audio: Spotify-first smooth handoff after ${SystemClock.elapsedRealtime() - issuedAt} ms (standby=${readyDeck != null})")
+                        LocalPlayer.play(answer.tracks, answer.index, shuffle, context, contextUri, position, continues = true)
+                        AppLog.d("audio: Spotify-first fallback handoff after ${SystemClock.elapsedRealtime() - issuedAt} ms")
                     },
                 )
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -2401,13 +2435,31 @@ object SongPlayer {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             com.music.spotui.data.offline.StreamHead.warmStream(trackId, stream)
                         }
-                        val liveStart = (getCurrentPosition() + 500L).coerceAtLeast(0L)
-                        val standby = LocalPlayer.prepareLosslessStandby(localTracks[queueIndex], liveStart)
+                        val standby = LocalPlayer.prepareSynchronizedStandby(
+                            track = localTracks[queueIndex],
+                            livePosMs = { getCurrentPosition() },
+                        )
                         main.post {
                             val stillSame = !LocalPlayer.active.value && trackIdOf(_nowPlaying.value.uri) == trackId && !routing && isPlaying()
                             if (stillSame && standby != null) {
                                 val exactPos = getCurrentPosition()
-                                LocalPlayer.playFromStandby(standby, localTracks, queueIndex, shuffle = isShuffleOn(), context = ctxName, contextUri = ctxUri, startMs = exactPos, continues = true)
+                                intendPaused(); playing = false
+                                LocalPlayer.playFromStandby(
+                                    standby = standby,
+                                    list = localTracks,
+                                    index = queueIndex,
+                                    shuffle = isShuffleOn(),
+                                    context = ctxName,
+                                    contextUri = ctxUri,
+                                    startMs = exactPos,
+                                    continues = true,
+                                    crossfadeMs = 380L,
+                                    delayFocusUntilFaded = true,
+                                )
+                                scope.launch {
+                                    runCatching { api.player.pauseSlowly(340L) }
+                                        .onFailure { runCatching { api.player.pause() } }
+                                }
                             } else {
                                 LocalPlayer.releaseStandby(standby)
                                 if (stillSame) {

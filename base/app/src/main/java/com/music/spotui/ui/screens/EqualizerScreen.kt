@@ -118,6 +118,40 @@ fun EqualizerScreen(navController: NavController) {
                 onChecked = { pref.setSkipSilence(ctx, it) },
             )
 
+            // ── Dolby Atmos 3D Spatial Audio (Binaural Virtualizer + Android Spatializer) ──
+            val atmosHw = androidx.compose.runtime.remember { com.music.spotui.di.DolbyAtmos.inspectHardware(ctx) }
+            val atmosDetail = when {
+                pref.dolbyAtmos && atmosHw.active -> "${pref.dolbyAtmosMode.detail} · Hardware Spatializer active"
+                pref.dolbyAtmos -> pref.dolbyAtmosMode.detail
+                atmosHw.available -> "3D Atmos surround virtualizer + Android Spatializer ready."
+                else -> "Studio 3D binaural virtualizer with early room reflections, height air & warm sub-bass."
+            }
+            OptionRow(
+                label = "Dolby Atmos 3D Spatial Audio",
+                detail = atmosDetail,
+                checked = pref.dolbyAtmos,
+                onChecked = { pref.setDolbyAtmos(ctx, it) },
+            )
+            if (pref.dolbyAtmos) {
+                Chips(
+                    com.music.spotui.di.DolbyAtmosMode.entries,
+                    { it == pref.dolbyAtmosMode },
+                    { it.label },
+                ) { pref.setDolbyAtmosMode(ctx, it) }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Text("Depth", color = AppText, fontSize = 13.sp, modifier = Modifier.width(64.dp))
+                    Slider(
+                        value = pref.dolbyAtmosDepth,
+                        onValueChange = { pref.setDolbyAtmosDepth(ctx, it, save = false) },
+                        onValueChangeFinished = { pref.setDolbyAtmosDepth(ctx, pref.dolbyAtmosDepth, save = true) },
+                        valueRange = com.music.spotui.di.DolbyAtmos.MIN_DEPTH..com.music.spotui.di.DolbyAtmos.MAX_DEPTH,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(thumbColor = AppAccent, activeTrackColor = AppAccent, inactiveTrackColor = tone(0xFF3A3A3A)),
+                    )
+                    Text("${(pref.dolbyAtmosDepth * 100).toInt()}%", color = AppMuted, fontSize = 12.sp, modifier = Modifier.width(52.dp).padding(start = 8.dp))
+                }
+            }
+
             // ── BitChord-inspired Karaoke Vocal Reducer (live center-band DSP, 0–100%) ──
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text("Karaoke Mode (Vocal Reducer)", color = AppText, fontSize = 16.sp, fontWeight = FontWeight.Bold)

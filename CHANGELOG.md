@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.0-beta.11
+- **New Interactive 3D UI: `Kinetic` (`Lobo Kinetic 3D`) — Replaces Playful!**
+  - **Dark Obsidian Default + Live Studio Light Toggle**: Switch anytime between pure black 3D Obsidian (`#050507`, glowing artwork & crisp `1px` wireframe corridor) and Studio Light (`#EAEAEB`, silver gallery matte studio) directly from Home or Kinetic Settings!
+  - **Interactive Viewfinder Landing Page**: Opens on cold launch framed in camera viewfinder L-brackets, cycling your most-listened picks through a 3-stage 3D morphing stack (*Hero → 3D Fanned Deck → Editorial Collage*) with a **`START ▷`** Z-axis fly-through into Home (toggleable in Settings & replayable via the Home viewfinder icon).
+  - **Hollow-Box 3D Perspective Corridor Scroll**: Scrolling down dives deeper *into* the 3D tunnel while scrolling up pulls smoothly *back out*, complete with a live right-edge vertical Z-depth tick ruler and vanishing point locked to your eyes!
+  - **Lightweight 3D Horizontal Carousels (`Wave` ↔ `Shelf`) & DISC™ Full Player**: Pure-GPU 3D angled CD jewel cases with dynamic polycarbonate specular light sheen, dot-matrix interactive waveform scrubber, live **Dolby Atmos** pill, and zero-lag 120fps motion.
+  - **Curved Circular Arc Wheel Search**: Spin genres along a convex circular arc overlapping oversized editorial background typography, with instant filtered search results.
+  - **Ultra-Smooth Continuous Spatial Morph Transitions + 100% UI Coverage**: Eliminated harsh cut-to transitions across all tabs & detail pages, and unified Dark Obsidian / Studio Light styling across every screen, sheet, dialog, Settings, Equalizer, Lobo Jam, Discord/Scrobbling, and Lobo Band.
+- **Immersive UI Upgrade — Optical RGB Dot-Matrix Wave + Deeper Hollow Parallax:**
+  - Added GPU **Optical RGB Dot-Matrix Wave** (`immersiveRgbDotWave`) — sweeping diagonal RGB halftone refraction + chromatic prism edge glint on track, play/pause, and player changes (toggleable in Display settings).
+  - Boosted multi-layer hollow-box depth across Immersive backdrop, floating sleeve, and chrome (`0.5×–2.4×` range).
+- **Zero-Gap Spotify-First → Lossless Crossfade + Dolby Atmos 3D Spatial Audio:**
+  - Cold/unbuffered tracks now ALWAYS start instantaneously via **Spotify-first** (<0.3 s) unless already downloaded or sitting hot in RAM (`StreamHead`), then a 2-pass phase-locked shadow ExoPlayer pre-buffers & cue-holds the Lossless FLAC stream before performing a **true overlapping 360–380 ms equal-power crossfade** (`api.player.pauseSlowly(340L)` fading Spotify out while Lossless fades in — ZERO dead silence, ZERO post-pause seek flush!).
+  - Added **Dolby Atmos 3D Spatial Audio** (`DolbyAtmosProcessor` + Android 12L+ `Spatializer` hardware integration) with 4 acoustic profiles (**Music**, **Cinema**, **Studio Vocal**, **Dynamic 3D**), adjustable 3D depth, Haas early reflections, height air shelf, warm sub-bass, and live status in **Stats for Nerds** & **Equalizer**.
+- **Zero-Lag 3D Eye & Face Tracker ("Hollow Phone Screen"):**
+  - Upgraded front-camera ISP tracking to `STATISTICS_FACE_DETECT_MODE_FULL` (real left/right eye midpoint landmarks when supported), max FPS preview AE range, EIS/OIS disabled, 120Hz emission (`7 ms`), velocity-adaptive One-Euro filter + `22 ms` predictive lead, and **200Hz Gyroscope micro-fusion**!
+- **Cleaner 3-Tab Bottom Navigation & Android-Only Release Focus:**
+  - Moved **Lobo Band** out of the bottom navigation bar across Classic, Immersive, and Kinetic for a clean 3-tab bar (`Home · Search · Library`), while keeping Band 1 tap away from any track's `...` menu, the Full Player, and Settings (with Back button inside Band Studio).
+  - Paused automatic Windows & macOS Desktop builds (`workflow_dispatch` only) to focus on Android `.apk` releases.
+
 ## 1.0.0-beta.10
 - **Seamless Lossless Switch & 3–4× Faster Song Startup (Zero Dead-Silence Cuts!):**
   - **Shadow-Deck Pre-Buffer + Equal-Power Crossfade (`LocalPlayer` & `SongPlayer`)**: Switching from Spotify or another source to a Lossless FLAC extension now keeps current audio playing smoothly while a silent shadow ExoPlayer pre-buffers the Lossless stream to `STATE_READY`, then ramps/crossfades seamlessly over `200–260 ms` — eliminating the abrupt 2–4 second stop-and-restart silence!

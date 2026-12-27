@@ -16,14 +16,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.music.spotui.ui.immersive.sheets.ImmersiveGlassSheet
+import com.music.spotui.ui.kinetic.Kinetic
 import com.music.spotui.ui.navigation.isImmersive
-import com.music.spotui.ui.navigation.isPlayful
-import com.music.spotui.ui.playful.Playful
+import com.music.spotui.ui.navigation.isKinetic
 
 /**
- * The bottom sheet of the screens shared by all looks: Material's [ModalBottomSheet] on
- * [containerColor] in Classic, a glass sheet in Immersive, and a Neo-Brutalist Cream sheet
- * with bold ink handle in Playful.
+ * The bottom sheet shared across all looks: Material [ModalBottomSheet] in Classic, Liquid Glass
+ * sheet in Immersive, and Dark Obsidian / Studio Light architectural sheet in Kinetic 3D.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,19 +34,19 @@ fun LookSheet(
 ) {
     when {
         isImmersive() -> ImmersiveGlassSheet(onDismissRequest, sheetState, content)
-        isPlayful() -> ModalBottomSheet(
+        isKinetic() -> ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
-            containerColor = Playful.Cream,
-            contentColor = Playful.Ink,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = Kinetic.Surface,
+            contentColor = Kinetic.Ink,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             dragHandle = {
                 Box(
                     Modifier
                         .padding(top = 12.dp, bottom = 10.dp)
-                        .size(width = 50.dp, height = 6.dp)
+                        .size(width = 44.dp, height = 4.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Playful.Ink),
+                        .background(Kinetic.StrongBorder),
                 )
             },
             content = content,

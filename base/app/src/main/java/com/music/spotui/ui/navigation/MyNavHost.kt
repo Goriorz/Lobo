@@ -61,7 +61,7 @@ fun MyNavHost(
     // The look (Settings > Display) is read through State objects: the graph builder and the
     // transitions keep the same lambdas, so a switch never rebuilds the graph (or the back stack).
     val immersiveState = androidx.compose.runtime.rememberUpdatedState(isImmersive())
-    val playfulState = androidx.compose.runtime.rememberUpdatedState(isPlayful())
+    val kineticState = androidx.compose.runtime.rememberUpdatedState(isKinetic())
     val reduceState = androidx.compose.runtime.rememberUpdatedState(com.music.spotui.ui.look.rememberReduceMotion())
 
     com.music.spotui.ui.components.ArtistChooserHost()
@@ -69,12 +69,12 @@ fun MyNavHost(
         navController = navHostController,
         startDestination = startDestination,
         modifier = modifier,
-        // Pages: Classic uses Material shared axis, Immersive uses stack push, Playful uses liquid spring pop!
+        // Pages: Classic uses Material shared axis, Immersive uses stack push + soft tab morph, Kinetic uses continuous 3D spatial morph (Ref 6 — zero hard cuts!).
         enterTransition = {
             when {
                 immersiveState.value -> IPages.enter(reduceState.value)(this)
                 reduceState.value -> EnterTransition.None
-                playfulState.value -> playfulNavEnter(initialState, targetState)
+                kineticState.value -> kineticNavEnter(initialState, targetState)
                 else -> navEnter(initialState, targetState)
             }
         },
@@ -82,7 +82,7 @@ fun MyNavHost(
             when {
                 immersiveState.value -> IPages.exit(reduceState.value)(this)
                 reduceState.value -> ExitTransition.None
-                playfulState.value -> playfulNavExit(initialState, targetState)
+                kineticState.value -> kineticNavExit(initialState, targetState)
                 else -> navExit(initialState, targetState)
             }
         },
@@ -90,7 +90,7 @@ fun MyNavHost(
             when {
                 immersiveState.value -> IPages.popEnter(reduceState.value)(this)
                 reduceState.value -> EnterTransition.None
-                playfulState.value -> playfulNavPopEnter(initialState, targetState)
+                kineticState.value -> kineticNavPopEnter(initialState, targetState)
                 else -> navPopEnter(initialState, targetState)
             }
         },
@@ -98,14 +98,14 @@ fun MyNavHost(
             when {
                 immersiveState.value -> IPages.popExit(reduceState.value)(this)
                 reduceState.value -> ExitTransition.None
-                playfulState.value -> playfulNavPopExit(initialState, targetState)
+                kineticState.value -> kineticNavPopExit(initialState, targetState)
                 else -> navPopExit(initialState, targetState)
             }
         },
     ){
         page(Routes.Home.route){
             when {
-                isPlayful() -> com.music.spotui.ui.playful.PlayfulHomeScreen(navHostController)
+                isKinetic() -> com.music.spotui.ui.kinetic.KineticHomeScreen(navHostController)
                 isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveHomeScreen(navHostController)
                 else -> HomeScreen(navHostController)
             }
@@ -121,21 +121,21 @@ fun MyNavHost(
         }
         page(Routes.Search.route){
             when {
-                isPlayful() -> com.music.spotui.ui.playful.PlayfulSearchScreen(navHostController)
+                isKinetic() -> com.music.spotui.ui.kinetic.KineticSearchScreen(navHostController)
                 isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveSearchScreen(navHostController)
                 else -> SearchScreen(navHostController)
             }
         }
         page(Routes.Library.route) {
             when {
-                isPlayful() -> com.music.spotui.ui.playful.PlayfulLibraryScreen(navHostController)
+                isKinetic() -> com.music.spotui.ui.kinetic.KineticLibraryScreen(navHostController)
                 isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveLibraryScreen(navHostController)
                 else -> LibraryScreen(navHostController)
             }
         }
         page(Routes.Band.route) {
             when {
-                isPlayful() -> com.music.spotui.band.ui.PlayfulBandScreen(navHostController)
+                isKinetic() -> com.music.spotui.band.ui.KineticBandScreen(navHostController)
                 isImmersive() -> com.music.spotui.band.ui.ImmersiveBandScreen(navHostController)
                 else -> com.music.spotui.band.ui.ClassicBandScreen(navHostController)
             }
@@ -206,7 +206,7 @@ fun MyNavHost(
 
         page(Routes.Liked.route){
             when {
-                isPlayful() -> com.music.spotui.ui.playful.PlayfulContextScreen(navHostController, type = "liked", id = "")
+                isKinetic() -> com.music.spotui.ui.kinetic.KineticContextScreen(navHostController, type = "liked", id = "")
                 isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveContextScreen(navHostController, type = "liked", id = "")
                 else -> ContextScreen(navHostController, type = "liked", id = "")
             }
@@ -215,7 +215,7 @@ fun MyNavHost(
         // Settings: sound quality, downloads, data, display, language.
         page(Routes.Settings.route){
             when {
-                isPlayful() -> com.music.spotui.ui.playful.PlayfulSettingsScreen(navHostController)
+                isKinetic() -> com.music.spotui.ui.kinetic.KineticSettingsScreen(navHostController)
                 isImmersive() -> com.music.spotui.ui.immersive.pages.ImmersiveSettingsScreen(navHostController)
                 else -> com.music.spotui.ui.screens.SettingsScreen(navHostController)
             }
@@ -265,7 +265,7 @@ fun MyNavHost(
             val albumId = navBackStackEntry.arguments?.getString("albumId").orEmpty()
             uId?.let { name ->
                 when {
-                    isPlayful() -> com.music.spotui.ui.playful.PlayfulAlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId)
+                    isKinetic() -> com.music.spotui.ui.kinetic.KineticAlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId)
                     isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveAlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId)
                     else -> AlbumByIdScreen(navHostController, name = name, artist = artist, id = albumId)
                 }
@@ -280,7 +280,7 @@ fun MyNavHost(
             val name = navBackStackEntry.arguments?.getString("name").orEmpty()
             pId?.let {
                 when {
-                    isPlayful() -> com.music.spotui.ui.playful.PlayfulContextScreen(navHostController, type = "playlist", id = it)
+                    isKinetic() -> com.music.spotui.ui.kinetic.KineticContextScreen(navHostController, type = "playlist", id = it)
                     isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveContextScreen(navHostController, type = "playlist", id = it)
                     else -> ContextScreen(navHostController, type = "playlist", id = it)
                 }
@@ -359,7 +359,7 @@ fun MyNavHost(
             /* We check if it's not null */
             aId?.let { aid->
                 when {
-                    isPlayful() -> com.music.spotui.ui.playful.PlayfulArtistScreen(navHostController, aid, artistId)
+                    isKinetic() -> com.music.spotui.ui.kinetic.KineticArtistScreen(navHostController, aid, artistId)
                     isImmersive() -> com.music.spotui.ui.immersive.screens.ImmersiveArtistScreen(navHostController, aid, artistId)
                     else -> ArtistScreen(navHostController, aid, artistId)
                 }
@@ -368,7 +368,7 @@ fun MyNavHost(
     }
 }
 
-private val tabRoutes = setOf(Routes.Home.route, Routes.Search.route, Routes.Library.route, Routes.Band.route)
+private val tabRoutes = setOf(Routes.Home.route, Routes.Search.route, Routes.Library.route)
 // Full-height sheets over the current page (the official player / queue).
 private val sheetRoutes = setOf(Routes.Player.route, Routes.Queue.route)
 
@@ -426,83 +426,72 @@ private fun navPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTran
     else -> pageOut(toLeft = false)
 }
 
-private val PlayfulSpringEasing = CubicBezierEasing(0.22f, 1.24f, 0.36f, 1f)
-
-private fun playfulTabIndex(route: String?): Int = when (route) {
+private fun kineticTabIndex(route: String?): Int = when (route) {
     Routes.Home.route -> 0
     Routes.Search.route -> 1
     Routes.Library.route -> 2
-    Routes.Band.route -> 3
     else -> -1
 }
 
 /**
- * Playful dynamic container-zoom transitions:
- * - Opening a detail page literally zooms **out of the exact tapped button/card** while the parent
- *   screen zooms **into** that button, creating a seamless "diving inside the button" feel.
- * - Navigating back sucks the detail screen right back into its origin button.
- * - Tab switches glide smoothly in the exact directional order with liquid spring bounce.
+ * **Ref 6 ("AWSMD") Ultra-Smooth Continuous Spatial Morph Transitions** — zero harsh "cut-to"
+ * jumps anywhere in Lobo Kinetic 3D:
+ * - **Tab switches (`Home ↔ Search ↔ Library`)**: overlapping directional spring glide + soft Z-scale
+ *   morph (`0.94 ↔ 1.00`) + silky crossfade so screens physically flow into one another!
+ * - **Opening any detail page (Artist / Album / Playlist / Settings / EQ / Band / Downloads)**:
+ *   smooth forward Z-axis dive (`0.91 → 1.00`) while the parent gently recedes (`1.00 → 1.05` + fade),
+ *   and pressing Back reverses the exact spatial flight cleanly!
  */
-private fun playfulNavEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition {
-    val origin = com.music.spotui.ui.playful.PlayfulTransitionOrigin.current()
-    return when {
-        isTabSwitch(from, to) -> {
-            val dir = if (playfulTabIndex(to.destination.route) >= playfulTabIndex(from.destination.route)) 1 else -1
-            slideInHorizontally(spring(dampingRatio = 0.78f, stiffness = 360f)) { (it * 0.14f * dir).toInt() } +
-                scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.76f, stiffness = 350f)) +
-                fadeIn(tween(180))
-        }
-        to.isSheet() -> slideInVertically(spring(dampingRatio = 0.76f, stiffness = 340f)) { it } + fadeIn(tween(160))
-        else -> scaleIn(
-            initialScale = 0.24f,
-            transformOrigin = origin,
-            animationSpec = spring(dampingRatio = 0.72f, stiffness = 300f),
-        ) + fadeIn(tween(190, easing = Decelerate))
+private fun kineticNavEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
+    isTabSwitch(from, to) -> {
+        val dir = if (kineticTabIndex(to.destination.route) >= kineticTabIndex(from.destination.route)) 1 else -1
+        slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 260f)) { (it * 0.14f * dir).toInt() } +
+            scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 260f)) +
+            fadeIn(tween(260, easing = Decelerate))
     }
+    to.isSheet() -> slideInVertically(spring(dampingRatio = 0.84f, stiffness = 260f)) { (it * 0.35f).toInt() } +
+        scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.84f, stiffness = 260f)) +
+        fadeIn(tween(240))
+    else -> scaleIn(
+        initialScale = 0.90f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 240f),
+    ) + slideInVertically(spring(dampingRatio = 0.85f, stiffness = 240f)) { (it * 0.04f).toInt() } +
+        fadeIn(tween(280, easing = Decelerate))
 }
 
-private fun playfulNavExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition {
-    val origin = com.music.spotui.ui.playful.PlayfulTransitionOrigin.current()
-    return when {
-        isTabSwitch(from, to) -> {
-            val dir = if (playfulTabIndex(to.destination.route) >= playfulTabIndex(from.destination.route)) -1 else 1
-            slideOutHorizontally(tween(220, easing = Accelerate)) { (it * 0.10f * dir).toInt() } +
-                scaleOut(targetScale = 0.96f, animationSpec = tween(220)) +
-                fadeOut(tween(150))
-        }
-        to.isSheet() -> scaleOut(targetScale = 0.94f, animationSpec = tween(260)) + fadeOut(tween(durationMillis = 1, delayMillis = 320))
-        else -> scaleOut(
-            targetScale = 1.18f,
-            transformOrigin = origin,
-            animationSpec = tween(300, easing = Decelerate),
-        ) + fadeOut(tween(200, easing = Accelerate))
+private fun kineticNavExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition = when {
+    isTabSwitch(from, to) -> {
+        val dir = if (kineticTabIndex(to.destination.route) >= kineticTabIndex(from.destination.route)) -1 else 1
+        slideOutHorizontally(tween(260, easing = Standard)) { (it * 0.12f * dir).toInt() } +
+            scaleOut(targetScale = 0.95f, animationSpec = tween(260, easing = Standard)) +
+            fadeOut(tween(210, easing = Accelerate))
     }
+    to.isSheet() -> scaleOut(targetScale = 0.94f, animationSpec = tween(280)) + fadeOut(tween(240))
+    else -> scaleOut(
+        targetScale = 1.06f,
+        animationSpec = tween(300, easing = Standard),
+    ) + fadeOut(tween(220, easing = Accelerate))
 }
 
-private fun playfulNavPopEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition {
-    val origin = com.music.spotui.ui.playful.PlayfulTransitionOrigin.current()
-    return when {
-        isTabSwitch(from, to) -> fadeIn(tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220))
-        from.isSheet() -> scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f))
-        else -> scaleIn(
-            initialScale = 1.16f,
-            transformOrigin = origin,
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = 330f),
-        ) + fadeIn(tween(210, easing = Decelerate))
-    }
+private fun kineticNavPopEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
+    isTabSwitch(from, to) -> scaleIn(initialScale = 0.95f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 260f)) +
+        fadeIn(tween(250, easing = Decelerate))
+    from.isSheet() -> scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.85f, stiffness = 260f)) +
+        fadeIn(tween(240))
+    else -> scaleIn(
+        initialScale = 1.06f,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 250f),
+    ) + fadeIn(tween(260, easing = Decelerate))
 }
 
-private fun playfulNavPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition {
-    val origin = com.music.spotui.ui.playful.PlayfulTransitionOrigin.current()
-    return when {
-        isTabSwitch(from, to) -> fadeOut(tween(130))
-        from.isSheet() -> slideOutVertically(tween(240, easing = Accelerate)) { it } + fadeOut(tween(180))
-        else -> scaleOut(
-            targetScale = 0.24f,
-            transformOrigin = origin,
-            animationSpec = tween(250, easing = Accelerate),
-        ) + fadeOut(tween(200, easing = Accelerate))
-    }
+private fun kineticNavPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTransition = when {
+    isTabSwitch(from, to) -> scaleOut(targetScale = 0.95f, animationSpec = tween(220)) + fadeOut(tween(200))
+    from.isSheet() -> slideOutVertically(tween(260, easing = Accelerate)) { (it * 0.30f).toInt() } + fadeOut(tween(210))
+    else -> scaleOut(
+        targetScale = 0.90f,
+        animationSpec = tween(260, easing = Standard),
+    ) + slideOutVertically(tween(260, easing = Standard)) { (it * 0.04f).toInt() } +
+        fadeOut(tween(210, easing = Accelerate))
 }
 
 /** A destination on an opaque background, so sliding pages never show through each other. */
@@ -540,14 +529,14 @@ private fun NavGraphBuilder.page(
         // Every page sits on its page colour (Immersive: its black, Classic fallbacks too). With a
         // wallpaper the colour is only there while the page moves (sliding pages never show through
         // each other) and fades away once it has settled, so the wallpaper is behind it.
-        val playful = isPlayful()
+        val kinetic = isKinetic()
         val pageCover = when {
             immersive -> com.music.spotui.ui.immersive.Immersive.Page
-            playful -> com.music.spotui.ui.playful.Playful.Cream
+            kinetic -> com.music.spotui.ui.kinetic.Kinetic.Bg
             else -> AppBackground
         }
         val coverAlpha by androidx.compose.animation.core.animateFloatAsState(
-            targetValue = if (!playful && com.music.spotui.data.preferences.WallpaperPref.active && settled.value) 0f else 1f,
+            targetValue = if (!kinetic && com.music.spotui.data.preferences.WallpaperPref.active && settled.value) 0f else 1f,
             animationSpec = androidx.compose.animation.core.tween(180),
             label = "wallpaperCover",
         )
@@ -584,7 +573,7 @@ val LocalPageSettled = androidx.compose.runtime.staticCompositionLocalOf<android
 internal fun isImmersive(): Boolean =
     com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.IMMERSIVE
 
-/** The Playful Neo-Brutalist look is on (Settings > Display, or the onboarding's look step). */
+/** The Kinetic 3D interactive spatial look is on (Settings > Display, or the onboarding's look step). */
 @Composable
-internal fun isPlayful(): Boolean =
-    com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.PLAYFUL
+internal fun isKinetic(): Boolean =
+    com.music.spotui.ui.look.LocalLook.current == com.music.spotui.data.preferences.Look.KINETIC

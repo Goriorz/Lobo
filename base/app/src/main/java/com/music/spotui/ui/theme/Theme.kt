@@ -7,7 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import com.music.spotui.data.preferences.Look
 import com.music.spotui.data.preferences.LookPref
-import com.music.spotui.ui.playful.Playful
+import com.music.spotui.ui.kinetic.Kinetic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,40 +59,77 @@ private fun spotifyColorScheme(accent: Color) = darkColorScheme(
     scrim = Color.Black,
 )
 
-private fun playfulColorScheme() = lightColorScheme(
-    primary = Playful.Coral,
-    onPrimary = Color.White,
-    primaryContainer = Playful.Lime,
-    onPrimaryContainer = Playful.Ink,
-    secondary = Playful.SunYellow,
-    onSecondary = Playful.Ink,
-    secondaryContainer = Playful.SunYellow,
-    onSecondaryContainer = Playful.Ink,
-    tertiary = Playful.Sky,
-    onTertiary = Playful.Ink,
-    background = Playful.Cream,
-    onBackground = Playful.Ink,
-    surface = Playful.Card,
-    onSurface = Playful.Ink,
-    surfaceVariant = Color(0xFFFFF1D6),
-    onSurfaceVariant = Playful.MutedInk,
-    surfaceTint = Color.Transparent,
-    surfaceDim = Color(0xFFF6EBD5),
-    surfaceBright = Playful.Card,
-    surfaceContainerLowest = Playful.Card,
-    surfaceContainerLow = Playful.Cream,
-    surfaceContainer = Playful.Card,
-    surfaceContainerHigh = Color(0xFFFFF9EE),
-    surfaceContainerHighest = Color(0xFFF6EBD5),
-    inverseSurface = Playful.Ink,
-    inverseOnSurface = Color.White,
-    inversePrimary = Playful.Lime,
-    outline = Playful.Ink,
-    outlineVariant = Color(0xFFE0D2B8),
-    error = Playful.Coral,
-    onError = Color.White,
-    scrim = Playful.Ink,
-)
+private fun kineticColorScheme(accent: Color): ColorScheme = if (Kinetic.isLight) {
+    lightColorScheme(
+        primary = accent,
+        onPrimary = Color.Black,
+        primaryContainer = Color(0xFF111114),
+        onPrimaryContainer = Color.White,
+        secondary = Color(0xFF111114),
+        onSecondary = Color.White,
+        secondaryContainer = Color(0xFFE2E2E7),
+        onSecondaryContainer = Color(0xFF111114),
+        tertiary = accent,
+        onTertiary = Color.Black,
+        background = Kinetic.Bg,
+        onBackground = Kinetic.Ink,
+        surface = Kinetic.Surface,
+        onSurface = Kinetic.Ink,
+        surfaceVariant = Kinetic.SurfaceRaised,
+        onSurfaceVariant = Kinetic.Muted,
+        surfaceTint = Color.Transparent,
+        surfaceDim = Color(0xFFDCDCE2),
+        surfaceBright = Color.White,
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Kinetic.Bg,
+        surfaceContainer = Color.White,
+        surfaceContainerHigh = Kinetic.SurfaceRaised,
+        surfaceContainerHighest = Color(0xFFE2E2E7),
+        inverseSurface = Kinetic.Ink,
+        inverseOnSurface = Color.White,
+        inversePrimary = accent,
+        outline = Kinetic.StrongBorder,
+        outlineVariant = Kinetic.Hairline,
+        error = Color(0xFFE11D48),
+        onError = Color.White,
+        scrim = Color.Black,
+    )
+} else {
+    darkColorScheme(
+        primary = accent,
+        onPrimary = Color.Black,
+        primaryContainer = Color(0xFF1D1D24),
+        onPrimaryContainer = Color.White,
+        secondary = Color.White,
+        onSecondary = Color.Black,
+        secondaryContainer = Color(0xFF1A1A20),
+        onSecondaryContainer = Color.White,
+        tertiary = accent,
+        onTertiary = Color.Black,
+        background = Kinetic.Bg,
+        onBackground = Kinetic.Ink,
+        surface = Kinetic.Surface,
+        onSurface = Kinetic.Ink,
+        surfaceVariant = Kinetic.SurfaceRaised,
+        onSurfaceVariant = Kinetic.Muted,
+        surfaceTint = Color.Transparent,
+        surfaceDim = Color.Black,
+        surfaceBright = Color(0xFF1F1F27),
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color(0xFF0A0A0E),
+        surfaceContainer = Kinetic.Surface,
+        surfaceContainerHigh = Kinetic.SurfaceRaised,
+        surfaceContainerHighest = Color(0xFF262630),
+        inverseSurface = Color.White,
+        inverseOnSurface = Color.Black,
+        inversePrimary = accent,
+        outline = Kinetic.StrongBorder,
+        outlineVariant = Kinetic.Hairline,
+        error = Color(0xFFFF3D6E),
+        onError = Color.Black,
+        scrim = Color.Black,
+    )
+}
 
 @Composable
 fun SpotuiTheme(
@@ -106,8 +143,9 @@ fun SpotuiTheme(
     // A new wallpaper recreates the activity: its accent is read again (Material You, see DynamicColorPref).
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     androidx.compose.runtime.remember(configuration) { com.music.spotui.data.preferences.DynamicColorPref.refresh() }
-    val playful = LookPref.look == Look.PLAYFUL
-    val visualScheme: ColorScheme = if (playful) playfulColorScheme() else spotifyColorScheme(AppAccent)
+    val kinetic = LookPref.look == Look.KINETIC
+    val lightBars = kinetic && Kinetic.isLight
+    val visualScheme: ColorScheme = if (kinetic) kineticColorScheme(AppAccent) else spotifyColorScheme(AppAccent)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -128,15 +166,15 @@ fun SpotuiTheme(
                 window.attributes = attrs.apply { preferredRefreshRate = policy.displayRefreshCap; preferredDisplayModeId = modeId }
             }
             window.statusBarColor = Color.Transparent.toArgb()
-            // Dark status/nav icons on bright Playful Cream/Yellow canvas, white icons on dark looks.
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = playful
+            // Dark status/nav icons on Kinetic Studio Light canvas, white icons on Dark Obsidian / Immersive / Classic.
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightBars
             // B19: the navigation bar was left to the system — a white band under the always-dark
             // UI (reported in the modal sheets, where the bar was opaque) with dark icons on it.
             window.navigationBarColor = Color.Transparent.toArgb()
             // Without this Android lays its own translucent scrim on a transparent bar (API 29+),
             // which showed as a differently coloured strip under the full-screen Canvas.
             window.isNavigationBarContrastEnforced = false
-            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = playful
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = lightBars
             // Behind the first frame and under overscroll: the palette's page colour.
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(AppBackground.toArgb()))
         }

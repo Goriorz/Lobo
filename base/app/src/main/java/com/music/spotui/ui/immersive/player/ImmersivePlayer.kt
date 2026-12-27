@@ -138,6 +138,7 @@ import com.bumptech.glide.integration.compose.placeholder
 import com.music.spotui.ui.components.DevicesSheet
 import com.music.spotui.ui.immersive.sheets.ImmersiveSongOptionsSheet
 import com.music.spotui.ui.immersive.Immersive
+import com.music.spotui.ui.immersive.immersiveRgbDotWave
 import com.music.spotui.ui.immersive.lyrics.ImmersiveLyricsPanel
 import com.music.spotui.ui.immersive.lyrics.ImmersiveQueuePanel
 import com.music.spotui.ui.look.LocalSpatialParallax
@@ -805,17 +806,17 @@ fun ImmersivePlayer(
                                 val corner = 8.dp * (1f - coverSize * (1f - p()))
                                 shape = RoundedCornerShape(corner)
                                 clip = true
-                                if (spatial.active && coverDepth > 0.02f) {
-                                    val mult = if (heroMode) 0.45f else 1f
-                                    translationX = spatial.x * 16.dp.toPx() * coverDepth * mult
-                                    translationY = spatial.y * 13.dp.toPx() * coverDepth * mult
-                                    rotationY = spatial.x * 12.5f * coverDepth * mult
-                                    rotationX = -spatial.y * 10.5f * coverDepth * mult
-                                    cameraDistance = 11.5f * this.density
-                                    val zScale = 1f + spatial.z * 0.07f * coverDepth * mult
-                                    scaleX = zScale
-                                    scaleY = zScale
-                                }
+                                    if (spatial.active && coverDepth > 0.02f) {
+                                        val mult = if (heroMode) 0.45f else 1f
+                                        translationX = spatial.x * 19.dp.toPx() * coverDepth * mult
+                                        translationY = spatial.y * 15.dp.toPx() * coverDepth * mult
+                                        rotationY = spatial.x * 14.5f * coverDepth * mult
+                                        rotationX = -spatial.y * 12.0f * coverDepth * mult
+                                        cameraDistance = 10.5f * this.density
+                                        val zScale = 1f + spatial.z * 0.09f * coverDepth * mult
+                                        scaleX = zScale
+                                        scaleY = zScale
+                                    }
                                 compositingStrategy = if (heroMode && p() < 0.995f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                             }
                             .drawWithContent {
@@ -890,6 +891,11 @@ fun ImmersivePlayer(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .spatialSpecularSheen(intensity = if (heroMode) 0.12f else 0.22f, enabled = spatial.active && coverDepth > 0.05f)
+                                .immersiveRgbDotWave(
+                                    triggerKey = "${state.title}|${state.playing}|$panel",
+                                    cornerRadius = 12.dp,
+                                    intensity = 0.95f,
+                                )
                                 .graphicsLayer {
                                     val opened = canvasOpen.value * (1f - p())
                                     val beat = 1f + MIX_BEAT_GROW * (state.mixPulse?.level() ?: 0f) * (1f - p())
@@ -1107,11 +1113,11 @@ private fun PlayerBackdrop(
             .fillMaxSize()
             .graphicsLayer {
                 if (spatial.active) {
-                    val s = 1.16f + spatial.z * 0.05f
+                    val s = 1.24f + spatial.z * 0.07f
                     scaleX = s
                     scaleY = s
-                    translationX = -spatial.x * 28.dp.toPx()
-                    translationY = -spatial.y * 24.dp.toPx()
+                    translationX = -spatial.x * 38.dp.toPx()
+                    translationY = -spatial.y * 32.dp.toPx()
                 }
             },
     ) {
@@ -1129,12 +1135,12 @@ private fun PlayerBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val s = 1.42f + spatial.z * 0.07f
+                    val s = 1.50f + spatial.z * 0.09f
                     scaleX = s
                     scaleY = -s
                     if (spatial.active) {
-                        translationX = -spatial.x * 44.dp.toPx()
-                        translationY = -spatial.y * 38.dp.toPx()
+                        translationX = -spatial.x * 58.dp.toPx()
+                        translationY = -spatial.y * 48.dp.toPx()
                     }
                     alpha = 0.44f
                 },

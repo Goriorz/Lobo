@@ -68,6 +68,19 @@ object EqualizerPref {
     /** Bit-Perfect USB DAC Output (Android 14+): bypasses Android mixer & in-app DSP on USB DACs. */
     var bitPerfectUsb by mutableStateOf(p.getBoolean("bit_perfect_usb", false))
         private set
+    /** Dolby Atmos 3D Spatial Audio (binaural virtualizer + Android Spatializer). */
+    var dolbyAtmos by mutableStateOf(p.getBoolean("dolby_atmos", false))
+        private set
+    var dolbyAtmosMode by mutableStateOf(
+        runCatching { com.music.spotui.di.DolbyAtmosMode.valueOf(p.getString("dolby_atmos_mode", null) ?: "MUSIC") }
+            .getOrDefault(com.music.spotui.di.DolbyAtmosMode.MUSIC),
+    )
+        private set
+    var dolbyAtmosDepth by mutableStateOf(
+        p.getFloat("dolby_atmos_depth", com.music.spotui.di.DolbyAtmos.DEFAULT_DEPTH)
+            .coerceIn(com.music.spotui.di.DolbyAtmos.MIN_DEPTH, com.music.spotui.di.DolbyAtmos.MAX_DEPTH),
+    )
+        private set
 
     /** The gains shown and heard: the preset's, or the user's own. */
     val gains: FloatArray get() = if (preset == EqPreset.CUSTOM) customGains else preset.gains
@@ -157,15 +170,38 @@ object EqualizerPref {
         push()
     }
 
+    /** Enables or disables Dolby Atmos Spatial Audio + hardware Spatializer attributes. */
+    fun setDolbyAtmos(c: Context, on: Boolean) {
+        dolbyAtmos = on
+        prefs(c).edit().putBoolean("dolby_atmos", on).apply()
+        push()
+        com.music.spotui.di.LocalPlayer.refreshAudioFocus()
+    }
+
+    fun setDolbyAtmosMode(c: Context, mode: com.music.spotui.di.DolbyAtmosMode) {
+        dolbyAtmosMode = mode
+        prefs(c).edit().putString("dolby_atmos_mode", mode.name).apply()
+        push()
+    }
+
+    fun setDolbyAtmosDepth(c: Context, depth: Float, save: Boolean = true) {
+        dolbyAtmosDepth = depth.coerceIn(com.music.spotui.di.DolbyAtmos.MIN_DEPTH, com.music.spotui.di.DolbyAtmos.MAX_DEPTH)
+        push()
+        if (save) prefs(c).edit().putFloat("dolby_atmos_depth", dolbyAtmosDepth).apply()
+    }
+
     /** Re-evaluates active DSP processors (called when a USB DAC attaches/detaches). */
     internal fun refreshDsp() = push()
 
-    /** Hands the curve, width, and karaoke vocal cut to the players' audio stages (read on their audio threads). */
+    /** Hands the curve, width, Dolby Atmos, and karaoke vocal cut to the players' audio stages (read on their audio threads). */
     private fun push() {
         val bypass = com.music.spotui.di.BitPerfectUsbAudio.isBypassingDsp
         Equalizer.current = if (enabled && !bypass) EqTuning(gains, preamp) else null
         Spatial.current = if (spatial && !bypass) spatialWidth else null
         com.music.spotui.di.Karaoke.level = if (bypass) 0f else vocalReduction
+        com.music.spotui.di.DolbyAtmos.enabled = dolbyAtmos && !bypass
+        com.music.spotui.di.DolbyAtmos.mode = dolbyAtmosMode
+        com.music.spotui.di.DolbyAtmos.depth = dolbyAtmosDepth
         // The audio offload is allowed only with all stages idle and Bit-Perfect USB off.
         com.music.spotui.di.LocalPlayer.applyOffload()
     }

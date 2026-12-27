@@ -228,8 +228,10 @@ internal object NerdStats {
             }
         }
         val bp = com.music.spotui.di.BitPerfectUsbAudio.status
+        val atmosOn = !bp.active && com.music.spotui.data.preferences.EqualizerPref.dolbyAtmos
         val dspActive = !bp.active && (com.music.spotui.data.preferences.EqualizerPref.enabled ||
             com.music.spotui.data.preferences.EqualizerPref.spatial ||
+            atmosOn ||
             com.music.spotui.data.preferences.EqualizerPref.vocalReduction > 0.01f ||
             com.music.spotui.data.preferences.EqualizerPref.speed != 1f ||
             com.music.spotui.data.preferences.EqualizerPref.skipSilence ||
@@ -237,6 +239,7 @@ internal object NerdStats {
             AutoMix.on)
         rows += c.getString(R.string.nerd_bit_perfect) to when {
             bp.active -> "Bit-Perfect USB Active (${khz(bp.sampleRateHz)} · ${bp.bitDepth}-bit)"
+            atmosOn -> "Dolby Atmos (${com.music.spotui.data.preferences.EqualizerPref.dolbyAtmosMode.label})"
             dspActive -> c.getString(R.string.nerd_bit_perfect_dsp)
             directSupported && route.kind == AudioRoute.Kind.USB_DAC -> c.getString(R.string.nerd_bit_perfect_direct)
             else -> c.getString(R.string.nerd_bit_perfect_mixer)

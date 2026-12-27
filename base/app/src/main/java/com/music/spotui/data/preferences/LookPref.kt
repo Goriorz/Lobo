@@ -9,12 +9,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** The three looks: [CLASSIC], [IMMERSIVE], and [PLAYFUL] (neo-brutalist liquid pop UI). */
+/** The three looks: [CLASSIC], [IMMERSIVE] (Liquid Glass + RGB Optical), and [KINETIC] (Lobo Kinetic 3D). */
 enum class Look {
-    CLASSIC, IMMERSIVE, PLAYFUL;
+    CLASSIC, IMMERSIVE, KINETIC;
 
     companion object {
-        fun of(name: String?): Look = entries.firstOrNull { it.name == name } ?: CLASSIC
+        fun of(name: String?): Look = when (name) {
+            "PLAYFUL" -> KINETIC // Seamless upgrade for existing users who had Playful selected
+            else -> entries.firstOrNull { it.name == name } ?: CLASSIC
+        }
     }
 }
 

@@ -175,7 +175,7 @@ fun LookDemo(look: Look, clock: DemoClock, still: Boolean = false) {
     when (look) {
         Look.CLASSIC -> ClassicDemo(clock)
         Look.IMMERSIVE -> ImmersiveDemo(clock, still)
-        Look.PLAYFUL -> PlayfulDemo(clock)
+        Look.KINETIC -> KineticDemo(clock)
     }
 }
 
@@ -757,155 +757,184 @@ private fun ImmersiveLyrics(clock: DemoClock, phases: DemoPhases, modifier: Modi
     }
 }
 
-// ---------------------------------------------------------------- Playful: Neo-Brutalist Pop-Arcade
+// ---------------------------------------------------------------- Kinetic: Interactive 3D Corridor & DISC™ Studio
 
 @Composable
-private fun PlayfulDemo(clock: DemoClock) {
+private fun KineticDemo(clock: DemoClock) {
     val phases = rememberPhases(clock)
     val open by phases.open
     val playing by phases.playing
+    val progress by phases.progress
     val mini = CoverRect(24f, 616f, 42f)
     val big = CoverRect(48f, 128f, 264f)
-    val ink = com.music.spotui.ui.playful.Playful.Ink
-    val cream = com.music.spotui.ui.playful.Playful.Cream
-    val yellow = com.music.spotui.ui.playful.Playful.SunYellow
-    val lime = com.music.spotui.ui.playful.Playful.Lime
-    val coral = com.music.spotui.ui.playful.Playful.Coral
-    val sky = com.music.spotui.ui.playful.Playful.Sky
-    val pink = com.music.spotui.ui.playful.Playful.Pink
+    val bg = Color(0xFF050507)
+    val surface = Color(0xFF111115)
+    val border = Color.White.copy(alpha = 0.22f)
+    val ink = Color(0xFFF6F6F8)
+    val muted = Color(0xFF9494A0)
+    val accent = Color(0xFF1EFF9C)
 
-    Box(Modifier.fillMaxSize().background(cream)) {
-        // Playful Home preview
-        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 46.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Box(Modifier.fillMaxSize().background(bg)) {
+        // 1-point perspective 3D hollow corridor wireframe backdrop
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val vx = w * 0.5f
+            val vy = h * 0.42f
+            val gridColor = Color.White.copy(alpha = 0.14f)
+            // Corner perspective rays
+            drawLine(gridColor, Offset(0f, 0f), Offset(vx, vy), strokeWidth = 1f)
+            drawLine(gridColor, Offset(w, 0f), Offset(vx, vy), strokeWidth = 1f)
+            drawLine(gridColor, Offset(0f, h), Offset(vx, vy), strokeWidth = 1f)
+            drawLine(gridColor, Offset(w, h), Offset(vx, vy), strokeWidth = 1f)
+            // Nested depth tunnel rectangles
+            for (d in 1..4) {
+                val f = d / 5f
+                val left = vx * f
+                val top = vy * f
+                val right = w - (w - vx) * f
+                val bottom = h - (h - vy) * f
+                drawRect(
+                    color = gridColor.copy(alpha = 0.10f + 0.04f * d),
+                    topLeft = Offset(left, top),
+                    size = Size(right - left, bottom - top),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
+                )
+            }
+        }
+
+        // Kinetic Home preview
+        Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 46.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text("LOBO", color = ink, fontSize = 24.sp, fontWeight = FontWeight.Black, fontFamily = AppSans)
-                Box(Modifier.background(lime, RoundedCornerShape(50)).border(2.dp, ink, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Text("PLAYFUL", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = AppSans)
+                Text("LOBO", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Black, fontFamily = AppSans, letterSpacing = 2.sp)
+                Box(Modifier.background(surface, RoundedCornerShape(50)).border(1.dp, border, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text("KINETIC 3D", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                 }
             }
-            val colors = listOf(pink, yellow, sky, lime)
+            Text("01 / CORRIDOR FEED", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 1.2.sp)
+            // 3D fanned horizontal wave cards
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                for (i in 0 until 2) {
+                    val rot = if (i == 0) 8f else -8f
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .graphicsLayer {
+                                rotationY = rot
+                                cameraDistance = 12f * this.density
+                            }
+                            .background(surface, RoundedCornerShape(14.dp))
+                            .border(1.dp, border, RoundedCornerShape(14.dp))
+                            .padding(8.dp),
+                    ) {
+                        DemoTile(i + 2, Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(10.dp)))
+                        Spacer(Modifier.height(6.dp))
+                        Text(DemoShelf[(i + 3) % DemoShelf.size], color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = AppSans, maxLines = 1)
+                    }
+                }
+            }
+            Text("02 / QUICK ROTATION", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 1.2.sp)
             for (r in 0 until 2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (c in 0 until 2) {
                         val idx = r * 2 + c
                         Row(
-                            Modifier.weight(1f).height(54.dp)
-                                .background(colors[idx], RoundedCornerShape(14.dp))
-                                .border(2.dp, ink, RoundedCornerShape(14.dp))
+                            Modifier.weight(1f).height(50.dp)
+                                .background(surface, RoundedCornerShape(12.dp))
+                                .border(1.dp, border, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            DemoTile(idx, Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).border(1.5.dp, ink, RoundedCornerShape(8.dp)))
-                            Spacer(Modifier.width(6.dp))
-                            Text(DemoShelf[idx], color = ink, fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = AppSans, maxLines = 2)
+                            DemoTile(idx, Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)))
+                            Spacer(Modifier.width(8.dp))
+                            Text(DemoShelf[idx], color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = AppSans, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.look_demo_section), color = ink, fontSize = 19.sp, fontWeight = FontWeight.Black, fontFamily = AppSans)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (i in 0 until 2) {
-                    Column(
-                        Modifier.width(146.dp)
-                            .background(Color.White, RoundedCornerShape(16.dp))
-                            .border(2.dp, ink, RoundedCornerShape(16.dp))
-                            .padding(8.dp),
-                    ) {
-                        DemoTile(i + 3, Modifier.size(126.dp).clip(RoundedCornerShape(10.dp)).border(2.dp, ink, RoundedCornerShape(10.dp)))
-                        Spacer(Modifier.height(6.dp))
-                        Text(DemoShelf[(i + 4) % DemoShelf.size], color = ink, fontSize = 12.sp, fontWeight = FontWeight.Black, fontFamily = AppSans, maxLines = 1)
-                    }
-                }
-            }
         }
 
-        // Playful yellow mini player
+        // Kinetic floating capsule MiniPlayer
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 86.dp)
+            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 86.dp)
                 .fillMaxWidth().height(56.dp)
-                .background(yellow, RoundedCornerShape(18.dp))
-                .border(2.5.dp, ink, RoundedCornerShape(18.dp))
-                .padding(start = 58.dp, end = 12.dp),
+                .background(Color(0xE8111116), RoundedCornerShape(28.dp))
+                .border(1.dp, border, RoundedCornerShape(28.dp))
+                .padding(start = 58.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(DemoSong.TITLE, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Black, fontFamily = AppSans, maxLines = 1)
-                Text(DemoSong.ARTIST, color = ink.copy(alpha = 0.75f), fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = AppSans, maxLines = 1)
+                Text(DemoSong.TITLE, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = AppSans, maxLines = 1)
+                Text(DemoSong.ARTIST, color = muted, fontSize = 11.sp, fontFamily = AppSans, maxLines = 1)
             }
-            Box(Modifier.size(34.dp).background(lime, RoundedCornerShape(10.dp)).border(2.dp, ink, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                PlayGlyph(playing, 20.dp, ink)
+            Box(Modifier.size(34.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+                PlayGlyph(playing, 20.dp, Color.Black)
             }
         }
 
-        // Playful liquid dock
+        // Kinetic 3-tab floating capsule dock (Home · Search · Library)
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 18.dp)
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 18.dp)
                 .fillMaxWidth().height(54.dp)
-                .background(Color.White, RoundedCornerShape(22.dp))
-                .border(2.5.dp, ink, RoundedCornerShape(22.dp))
+                .background(Color(0xE8111116), CircleShape)
+                .border(1.dp, border, CircleShape)
                 .padding(5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            Box(Modifier.background(yellow, RoundedCornerShape(16.dp)).border(2.dp, ink, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Glyph(Icons.Rounded.Home, 20.dp, ink)
+            Box(Modifier.background(ink, CircleShape).padding(horizontal = 18.dp, vertical = 9.dp)) {
+                Glyph(Icons.Rounded.Home, 20.dp, bg)
             }
-            Glyph(Icons.Rounded.Search, 20.dp, ink.copy(alpha = 0.5f))
-            Glyph(Icons.Rounded.LibraryMusic, 20.dp, ink.copy(alpha = 0.5f))
+            Glyph(Icons.Rounded.Search, 20.dp, muted)
+            Glyph(Icons.Rounded.LibraryMusic, 20.dp, muted)
         }
 
-        // Playful full player slide-up
+        // Kinetic DISC™ Full Player morph
         if (open > 0f) {
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer { translationY = (1f - open) * size.height }
-                    .background(yellow),
+                    .graphicsLayer {
+                        translationY = (1f - open) * size.height * 0.35f
+                        alpha = open
+                    }
+                    .background(bg),
             ) {
-                // Tilted back card peek
-                Box(
-                    Modifier.align(Alignment.TopCenter).padding(top = 128.dp)
-                        .size(260.dp)
-                        .graphicsLayer { rotationZ = -6f }
-                        .background(lime, RoundedCornerShape(22.dp))
-                        .border(2.5.dp, ink, RoundedCornerShape(22.dp)),
-                )
                 Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 26.dp, vertical = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text(DemoSong.TITLE, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Black, fontFamily = AppSans)
-                    Text(DemoSong.ARTIST, color = ink.copy(alpha = 0.8f), fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = AppSans)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(46.dp).background(Color.White, RoundedCornerShape(14.dp)).border(2.5.dp, ink, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                            Glyph(Icons.Rounded.FastRewind, 24.dp, ink)
-                        }
-                        Box(Modifier.size(62.dp).background(lime, RoundedCornerShape(18.dp)).border(2.5.dp, ink, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-                            PlayGlyph(playing, 34.dp, ink)
-                        }
-                        Box(Modifier.size(46.dp).background(Color.White, RoundedCornerShape(14.dp)).border(2.5.dp, ink, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                            Glyph(Icons.Rounded.FastForward, 24.dp, ink)
+                    Text(DemoSong.TITLE, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = AppSans)
+                    Text(DemoSong.ARTIST, color = muted, fontSize = 14.sp, fontFamily = AppSans)
+                    // Dot-matrix waveform preview
+                    Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+                        val cols = 28
+                        val step = size.width / cols
+                        val cy = size.height / 2f
+                        for (c in 0 until cols) {
+                            val frac = c.toFloat() / cols
+                            val barH = (0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin(c * 0.72))).toFloat() * (size.height * 0.45f)
+                            val colColor = if (frac <= progress) accent else Color.White.copy(alpha = 0.22f)
+                            drawLine(colColor, Offset(c * step + step * 0.5f, cy - barH), Offset(c * step + step * 0.5f, cy + barH), strokeWidth = 2.5f)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).background(coral, RoundedCornerShape(50)).border(2.dp, ink, RoundedCornerShape(50)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("CRT ON", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = AppSans)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        Glyph(Icons.Rounded.FastRewind, 32.dp, ink)
+                        Box(Modifier.size(60.dp).background(ink, CircleShape), contentAlignment = Alignment.Center) {
+                            PlayGlyph(playing, 32.dp, bg)
                         }
-                        Box(Modifier.weight(1f).background(sky, RoundedCornerShape(50)).border(2.dp, ink, RoundedCornerShape(50)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("SHAKE", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = AppSans)
+                        Glyph(Icons.Rounded.FastForward, 32.dp, ink)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f).background(surface, RoundedCornerShape(50)).border(1.dp, border, RoundedCornerShape(50)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text("ATMOS 3D", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        }
+                        Box(Modifier.weight(1f).background(surface, RoundedCornerShape(50)).border(1.dp, border, RoundedCornerShape(50)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text("EYE 3D", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
             }
         }
-        FlyingCover({ lerp(mini, big, open) }, base = 264f, radius = 20.dp, shadow = true)
-        // Subtle CRT scanlines preview on top!
-        Canvas(Modifier.fillMaxSize()) {
-            var y = 0f
-            while (y < size.height) {
-                drawRect(Color.Black.copy(alpha = 0.08f), topLeft = Offset(0f, y), size = Size(size.width, 1.5f))
-                y += 5f
-            }
-        }
+        FlyingCover({ lerp(mini, big, open) }, base = 264f, radius = 14.dp, shadow = true)
     }
 }

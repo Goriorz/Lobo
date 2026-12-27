@@ -230,6 +230,15 @@ private fun SettingsRoot(navController: NavController, open: (SettingsPage) -> U
                 )
             }
             row {
+                ImmersiveGroupRow(
+                    stringResource(R.string.band_tab_title),
+                    detail = stringResource(R.string.band_subtitle),
+                    icon = Icons.Rounded.GraphicEq,
+                    chevron = true,
+                    onClick = { navController.navigate(Routes.Band.route) { launchSingleTop = true } },
+                )
+            }
+            row {
                 ImmersiveGroupRow(stringResource(R.string.settings_sources_tab), icon = Icons.Rounded.Extension, chevron = true,
                     detail = audioLine ?: stringResource(R.string.settings_sources_detail), onClick = { open(SettingsPage.Sources) })
             }
@@ -1084,7 +1093,7 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                     value = stringResource(when (look) {
                         com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic
                         com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive
-                        com.music.spotui.data.preferences.Look.PLAYFUL -> R.string.look_playful
+                        com.music.spotui.data.preferences.Look.KINETIC -> R.string.look_kinetic
                     }),
                     chevron = true, onClick = { open(SettingsPage.Look) },
                 )
@@ -1153,17 +1162,25 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                     )
                 }
                 row {
+                    ImmersiveSwitchRow(
+                        "Optical RGB Dot-Matrix Wave",
+                        checked = com.music.spotui.ui.look.SpatialParallaxPref.opticalRgbWave,
+                        onChecked = { com.music.spotui.ui.look.SpatialParallaxPref.setOpticalRgbWave(ctx, it) },
+                        detail = "Sweeping RGB optical halftone refraction and subtle chromatic dispersion on track, play, and panel transitions.",
+                    )
+                }
+                row {
                     val faceOn = com.music.spotui.ui.look.SpatialParallaxPref.faceTracking
                     val faceLocked = com.music.spotui.ui.look.SpatialParallaxPref.faceLocked
                     ImmersiveSwitchRow(
-                        "Face Tracker 3D Parallax",
+                        "3D Eye & Face Tracker",
                         checked = faceOn,
                         onChecked = { want ->
                             if (want) com.music.spotui.ui.look.SpatialParallaxPref.setImmersiveParallax(ctx, true)
                             onFaceToggle(want)
                         },
-                        detail = if (faceLocked) "Front camera locked onto your face — real 3D window depth active!"
-                        else "Uses the front camera hardware face detector for real head-tracked 3D depth (stops automatically in background).",
+                        detail = if (faceLocked) "Zero-lag Eye + 200Hz Gyroscope locked — real hollow-window 3D depth active!"
+                        else "Ultra-low-latency hardware eye/face tracking + 200Hz gyro fusion for true hollow-screen 3D depth.",
                     )
                 }
                 if (com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax) row {
@@ -1173,7 +1190,7 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                         androidx.compose.material3.Slider(
                             value = strength,
                             onValueChange = { com.music.spotui.ui.look.SpatialParallaxPref.setDepthStrength(ctx, it) },
-                            valueRange = 0.5f..2.0f,
+                            valueRange = 0.5f..2.4f,
                             colors = androidx.compose.material3.SliderDefaults.colors(
                                 thumbColor = Immersive.Accent, activeTrackColor = Immersive.Accent,
                             ),
@@ -1334,12 +1351,12 @@ private fun LookPage(back: () -> Unit) {
                 val titleRes = when (l) {
                     com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic
                     com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive
-                    com.music.spotui.data.preferences.Look.PLAYFUL -> R.string.look_playful
+                    com.music.spotui.data.preferences.Look.KINETIC -> R.string.look_kinetic
                 }
                 val detailRes = when (l) {
                     com.music.spotui.data.preferences.Look.CLASSIC -> R.string.look_classic_detail
                     com.music.spotui.data.preferences.Look.IMMERSIVE -> R.string.look_immersive_detail
-                    com.music.spotui.data.preferences.Look.PLAYFUL -> R.string.look_playful_detail
+                    com.music.spotui.data.preferences.Look.KINETIC -> R.string.look_kinetic_detail
                 }
                 row {
                     ImmersiveChoiceRow(

@@ -101,7 +101,7 @@ private val SheetColor: androidx.compose.ui.graphics.Color get() = tone(0xFF2828
  * sheet (an opaque row there is a dark stripe across the glass).
  */
 private val RowGround: androidx.compose.ui.graphics.Color
-    @Composable get() = if (isImmersive() || com.music.spotui.ui.navigation.isPlayful()) androidx.compose.ui.graphics.Color.Transparent else SheetColor
+    @Composable get() = if (isImmersive() || com.music.spotui.ui.navigation.isKinetic()) androidx.compose.ui.graphics.Color.Transparent else SheetColor
 
 /**
  * Name of the output playing now: the Connect device, else the headphones this phone

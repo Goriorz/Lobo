@@ -6,13 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.music.spotui.ui.immersive.sheets.ImmersiveAlertDialog
+import com.music.spotui.ui.kinetic.Kinetic
 import com.music.spotui.ui.navigation.isImmersive
-import com.music.spotui.ui.navigation.isPlayful
-import com.music.spotui.ui.playful.Playful
+import com.music.spotui.ui.navigation.isKinetic
 
 /**
- * The alert of the screens shared by all looks: Material's [AlertDialog] on [containerColor] in
- * Classic, a glass dialog in Immersive, and a Neo-Brutalist Cream dialog in Playful.
+ * The alert shared across all looks: Material [AlertDialog] in Classic, Liquid Glass dialog in
+ * Immersive, and Dark Obsidian / Studio Light dialog in Kinetic 3D.
  */
 @Composable
 fun LookAlertDialog(
@@ -26,18 +26,18 @@ fun LookAlertDialog(
 ) {
     when {
         isImmersive() -> ImmersiveAlertDialog(onDismissRequest, confirmButton, dismissButton, icon, title, text)
-        isPlayful() -> AlertDialog(
+        isKinetic() -> AlertDialog(
             onDismissRequest = onDismissRequest,
             confirmButton = confirmButton,
             dismissButton = dismissButton,
             icon = icon,
             title = title,
             text = text,
-            shape = RoundedCornerShape(24.dp),
-            containerColor = Playful.Cream,
-            titleContentColor = Playful.Ink,
-            textContentColor = Playful.MutedInk,
-            iconContentColor = Playful.Coral,
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Kinetic.Surface,
+            titleContentColor = Kinetic.Ink,
+            textContentColor = Kinetic.Muted,
+            iconContentColor = Kinetic.Accent,
         )
         else -> AlertDialog(
             onDismissRequest = onDismissRequest,

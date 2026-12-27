@@ -117,6 +117,49 @@ fun ImmersiveEqualizerScreen(navController: NavController) {
                     onChecked = { pref.setSkipSilence(ctx, it) }, detail = stringResource(R.string.equalizer_skip_silence_detail))
             }
         }
+        val atmosHw = androidx.compose.runtime.remember { com.music.spotui.di.DolbyAtmos.inspectHardware(ctx) }
+        val atmosFooter = when {
+            pref.dolbyAtmos && atmosHw.active -> "${pref.dolbyAtmosMode.detail} · Android Spatializer engaged."
+            pref.dolbyAtmos -> pref.dolbyAtmosMode.detail
+            else -> "3D Atmos surround soundstage with Haas early reflections, height air shelf & warm sub-bass."
+        }
+        immersiveGroup("atmos", header = "Dolby Atmos Spatial Audio", footer = atmosFooter) {
+            row {
+                ImmersiveSwitchRow(
+                    "Dolby Atmos",
+                    checked = pref.dolbyAtmos,
+                    onChecked = { pref.setDolbyAtmos(ctx, it) },
+                    detail = if (atmosHw.available) "Binaural 3D DSP + Hardware Spatializer" else "Binaural 3D Soundstage DSP",
+                )
+            }
+            if (pref.dolbyAtmos) {
+                row {
+                    val modes = com.music.spotui.di.DolbyAtmosMode.entries
+                    ImmersiveSegmentedControl(
+                        options = modes.map { it.label },
+                        selectedIndex = modes.indexOf(pref.dolbyAtmosMode).coerceAtLeast(0),
+                        onSelect = { pref.setDolbyAtmosMode(ctx, modes[it]) },
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+                row {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp)) {
+                        Text("Depth", style = Immersive.Body, modifier = Modifier.width(52.dp))
+                        val minD = com.music.spotui.di.DolbyAtmos.MIN_DEPTH
+                        val maxD = com.music.spotui.di.DolbyAtmos.MAX_DEPTH
+                        ThinSlider(
+                            value = ((pref.dolbyAtmosDepth - minD) / (maxD - minD)).coerceIn(0f, 1f),
+                            onValueChange = { pref.setDolbyAtmosDepth(ctx, minD + it * (maxD - minD), save = false) },
+                            onValueChangeFinished = { pref.setDolbyAtmosDepth(ctx, pref.dolbyAtmosDepth, save = true) },
+                            modifier = Modifier.weight(1f),
+                            activeColor = Immersive.Accent,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("${(pref.dolbyAtmosDepth * 100).toInt()}%", style = Immersive.Caption, modifier = Modifier.width(48.dp), textAlign = TextAlign.End)
+                    }
+                }
+            }
+        }
         immersiveGroup("karaoke", header = "Karaoke Vocal Reducer", footer = "Attenuates center-panned lead vocals live while keeping bass, drums, and stereo instruments punchy.") {
             row {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp)) {

@@ -174,17 +174,13 @@ fun MainBottomNavigation(navController: NavHostController) {
     )
 }
 
-// Friend activity opens from Home's header (as in Spotify), not from a tab.
+// Friend activity and Lobo Band are opened from menus/headers/settings — bottom nav stays clean (Home · Search · Library).
 /** The tabs, in the order an extension's look sets (`ui.order.nav`) or the app's own. */
 private val TabItems: List<Routes>
     get() {
-        val tabs = mapOf("home" to Routes.Home, "search" to Routes.Search, "library" to Routes.Library, "band" to Routes.Band)
+        val tabs = mapOf("home" to Routes.Home, "search" to Routes.Search, "library" to Routes.Library)
         val ordered = com.music.spotui.extensions.ExtensionLook.navOrder?.mapNotNull { tabs[it] }
-        return if (ordered != null && ordered.size >= 3) {
-            if (Routes.Band in ordered) ordered else ordered + Routes.Band
-        } else {
-            listOf(Routes.Home, Routes.Search, Routes.Library, Routes.Band)
-        }
+        return if (ordered != null && ordered.size == 3) ordered else listOf(Routes.Home, Routes.Search, Routes.Library)
     }
 
 /** The tab shown (also on its sub-pages) and what a tap on a tab does; shared by the bar and the rail. */

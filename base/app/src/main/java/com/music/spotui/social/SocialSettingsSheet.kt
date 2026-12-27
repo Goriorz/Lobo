@@ -48,11 +48,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.spotui.ui.components.LookSheet
+import com.music.spotui.ui.kinetic.Kinetic
+import com.music.spotui.ui.kinetic.KineticToggle
 import com.music.spotui.ui.look.SpatialParallaxPref
-import com.music.spotui.ui.navigation.isPlayful
-import com.music.spotui.ui.playful.Playful
-import com.music.spotui.ui.playful.PlayfulJuice
-import com.music.spotui.ui.playful.PlayfulTogglePill
+import com.music.spotui.ui.navigation.isKinetic
 import com.music.spotui.ui.theme.AppAccent
 import com.music.spotui.ui.theme.AppMuted
 import com.music.spotui.ui.theme.AppText
@@ -61,7 +60,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Reusable Compose helper that cleanly requests `CAMERA` permission on-demand whenever the user
- * flips **Face Tracking 3D Parallax** ON (in Playful, Immersive, or Classic Settings).
+ * flips **Face Tracking 3D Parallax** ON (in Kinetic 3D, Immersive, or Classic Settings).
  */
 @Composable
 fun rememberFaceTrackingToggle(): (Boolean) -> Unit {
@@ -106,14 +105,14 @@ fun socialIntegrationsSummary(): String {
 
 /**
  * Unified modal sheet for **Discord Rich Presence**, **Last.fm**, and **ListenBrainz** scrobbling.
- * Adapts automatically across Classic, Immersive Glass, and Playful Neo-Brutalist via [LookSheet].
+ * Adapts automatically across Classic, Immersive Glass, and Kinetic 3D via [LookSheet].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val playful = isPlayful()
+    val kinetic = isKinetic()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(Unit) {
@@ -131,13 +130,13 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
     var lbToken by remember(ScrobblePref.listenBrainzToken) { mutableStateOf(ScrobblePref.listenBrainzToken) }
     var lbBusy by remember { mutableStateOf(false) }
 
-    val cardBg = if (playful) Playful.Card else tone(0xFF282828)
+    val cardBg = if (kinetic) Kinetic.Surface else tone(0xFF282828)
 
     fun Modifier.sectionCard(): Modifier = this
         .fillMaxWidth()
-        .clip(RoundedCornerShape(18.dp))
+        .clip(RoundedCornerShape(16.dp))
         .background(cardBg)
-        .then(if (playful) Modifier.border(2.2.dp, Playful.Ink, RoundedCornerShape(18.dp)) else Modifier)
+        .then(if (kinetic) Modifier.border(1.dp, Kinetic.StrongBorder, RoundedCornerShape(16.dp)) else Modifier)
         .padding(14.dp)
 
     LookSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = tone(0xFF222222)) {
@@ -154,7 +153,7 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                 "Discord RPC & Scrobbling",
                 color = AppText,
                 fontSize = 21.sp,
-                fontWeight = if (playful) FontWeight.Black else FontWeight.Bold,
+                fontWeight = FontWeight.Bold,
             )
             if (ScrobblePref.lastStatus.isNotBlank()) {
                 Text(ScrobblePref.lastStatus, color = AppAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -168,8 +167,8 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                         Text("Discord Rich Presence", color = AppText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text("Status: ${DiscordRpcPref.statusText}", color = AppMuted, fontSize = 12.sp)
                     }
-                    if (playful) {
-                        PlayfulTogglePill(checked = DiscordRpcPref.enabled, onCheckedChange = { DiscordRpcPref.setEnabled(context, it) })
+                    if (kinetic) {
+                        KineticToggle(checked = DiscordRpcPref.enabled, onCheckedChange = { DiscordRpcPref.setEnabled(context, it) })
                     } else {
                         Switch(checked = DiscordRpcPref.enabled, onCheckedChange = { DiscordRpcPref.setEnabled(context, it) })
                     }
@@ -188,16 +187,20 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Show live song progress", color = AppMuted, fontSize = 12.sp)
-                    Switch(checked = DiscordRpcPref.showTimestamps, onCheckedChange = { DiscordRpcPref.setShowTimestamps(context, it) })
+                    if (kinetic) {
+                        KineticToggle(checked = DiscordRpcPref.showTimestamps, onCheckedChange = { DiscordRpcPref.setShowTimestamps(context, it) })
+                    } else {
+                        Switch(checked = DiscordRpcPref.showTimestamps, onCheckedChange = { DiscordRpcPref.setShowTimestamps(context, it) })
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SocialActionButton("Save Token", accent = true, playful = playful) {
+                    SocialActionButton("Save Token", accent = true, kinetic = kinetic) {
                         DiscordRpcPref.setToken(context, discordToken)
                         if (discordToken.isNotBlank()) DiscordRpcPref.setEnabled(context, true)
                         Toast.makeText(context, "Discord RPC token saved", Toast.LENGTH_SHORT).show()
                     }
                     if (DiscordRpcPref.token.isNotBlank()) {
-                        SocialActionButton("Clear", accent = false, playful = playful) {
+                        SocialActionButton("Clear", accent = false, kinetic = kinetic) {
                             discordToken = ""
                             DiscordRpcPref.setToken(context, "")
                             DiscordRpcPref.setEnabled(context, false)
@@ -215,8 +218,8 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                         val lbSub = if (ScrobblePref.listenBrainzUser.isNotBlank()) "Linked: ${ScrobblePref.listenBrainzUser}" else "Paste token from listenbrainz.org/settings"
                         Text(lbSub, color = AppMuted, fontSize = 12.sp)
                     }
-                    if (playful) {
-                        PlayfulTogglePill(checked = ScrobblePref.listenBrainzEnabled, onCheckedChange = { ScrobblePref.setListenBrainzEnabled(context, it) })
+                    if (kinetic) {
+                        KineticToggle(checked = ScrobblePref.listenBrainzEnabled, onCheckedChange = { ScrobblePref.setListenBrainzEnabled(context, it) })
                     } else {
                         Switch(checked = ScrobblePref.listenBrainzEnabled, onCheckedChange = { ScrobblePref.setListenBrainzEnabled(context, it) })
                     }
@@ -230,7 +233,7 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SocialActionButton(if (lbBusy) "Checking…" else "Verify & Link", accent = true, playful = playful) {
+                    SocialActionButton(if (lbBusy) "Checking…" else "Verify & Link", accent = true, kinetic = kinetic) {
                         if (lbBusy) return@SocialActionButton
                         lbBusy = true
                         scope.launch {
@@ -244,7 +247,7 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                         }
                     }
                     if (ScrobblePref.listenBrainzToken.isNotBlank()) {
-                        SocialActionButton("Unlink", accent = false, playful = playful) {
+                        SocialActionButton("Unlink", accent = false, kinetic = kinetic) {
                             lbToken = ""
                             ScrobblePref.clearListenBrainz(context)
                         }
@@ -265,8 +268,8 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                         }
                         Text(lfmSub, color = AppMuted, fontSize = 12.sp)
                     }
-                    if (playful) {
-                        PlayfulTogglePill(checked = ScrobblePref.lastFmEnabled, onCheckedChange = { ScrobblePref.setLastFmEnabled(context, it) })
+                    if (kinetic) {
+                        KineticToggle(checked = ScrobblePref.lastFmEnabled, onCheckedChange = { ScrobblePref.setLastFmEnabled(context, it) })
                     } else {
                         Switch(checked = ScrobblePref.lastFmEnabled, onCheckedChange = { ScrobblePref.setLastFmEnabled(context, it) })
                     }
@@ -290,7 +293,7 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                         visualTransformation = PasswordVisualTransformation(),
                         label = { Text("Last.fm Shared Secret", fontSize = 12.sp) }, modifier = Modifier.fillMaxWidth(),
                     )
-                    SocialActionButton(if (lfmBusy) "Signing in…" else "Sign in to Last.fm", accent = true, playful = playful) {
+                    SocialActionButton(if (lfmBusy) "Signing in…" else "Sign in to Last.fm", accent = true, kinetic = kinetic) {
                         if (lfmBusy) return@SocialActionButton
                         lfmBusy = true
                         scope.launch {
@@ -305,7 +308,7 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
                         }
                     }
                 } else {
-                    SocialActionButton("Sign out Last.fm", accent = false, playful = playful) {
+                    SocialActionButton("Sign out Last.fm", accent = false, kinetic = kinetic) {
                         ScrobblePref.clearLastFm(context)
                         Toast.makeText(context, "Last.fm disconnected", Toast.LENGTH_SHORT).show()
                     }
@@ -324,25 +327,22 @@ fun SocialIntegrationsSheet(onDismiss: () -> Unit) {
 private fun SocialActionButton(
     label: String,
     accent: Boolean,
-    playful: Boolean,
+    kinetic: Boolean,
     onClick: () -> Unit,
 ) {
     val bg = when {
-        accent && playful -> Playful.Lime
+        accent && kinetic -> Kinetic.Accent
         accent -> AppAccent
-        playful -> Playful.Cream
+        kinetic -> Kinetic.SurfaceRaised
         else -> Color.White.copy(alpha = 0.12f)
     }
-    val fg = if (accent || playful) Color.Black else AppText
+    val fg = if (accent) Color.Black else AppText
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(bg)
-            .then(if (playful) Modifier.border(2.dp, Playful.Ink, RoundedCornerShape(50)) else Modifier)
-            .clickable {
-                if (playful) PlayfulJuice.triggerShake(0.85f)
-                onClick()
-            }
+            .then(if (kinetic && !accent) Modifier.border(1.dp, Kinetic.StrongBorder, RoundedCornerShape(50)) else Modifier)
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold)

@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
@@ -145,6 +146,7 @@ fun ClassicBandScreen(navController: NavController) {
                 BandTopModeBar(
                     tokens = tokens,
                     ui = ui,
+                    onBack = { navController.popBackStack() },
                     onPickSong = openPicker,
                     onReload = { reloadToken++ },
                 )
@@ -168,6 +170,7 @@ fun ClassicBandScreen(navController: NavController) {
                         BandTopModeBar(
                             tokens = tokens,
                             ui = ui,
+                            onBack = { navController.popBackStack() },
                             onPickSong = openPicker,
                             onReload = { reloadToken++ },
                             compactInset = false,
@@ -190,7 +193,7 @@ fun ClassicBandScreen(navController: NavController) {
 }
 
 /**
- * **Immersive Look** entry for the Band tab:
+ * **Immersive Look** entry for the Band Studio:
  * - Default **`BandSync`** mode wraps live **`https://band.keroyokan.com`** with a frosted/Liquid Glass
  *   top bar (`immersiveGlassSurface`, [Immersive.Accent], [ImmersiveSans]) and clean clearance above
  *   the floating `ImmersiveBottomChrome`.
@@ -230,6 +233,7 @@ fun ImmersiveBandScreen(navController: NavController) {
                 BandTopModeBar(
                     tokens = tokens,
                     ui = ui,
+                    onBack = { navController.popBackStack() },
                     onPickSong = openPicker,
                     onReload = { reloadToken++ },
                 )
@@ -254,7 +258,7 @@ fun ImmersiveBandScreen(navController: NavController) {
             ImmersivePage(
                 title = stringResource(R.string.band_tab_title),
                 subtitle = stringResource(R.string.band_subtitle),
-                onBack = null,
+                onBack = { navController.popBackStack() },
                 listState = listState,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 actions = {
@@ -269,6 +273,7 @@ fun ImmersiveBandScreen(navController: NavController) {
                     BandTopModeBar(
                         tokens = tokens,
                         ui = ui,
+                        onBack = null,
                         onPickSong = openPicker,
                         onReload = { reloadToken++ },
                         modifier = Modifier.padding(horizontal = Immersive.Gutter),
@@ -291,13 +296,13 @@ fun ImmersiveBandScreen(navController: NavController) {
 }
 
 /**
- * **Playful Look** entry for the Band tab:
- * Wraps live **`https://band.keroyokan.com`** and Offline Studio inside Lobo's warm Cream
- * Neo-Brutalist chrome with thick crisp Ink borders and clearance for the Playful liquid dock.
+ * **Kinetic 3D Look** entry for the Band Studio:
+ * Wraps live **`https://band.keroyokan.com`** and Offline Studio inside Lobo Kinetic 3D's
+ * Dark Obsidian / Studio Light architectural chrome with crisp 1px wireframe borders.
  */
 @Composable
-fun PlayfulBandScreen(navController: NavController) {
-    val tokens = rememberBandTokens(immersive = false, playful = true)
+fun KineticBandScreen(navController: NavController) {
+    val tokens = rememberBandTokens(immersive = false, kinetic = true)
     val ui by LoboBandManager.state.collectAsState()
     val listState = rememberLazyListState()
     var reloadToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -321,14 +326,15 @@ fun PlayfulBandScreen(navController: NavController) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .background(com.music.spotui.ui.playful.Playful.Cream)
+                    .background(com.music.spotui.ui.kinetic.Kinetic.Bg)
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(bottom = if (hasTrack) 166.dp else 94.dp),
+                    .padding(bottom = if (hasTrack) 156.dp else 94.dp),
             ) {
                 BandTopModeBar(
                     tokens = tokens,
                     ui = ui,
+                    onBack = { navController.popBackStack() },
                     onPickSong = openPicker,
                     onReload = { reloadToken++ },
                 )
@@ -338,8 +344,8 @@ fun PlayfulBandScreen(navController: NavController) {
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .border(2.5.dp, com.music.spotui.ui.playful.Playful.Ink, RoundedCornerShape(20.dp)),
+                        .clip(RoundedCornerShape(18.dp))
+                        .border(1.dp, com.music.spotui.ui.kinetic.Kinetic.StrongBorder, RoundedCornerShape(18.dp)),
                 ) {
                     KeroyokanBandWebView(
                         tokens = tokens,
@@ -350,17 +356,18 @@ fun PlayfulBandScreen(navController: NavController) {
                 }
             }
         } else {
-            Box(Modifier.fillMaxSize().background(com.music.spotui.ui.playful.Playful.Cream)) {
+            Box(Modifier.fillMaxSize().background(com.music.spotui.ui.kinetic.Kinetic.Bg)) {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 172.dp, start = 16.dp, end = 16.dp),
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 164.dp, start = 16.dp, end = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
                 ) {
-                    item(key = "band:playful:mode") {
+                    item(key = "band:kinetic:mode") {
                         BandTopModeBar(
                             tokens = tokens,
                             ui = ui,
+                            onBack = { navController.popBackStack() },
                             onPickSong = openPicker,
                             onReload = { reloadToken++ },
                             compactInset = false,
@@ -386,6 +393,7 @@ fun PlayfulBandScreen(navController: NavController) {
 private fun BandTopModeBar(
     tokens: BandVisualTokens,
     ui: LoboBandManager.UiState,
+    onBack: (() -> Unit)? = null,
     onPickSong: () -> Unit,
     onReload: () -> Unit,
     modifier: Modifier = Modifier,
@@ -413,6 +421,23 @@ private fun BandTopModeBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (onBack != null) {
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(tokens.subCardBg)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.accessibility_navigate_back),
+                    tint = tokens.text,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
         // Segmented switch: Live BandSync (band.keroyokan.com) | Offline Studio
         Row(
             Modifier

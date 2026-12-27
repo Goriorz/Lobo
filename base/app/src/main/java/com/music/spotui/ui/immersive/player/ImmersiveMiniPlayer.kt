@@ -71,6 +71,7 @@ import com.music.spotui.di.Haptics
 import com.music.spotui.di.SongPlayer
 import com.music.spotui.ui.components.titleMarquee
 import com.music.spotui.ui.immersive.Immersive
+import com.music.spotui.ui.immersive.immersiveRgbDotWave
 import com.music.spotui.ui.immersive.shell.immersiveGlassSurface
 import com.music.spotui.ui.navigation.PlayerSheet
 import com.music.spotui.ui.viewmodel.PlayerViewModel
@@ -140,6 +141,11 @@ fun ImmersiveMiniPlayer(modifier: Modifier = Modifier) {
             .immersiveGlassSurface(shape, interactionSource = capsuleSource)
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(primaryGlow, secondaryGlow)))
+            .immersiveRgbDotWave(
+                triggerKey = "$title|$playing",
+                cornerRadius = MINI_HEIGHT / 2,
+                intensity = 0.85f,
+            )
             .clickable(interactionSource = capsuleSource, indication = null) { PlayerSheet.show() }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

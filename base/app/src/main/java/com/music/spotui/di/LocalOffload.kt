@@ -16,7 +16,8 @@ internal object LocalOffload {
         skipSilence: Boolean,
         vocalReduction: Float = 0f,
         bitPerfectUsb: Boolean = false,
+        dolbyAtmos: Boolean = false,
     ): Boolean =
         eqFlat && (spatialWidth == null || spatialWidth <= 1f) && !autoMix && crossfadeSeconds <= 0 &&
-            speed == 1f && !skipSilence && vocalReduction <= 0.001f && !bitPerfectUsb
+            speed == 1f && !skipSilence && vocalReduction <= 0.001f && !bitPerfectUsb && !dolbyAtmos
 }
