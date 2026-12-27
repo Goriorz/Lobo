@@ -55,6 +55,7 @@ fun ImmersiveEqualizerScreen(navController: NavController) {
         }
         return
     }
+    val atmosHw = androidx.compose.runtime.remember { com.music.spotui.di.DolbyAtmos.inspectHardware(ctx) }
     ImmersivePage(title = stringResource(R.string.equalizer_title), onBack = { navController.popBackStack() }) {
         immersiveBlock("scope") {
             Text(stringResource(R.string.equalizer_scope), style = Immersive.Caption, textAlign = TextAlign.Start)
@@ -117,7 +118,6 @@ fun ImmersiveEqualizerScreen(navController: NavController) {
                     onChecked = { pref.setSkipSilence(ctx, it) }, detail = stringResource(R.string.equalizer_skip_silence_detail))
             }
         }
-        val atmosHw = androidx.compose.runtime.remember { com.music.spotui.di.DolbyAtmos.inspectHardware(ctx) }
         val atmosFooter = when {
             pref.dolbyAtmos && atmosHw.active -> "${pref.dolbyAtmosMode.detail} · Android Spatializer engaged."
             pref.dolbyAtmos -> pref.dolbyAtmosMode.detail
