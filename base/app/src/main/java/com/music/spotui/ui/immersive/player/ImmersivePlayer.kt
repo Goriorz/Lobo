@@ -811,7 +811,7 @@ fun ImmersivePlayer(
                                     translationY = spatial.y * 13.dp.toPx() * coverDepth * mult
                                     rotationY = spatial.x * 12.5f * coverDepth * mult
                                     rotationX = -spatial.y * 10.5f * coverDepth * mult
-                                    cameraDistance = 11.5f * density
+                                    cameraDistance = 11.5f * this.density
                                     val zScale = 1f + spatial.z * 0.07f * coverDepth * mult
                                     scaleX = zScale
                                     scaleY = zScale
@@ -1514,7 +1514,7 @@ private fun LandscapePlayer(
                                             if (landSpatial.active) {
                                                 rotationY = landSpatial.x * 11.5f
                                                 rotationX = -landSpatial.y * 9.5f
-                                                cameraDistance = 12f * density
+                                                cameraDistance = 12f * this.density
                                             }
                                             scaleX = s
                                             scaleY = s

@@ -241,10 +241,10 @@ fun rememberSpatialParallax(enabled: Boolean): SpatialParallaxPose {
         var targetFaceY = 0f
         var targetFaceZ = 0f
         var lastEmitMs = 0L
-        @Volatile var disposed = false
+        val disposed = java.util.concurrent.atomic.AtomicBoolean(false)
 
         fun emit(rawX: Float, rawY: Float, rawZ: Float, fromFace: Boolean) {
-            if (disposed) return
+            if (disposed.get()) return
             val now = SystemClock.uptimeMillis()
             if (now - lastEmitMs < 16L) return // ~60 Hz
             lastEmitMs = now
@@ -264,7 +264,7 @@ fun rememberSpatialParallax(enabled: Boolean): SpatialParallaxPose {
                 faceTracked = fromFace,
             )
             mainHandler.post {
-                if (!disposed) {
+                if (!disposed.get()) {
                     pose = out
                     if (SpatialParallaxPref.faceLocked != fromFace) {
                         SpatialParallaxPref.faceLocked = fromFace
@@ -325,7 +325,7 @@ fun rememberSpatialParallax(enabled: Boolean): SpatialParallaxPose {
         }
 
         onDispose {
-            disposed = true
+            disposed.set(true)
             faceTracker?.stop()
             if (sm != null) runCatching { sm.unregisterListener(sensorListener) }
             SpatialParallaxPref.faceLocked = false
