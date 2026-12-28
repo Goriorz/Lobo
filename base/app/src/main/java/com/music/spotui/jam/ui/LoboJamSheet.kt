@@ -100,6 +100,7 @@ private val CardBg: Color get() = if (isJamKinetic) Kinetic.Surface else tone(0x
 private val SubSurfaceBg: Color get() = if (isJamKinetic) Kinetic.SurfaceRaised else Color.White.copy(alpha = 0.08f)
 private val SheetBg: Color get() = if (isJamKinetic) Kinetic.Bg else tone(0xFF282828)
 private val JamPrimaryBg: Color get() = if (isJamKinetic) Kinetic.Accent else AppAccent
+private val JamPrimaryFg: Color get() = if (isJamKinetic) Kinetic.PillActiveFg else Color.Black
 private val JamBorderColor: Color get() = if (isJamKinetic) Kinetic.StrongBorder else Color.White.copy(alpha = 0.12f)
 private val DestructiveRed = Color(0xFFE53935)
 private val SyncedGreen = Color(0xFF1ED760)
@@ -223,35 +224,35 @@ fun LoboJamDeviceCard(onDismissDevices: () -> Unit) {
                 )
                 .then(if (isJamKinetic) Modifier.border(1.dp, Kinetic.StrongBorder, CircleShape) else Modifier),
         ) {
-            Icon(
-                Icons.Default.Groups,
-                contentDescription = null,
-                tint = if (state.isConnected) Color.Black else AppText,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    stringResource(R.string.lobo_jam_title),
-                    color = AppText,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
+                Icon(
+                    Icons.Default.Groups,
+                    contentDescription = null,
+                    tint = if (state.isConnected) JamPrimaryFg else AppText,
+                    modifier = Modifier.size(22.dp),
                 )
-                if (state.isConnected && room != null) {
-                    Text(
-                        text = if (room.mode == JamTransportMode.LAN) "LAN" else "ONLINE",
-                        color = Color.Black,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(AppAccent)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
             }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(R.string.lobo_jam_title),
+                        color = AppText,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (state.isConnected && room != null) {
+                        Text(
+                            text = if (room.mode == JamTransportMode.LAN) "LAN" else "ONLINE",
+                            color = JamPrimaryFg,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(AppAccent)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                }
             Text(
                 text = if (room != null && state.isConnected) {
                     stringResource(R.string.lobo_jam_device_card_active, room.roomName, state.memberCount)
@@ -504,8 +505,8 @@ private fun LobbyView(state: LoboJamManager.UiState) {
                 .padding(vertical = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.lobo_jam_quick_start_btn), color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = JamPrimaryFg, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.lobo_jam_quick_start_btn), color = JamPrimaryFg, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
 
@@ -956,7 +957,7 @@ private fun MemberRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(member.name, color = AppText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (member.isHost) BadgeChip(stringResource(R.string.lobo_jam_host_badge), JamPrimaryBg, Color.Black)
+                if (member.isHost) BadgeChip(stringResource(R.string.lobo_jam_host_badge), JamPrimaryBg, JamPrimaryFg)
                 if (isMe) BadgeChip(stringResource(R.string.lobo_jam_you_badge), if (isJamKinetic) Kinetic.Surface else Color.White.copy(alpha = 0.16f), AppText)
             }
             val sub = buildList {
@@ -1117,7 +1118,7 @@ private fun PermissionSelector(
             ) {
                 Text(
                     label,
-                    color = if (active) Color.Black else AppText.copy(alpha = if (enabled) 1f else 0.55f),
+                    color = if (active) JamPrimaryFg else AppText.copy(alpha = if (enabled) 1f else 0.55f),
                     fontSize = 12.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
@@ -1146,11 +1147,11 @@ private fun ModeChip(
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = if (selected) Color.Black else AppText, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = if (selected) JamPrimaryFg else AppText, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(
             label,
-            color = if (selected) Color.Black else AppText,
+            color = if (selected) JamPrimaryFg else AppText,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
@@ -1184,10 +1185,10 @@ private fun ActionPill(
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = if (accent) Color.Black else AppText, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = if (accent) JamPrimaryFg else AppText, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))
         }
-        Text(label, color = if (accent) Color.Black else AppText, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (accent) JamPrimaryFg else AppText, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

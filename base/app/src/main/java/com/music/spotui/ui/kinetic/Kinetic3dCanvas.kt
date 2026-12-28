@@ -1,25 +1,30 @@
 package com.music.spotui.ui.kinetic
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,11 +36,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,47 +55,61 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.myspoti.engine.R
+import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
+import com.bumptech.glide.integration.compose.GlideImage
+import com.bumptech.glide.integration.compose.placeholder
 import com.music.spotui.di.Haptics
 import com.music.spotui.ui.look.LocalSpatialParallax
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
+// ──────────────────────────────────────────────────────────────────────────
+// 1. REF 2 ("NULL SIGNAL / OVER SIGHT") TRUE 3D WIREFRAME CORRIDOR GALLERY
+// ──────────────────────────────────────────────────────────────────────────
+
 /**
- * **Hollow-Box 3D Wireframe Perspective Corridor** (Ref 2 — Over Sight 3D Gallery + Hollow-Phone
- * Eye-Tracking illusion!):
- *
- * - Draws a crisp 1-point perspective wireframe tunnel (walls, ceiling, floor, depth rings).
- * - **Scrolling down** continuously expands the depth rings outward → camera flies **deeper IN**.
- * - **Scrolling up** smoothly pulls the depth rings inward → camera glides **backward OUT**.
- * - **3D Eye/Face Tracking**: the vanishing point shifts strongly opposite your head `(pose.x, pose.y)`
- *   and scales with `pose.z`, making your phone screen genuinely feel like a **hollow 3D box** you
- *   can peek inside!
+ * Full-screen architectural **1-Point Perspective Wireframe Corridor** (Ref 2):
+ * - Dense crisp grid (`7×7` cells along left wall, right wall, ceiling, floor) converging into a
+ *   deep central vanishing chamber.
+ * - Depth rings move continuously with [cameraZ]: scrolling down expands rings outward (flying IN),
+ *   scrolling up draws rings inward (backing OUT).
+ * - Live **3D Eye/Face Tracking** shifts the vanishing chamber strongly opposite `(pose.x, pose.y)`
+ *   and zooms subtly with `pose.z` so the phone screen genuinely feels like a hollow 3D tunnel!
  */
 @Composable
 fun KineticCorridorBackground(
     scrollOffsetPx: () -> Float,
     modifier: Modifier = Modifier,
     showWireframe: Boolean = KineticPref.corridorWireframe,
+    cameraZ: (() -> Float)? = null,
 ) {
     val pose = LocalSpatialParallax.current
+    val parallaxOn = KineticPref.parallax3d
     val bg = Kinetic.Bg
     val vignette = Kinetic.BgVignette
     val lineColor = Kinetic.GridLine
-    val accent = Kinetic.Accent
     val isLight = Kinetic.isLight
 
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        if (w <= 2f || h <= 2f) return@Canvas
 
-        // Studio backdrop gradient (deep void in Dark Obsidian, soft silver studio in Studio Light)
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(bg, bg, vignette),
@@ -97,193 +118,833 @@ fun KineticCorridorBackground(
             ),
         )
 
-        // Subtle atmospheric vanishing-point glow reacting to eye/face pose
-        val vpX = w * 0.5f - pose.x * 96.dp.toPx()
-        val vpY = h * 0.42f - pose.y * 84.dp.toPx()
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    accent.copy(alpha = if (isLight) 0.08f else 0.12f),
-                    Color.Transparent,
-                ),
-                center = Offset(vpX, vpY),
-                radius = maxOf(w, h) * 0.68f,
-            ),
-        )
-
         if (!showWireframe) return@Canvas
 
-        // Perspective tunnel inner back-wall box (grows slightly as viewer leans closer via pose.z!)
-        val zExpand = 1f + pose.z * 0.16f
-        val innerW = w * 0.22f * zExpand
+        // Eye-tracked vanishing chamber offset (inverted from viewer head for true hollow-box optics)
+        val px = if (parallaxOn) pose.x else 0f
+        val py = if (parallaxOn) pose.y else 0f
+        val pz = if (parallaxOn) pose.z else 0f
+
+        val vpX = w * 0.5f - px * 104.dp.toPx()
+        val vpY = h * 0.44f - py * 88.dp.toPx()
+
+        val zExpand = 1f + pz * 0.16f
+        val innerW = w * 0.24f * zExpand
         val innerH = h * 0.18f * zExpand
-        val innerLeft = vpX - innerW * 0.5f
-        val innerTop = vpY - innerH * 0.5f
+        val innerL = vpX - innerW * 0.5f
+        val innerT = vpY - innerH * 0.5f
+        val innerR = innerL + innerW
+        val innerB = innerT + innerH
 
-        val strokeW = 1.dp.toPx()
-        // 4 corner rays from screen edges into the vanishing box (left/right walls, ceiling, floor)
-        val outerCorners = listOf(
-            Offset(0f, 0f) to Offset(innerLeft, innerTop),
-            Offset(w, 0f) to Offset(innerLeft + innerW, innerTop),
-            Offset(w, h) to Offset(innerLeft + innerW, innerTop + innerH),
-            Offset(0f, h) to Offset(innerLeft, innerTop + innerH),
+        val strokeW = 0.9.dp.toPx()
+        val subdivisions = 7
+
+        // Radial wall, floor, and ceiling perspective lines (exact Ref 2 dense architectural mesh)
+        for (i in 0..subdivisions) {
+            val f = i.toFloat() / subdivisions
+            val isCorner = i == 0 || i == subdivisions
+            val rayAlpha = if (isCorner) lineColor.alpha * 1.15f else lineColor.alpha * 0.72f
+            val rayW = if (isCorner) strokeW * 1.1f else strokeW * 0.85f
+            val c = lineColor.copy(alpha = rayAlpha.coerceAtMost(0.45f))
+
+            // Ceiling rays
+            drawLine(c, Offset(w * f, 0f), Offset(innerL + innerW * f, innerT), strokeWidth = rayW)
+            // Floor rays
+            drawLine(c, Offset(w * f, h), Offset(innerL + innerW * f, innerB), strokeWidth = rayW)
+            // Left & right wall rays (skip top/bottom corners already drawn)
+            if (!isCorner) {
+                drawLine(c, Offset(0f, h * f), Offset(innerL, innerT + innerH * f), strokeWidth = rayW)
+                drawLine(c, Offset(w, h * f), Offset(innerR, innerT + innerH * f), strokeWidth = rayW)
+            }
+        }
+
+        // Back vanishing chamber rectangle + soft inner void mask so center reads deep & infinite
+        drawRect(
+            color = bg,
+            topLeft = Offset(innerL, innerT),
+            size = Size(innerW, innerH),
         )
-        outerCorners.forEach { (o, i) ->
-            drawLine(lineColor, o, i, strokeWidth = strokeW)
-        }
+        drawRect(
+            color = lineColor.copy(alpha = (lineColor.alpha * 1.25f).coerceAtMost(0.45f)),
+            topLeft = Offset(innerL, innerT),
+            size = Size(innerW, innerH),
+            style = Stroke(width = strokeW),
+        )
 
-        // Extra wall/floor/ceiling perspective ribs (3 per face) for unmistakable hollow 3D box depth!
-        for (k in 1..2) {
-            val f = k / 3f
-            // Ceiling & floor rays
-            drawLine(lineColor.copy(alpha = lineColor.alpha * 0.65f), Offset(w * f, 0f), Offset(innerLeft + innerW * f, innerTop), strokeWidth = strokeW * 0.85f)
-            drawLine(lineColor.copy(alpha = lineColor.alpha * 0.65f), Offset(w * f, h), Offset(innerLeft + innerW * f, innerTop + innerH), strokeWidth = strokeW * 0.85f)
-            // Left & right wall rays
-            drawLine(lineColor.copy(alpha = lineColor.alpha * 0.65f), Offset(0f, h * f), Offset(innerLeft, innerTop + innerH * f), strokeWidth = strokeW * 0.85f)
-            drawLine(lineColor.copy(alpha = lineColor.alpha * 0.65f), Offset(w, h * f), Offset(innerLeft + innerW, innerTop + innerH * f), strokeWidth = strokeW * 0.85f)
-        }
-
-        // Continuous Z-axis depth rings moving WITH vertical scroll (scroll down = dive deeper IN!)
-        val scrollNorm = (scrollOffsetPx() / 260.dp.toPx())
-        val ringCount = 9
+        // Continuous Z-axis depth rings driven smoothly by cameraZ (or scrollOffsetPx fallback)
+        val zPhase = cameraZ?.invoke() ?: (scrollOffsetPx() / 240.dp.toPx())
+        val ringCount = 10
         for (i in 0 until ringCount) {
-            // Fractional depth in [0, 1): 0 = deepest vanishing wall, 1 = screen glass plane
-            val raw = ((i.toFloat() / ringCount) + scrollNorm) % 1f
+            val raw = ((i.toFloat() / ringCount) + zPhase * 0.28f) % 1f
             val depth = if (raw < 0f) raw + 1f else raw
-            // Exponential perspective projection so rings accelerate naturally as they approach the camera
-            val t = depth.pow(2.15f)
-            val rx = innerLeft * (1f - t)
-            val ry = innerTop * (1f - t)
+            // Exponential perspective foreshortening: rings crowd near vanishing box & accelerate forward
+            val t = depth.pow(2.35f)
+            val rx = innerL * (1f - t)
+            val ry = innerT * (1f - t)
             val rw = innerW + (w - innerW) * t
             val rh = innerH + (h - innerH) * t
-            val ringAlpha = (lineColor.alpha * (0.28f + 0.85f * t)).coerceIn(0f, 0.36f)
+            val ringAlpha = (lineColor.alpha * (0.24f + 0.92f * t)).coerceIn(0f, if (isLight) 0.34f else 0.38f)
             drawRect(
                 color = lineColor.copy(alpha = ringAlpha),
                 topLeft = Offset(rx, ry),
                 size = Size(rw, rh),
-                style = Stroke(width = strokeW * (0.7f + 0.5f * t)),
+                style = Stroke(width = strokeW * (0.65f + 0.5f * t)),
             )
         }
+    }
+}
 
-        // Tiny center reticle dot inside the vanishing chamber (Ref 2 signature HUD detail)
-        drawCircle(
-            color = lineColor.copy(alpha = (lineColor.alpha * 1.9f).coerceAtMost(0.55f)),
-            radius = 2.dp.toPx(),
-            center = Offset(vpX, vpY),
+/**
+ * **TRUE Ref 2 (`Over Sight / NULL SIGNAL`) Interactive 3D Corridor Gallery**:
+ *
+ * Instead of a flat list floating above a background, every artwork card is placed in **actual 3D
+ * tunnel coordinates `(surfaceSlot, zPos)`** mounted directly along the **Right Wall (`rotY -50°`),
+ * Left Wall (`rotY +50°`), Floor (`rotX +44°`), Ceiling (`rotX -44°`), and Center Foreground Hero**!
+ *
+ * - **Scroll DOWN (swipe finger up)** → `cameraZ` increases → items emerge from the deep vanishing
+ *   point, glide smoothly forward along the walls/ceiling/floor into the luminous foreground, and
+ *   sweep past the viewer.
+ * - **Scroll UP (swipe finger down)** → `cameraZ` decreases → smoothly pulls backward out of the tunnel!
+ * - **Right-Edge Minimal Vertical Tick Ruler + Active Label (`— TITLE`)** matches Ref 2 1:1.
+ * - **Bottom-Left Giant Crisp Editorial Title** + single quiet index line (`04 / 24 · ARTIST`).
+ */
+@OptIn(ExperimentalGlideComposeApi::class)
+@Composable
+fun <T> Kinetic3dCorridorGallery(
+    items: List<T>,
+    titleOf: (T) -> String,
+    subtitleOf: (T) -> String,
+    imageOf: (T) -> String,
+    isCircleOf: (T) -> Boolean = { false },
+    onItemClick: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    bottomInset: Dp = 154.dp,
+    topInset: Dp = 64.dp,
+    externalJumpIndex: Int? = null,
+    onJumpConsumed: () -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
+    val pose = LocalSpatialParallax.current
+    val parallaxOn = KineticPref.parallax3d
+    val maxIdx = (items.size - 1).coerceAtLeast(0).toFloat()
+    val cameraZ = remember { Animatable(0f) }
+
+    androidx.compose.runtime.LaunchedEffect(externalJumpIndex, items.size) {
+        if (externalJumpIndex != null && items.isNotEmpty()) {
+            val target = externalJumpIndex.coerceIn(0, items.lastIndex).toFloat()
+            cameraZ.animateTo(target, Kinetic.morphSpring())
+            onJumpConsumed()
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(items.size) {
+                if (items.isEmpty()) return@pointerInput
+                val tracker = VelocityTracker()
+                detectVerticalDragGestures(
+                    onDragStart = { tracker.resetTracking() },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        scope.launch {
+                            // Natural scroll direction: swipe UP (negative dragAmount) = dive deeper IN (+cameraZ)
+                            val next = (cameraZ.value - dragAmount / 230f).coerceIn(0f, maxIdx)
+                            cameraZ.snapTo(next)
+                        }
+                    },
+                    onDragEnd = {
+                        val vy = tracker.calculateVelocity().y
+                        scope.launch {
+                            val projected = (cameraZ.value - vy / 1650f).roundToInt().coerceIn(0, items.lastIndex).toFloat()
+                            cameraZ.animateTo(projected, Kinetic.morphSpring())
+                        }
+                    },
+                )
+            },
+    ) {
+        val wPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val hPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val cam = cameraZ.value
+        val activeIdx = cam.roundToInt().coerceIn(0, (items.size - 1).coerceAtLeast(0))
+
+        // 1) True 3D perspective wireframe corridor synced 1:1 with cameraZ + Eye Tracker
+        KineticCorridorBackground(
+            scrollOffsetPx = { 0f },
+            cameraZ = { cam },
+        )
+
+        // 2) Render visible tunnel items sorted BACK-TO-FRONT so nearer artworks cleanly overlap deeper ones
+        val px = if (parallaxOn) pose.x else 0f
+        val py = if (parallaxOn) pose.y else 0f
+        val pz = if (parallaxOn) pose.z else 0f
+
+        val visibleIndices = remember(items.size, (cam * 4f).roundToInt()) {
+            val minI = (cam - 0.85f).toInt().coerceAtLeast(0)
+            val maxI = (cam + 5.2f).toInt().coerceAtMost(items.lastIndex)
+            if (items.isEmpty() || minI > maxI) emptyList()
+            else (minI..maxI).sortedByDescending { it - cam }
+        }
+
+        val vpX = -px * 52f
+        val vpY = -hPx * 0.06f - py * 44f
+
+        visibleIndices.forEach { idx ->
+            androidx.compose.runtime.key(idx) {
+                val item = items[idx]
+                val dz = (idx - cam) // 0 = foreground focal plane, >0 = deeper inside tunnel, <0 = passing viewer
+                if (dz >= -0.78f && dz <= 5.3f) {
+
+                    // Perspective projection factor: 1.0 at focal plane (dz=0), shrinks smoothly down to 0.20 at dz=5
+                    val persp = 1.25f / (dz + 1.25f).coerceAtLeast(0.32f)
+                    // Focus peaks at 1.0 when dz == 0, drops to 0.0 when far in tunnel or passing
+                    val focus = (1f - (abs(dz) / 0.92f)).coerceIn(0f, 1f)
+                    val wallBlend = (1f - focus * 0.82f).coerceIn(0f, 1f)
+
+                    // Architectural wall slot placement (cycles cleanly: Center Hero -> Right Wall -> Left Wall -> Floor -> Ceiling)
+                    val slot = idx % 5
+                    val baseX: Float
+                    val baseY: Float
+                    val wallRotY: Float
+                    val wallRotX: Float
+
+                    when (slot) {
+                        0 -> { // Center hero floating inside the corridor axis
+                            baseX = 0f
+                            baseY = -hPx * 0.04f
+                            wallRotY = 0f
+                            wallRotX = 0f
+                        }
+                        1 -> { // Mounted on Right Wall (tilted inward along right wireframe!)
+                            baseX = wPx * 0.34f * wallBlend
+                            baseY = -hPx * 0.03f
+                            wallRotY = -52f * wallBlend
+                            wallRotX = 0f
+                        }
+                        2 -> { // Mounted on Left Wall (tilted inward along left wireframe!)
+                            baseX = -wPx * 0.34f * wallBlend
+                            baseY = -hPx * 0.05f
+                            wallRotY = 52f * wallBlend
+                            wallRotX = 0f
+                        }
+                        3 -> { // Mounted on Floor (angled up from floor grid!)
+                            baseX = wPx * 0.06f * wallBlend
+                            baseY = hPx * 0.20f * wallBlend - hPx * 0.03f
+                            wallRotY = -8f * wallBlend
+                            wallRotX = 44f * wallBlend
+                        }
+                        else -> { // Mounted on Ceiling (angled down from ceiling grid!)
+                            baseX = -wPx * 0.06f * wallBlend
+                            baseY = -hPx * 0.24f * wallBlend - hPx * 0.03f
+                            wallRotY = 8f * wallBlend
+                            wallRotX = -42f * wallBlend
+                        }
+                    }
+
+                    // Project toward vanishing point as item goes deeper into the corridor
+                    val projX = vpX * (1f - persp) + baseX * persp + px * 26f * persp
+                    val projY = vpY * (1f - persp) + baseY * persp + py * 20f * persp
+                    val scale = (persp * (0.94f + 0.12f * focus) * (1f + pz * 0.07f)).coerceIn(0.16f, 1.85f)
+
+                    // Atmospheric depth fade: deep items emerge softly from pitch black, passing items dissolve overhead
+                    val depthAlpha = when {
+                        dz < -0.15f -> (1f - ((-dz - 0.15f) / 0.58f)).coerceIn(0f, 1f)
+                        dz > 2.8f -> (1f - ((dz - 2.8f) / 2.4f)).coerceIn(0.08f, 1f)
+                        else -> (0.48f + 0.52f * persp).coerceIn(0.38f, 1f)
+                    }
+
+                    val isCircle = isCircleOf(item)
+                    val cardShape = if (isCircle) CircleShape else RoundedCornerShape(8.dp)
+                    val cardSize = 228.dp
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(cardSize)
+                            .offset { IntOffset(projX.roundToInt(), projY.roundToInt()) }
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                rotationY = wallRotY + px * 11f
+                                rotationX = wallRotX - py * 9f
+                                alpha = depthAlpha
+                                cameraDistance = 10.5f * this.density
+                                shadowElevation = (24f * focus).dp.toPx()
+                                shape = cardShape
+                                clip = true
+                            }
+                            .background(Kinetic.Surface)
+                            .border(
+                                width = if (focus > 0.65f) 1.dp else 0.7.dp,
+                                color = if (Kinetic.isLight) Color.Black.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.16f + 0.18f * focus),
+                                shape = cardShape,
+                            )
+                            .clickable(enabled = dz > -0.45f && dz < 2.2f) {
+                                Haptics.click()
+                                if (abs(dz) > 0.38f) {
+                                    scope.launch { cameraZ.animateTo(idx.toFloat(), Kinetic.morphSpring()) }
+                                } else {
+                                    onItemClick(item)
+                                }
+                            },
+                    ) {
+                        GlideImage(
+                            model = imageOf(item),
+                            contentDescription = titleOf(item),
+                            contentScale = ContentScale.Crop,
+                            loading = placeholder(R.drawable.placeholder),
+                            failure = placeholder(R.drawable.placeholder),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3) Subtle bottom gradient vignette strictly behind text for guaranteed crisp legibility
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(bottomInset + 130.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.55f to Kinetic.Bg.copy(alpha = 0.76f),
+                        1f to Kinetic.Bg.copy(alpha = 0.96f),
+                    ),
+                ),
+        )
+
+        // 4) Ref 2 Right-Edge Vertical Architectural Tick Ruler + Active Label ("— TITLE")
+        if (items.size > 1) {
+            val activeTitle = titleOf(items[activeIdx])
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp, top = topInset, bottom = bottomInset),
+            ) {
+                Text(
+                    text = "— ${activeTitle.uppercase()}",
+                    color = Kinetic.Ink.copy(alpha = 0.72f),
+                    fontFamily = Kinetic.Mono,
+                    fontSize = 9.sp,
+                    letterSpacing = 0.9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(96.dp),
+                )
+                val lineCol = Kinetic.Hairline
+                val inkCol = Kinetic.Ink
+                val frac = (cam / maxIdx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                Canvas(
+                    modifier = Modifier
+                        .width(16.dp)
+                        .height(170.dp)
+                        .pointerInput(items.size) {
+                            detectVerticalDragGestures { change, _ ->
+                                change.consume()
+                                val f = (change.position.y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                scope.launch { cameraZ.snapTo(f * maxIdx) }
+                            }
+                        }
+                        .pointerInput(items.size) {
+                            detectTapGestures { pos ->
+                                val f = (pos.y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                scope.launch { cameraZ.animateTo((f * maxIdx).roundToInt().toFloat(), Kinetic.morphSpring()) }
+                            }
+                        },
+                ) {
+                    val ticks = 21
+                    val step = size.height / (ticks - 1)
+                    val activeTick = (frac * (ticks - 1)).roundToInt().coerceIn(0, ticks - 1)
+                    for (t in 0 until ticks) {
+                        val y = t * step
+                        val isAct = t == activeTick
+                        val isMaj = t % 5 == 0
+                        val len = when {
+                            isAct -> 14.dp.toPx()
+                            isMaj -> 8.dp.toPx()
+                            else -> 4.dp.toPx()
+                        }
+                        drawLine(
+                            color = if (isAct) inkCol else if (isMaj) inkCol.copy(alpha = 0.45f) else lineCol,
+                            start = Offset(size.width - len, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = if (isAct) 1.8.dp.toPx() else 0.9.dp.toPx(),
+                        )
+                    }
+                }
+            }
+        }
+
+        // 5) Ref 2 Bottom-Left Giant Clean Editorial Title + Single Quiet Metadata Line
+        if (items.isNotEmpty()) {
+            val activeItem = items[activeIdx]
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(start = 22.dp, end = 22.dp, bottom = bottomInset + 10.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        Haptics.click()
+                        onItemClick(activeItem)
+                    },
+            ) {
+                Text(
+                    text = "${String.format("%02d", activeIdx + 1)} / ${String.format("%02d", items.size)} · ${subtitleOf(activeItem).uppercase()}",
+                    color = Kinetic.Muted,
+                    fontFamily = Kinetic.Mono,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.1.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = titleOf(activeItem),
+                    color = Kinetic.Ink,
+                    fontSize = 32.sp,
+                    lineHeight = 35.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-1.0).sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// 2. REF 3 ("DISC™ ARCHIVE") REALISTIC 3D POLYCARBONATE CD JEWEL CASE & WAVE
+// ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * **Authentic Clear Polycarbonate 3D CD Jewel Case** (Ref 3 — `DISC™ Archive`):
+ * - Sharp architectural plastic case proportions (`5dp` corners).
+ * - Ribbed clear-plastic left spine/hinge (`11%` width) with molded horizontal serrations + top/bottom hinge pins.
+ * - Subtle translucent circular CD disc halo + inner metallic/plastic spindle rosette + 4 tray clasp tabs.
+ * - Moving diagonal plastic specular reflection & fine hairline micro-scratches reacting to [lightShift] + Eye Tracker!
+ */
+@OptIn(ExperimentalGlideComposeApi::class)
+@Composable
+fun DiscJewelCase3d(
+    imageUrl: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    lightShift: Float = 0f,
+    showDiscSpindle: Boolean = true,
+) {
+    val pose = LocalSpatialParallax.current
+    val parallaxOn = KineticPref.parallax3d
+    val isLight = Kinetic.isLight
+    val caseShape = RoundedCornerShape(5.dp)
+
+    Box(
+        modifier = modifier
+            .clip(caseShape)
+            .background(Color(0xFF0A0A0D))
+            .drawWithContent {
+                drawContent()
+                val w = size.width
+                val h = size.height
+                if (w <= 8f || h <= 8f) return@drawWithContent
+
+                val px = if (parallaxOn) pose.x else 0f
+                val spineW = (w * 0.112f).coerceIn(10.dp.toPx(), 28.dp.toPx())
+                val artLeft = spineW
+                val artW = w - spineW
+
+                // 1) Ribbed clear-plastic left hinge/spine tray (signature CD jewel case look!)
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = 0.62f),
+                        0.45f to Color.White.copy(alpha = 0.12f),
+                        0.85f to Color.Black.copy(alpha = 0.55f),
+                        1f to Color.White.copy(alpha = 0.22f),
+                        startX = 0f,
+                        endX = spineW,
+                    ),
+                    topLeft = Offset.Zero,
+                    size = Size(spineW, h),
+                )
+                // Fine horizontal ribbed serrations molded into the left plastic spine
+                val ribStep = 3.2.dp.toPx().coerceAtLeast(3f)
+                var ry = ribStep
+                while (ry < h - ribStep) {
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.12f),
+                        start = Offset(1.5.dp.toPx(), ry),
+                        end = Offset(spineW - 2.dp.toPx(), ry),
+                        strokeWidth = 0.7.dp.toPx(),
+                    )
+                    ry += ribStep
+                }
+                // Spine vertical hinge seam
+                drawLine(
+                    color = Color.White.copy(alpha = 0.30f),
+                    start = Offset(spineW, 0f),
+                    end = Offset(spineW, h),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.50f),
+                    start = Offset(spineW + 1.dp.toPx(), 0f),
+                    end = Offset(spineW + 1.dp.toPx(), h),
+                    strokeWidth = 1.dp.toPx(),
+                )
+
+                // 2) Translucent CD disc contour + center plastic rosette hub inside the jewel case
+                if (showDiscSpindle) {
+                    val cx = artLeft + artW * 0.5f
+                    val cy = h * 0.5f
+                    val outerR = minOf(artW, h) * 0.455f
+                    val innerHubR = outerR * 0.26f
+                    val holeR = outerR * 0.115f
+
+                    // Subtle polycarbonate disc edge glint
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.14f),
+                        radius = outerR,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 0.9.dp.toPx()),
+                    )
+                    // Translucent inner polycarbonate hub ring
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.30f),
+                        radius = innerHubR,
+                        center = Offset(cx, cy),
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.22f),
+                        radius = innerHubR,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                    // 8 rosette tray teeth around center spindle
+                    for (tooth in 0 until 8) {
+                        val a = tooth * (PI / 4.0)
+                        val r0 = holeR * 1.15f
+                        val r1 = innerHubR * 0.88f
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.28f),
+                            start = Offset(cx + (cos(a) * r0).toFloat(), cy + (sin(a) * r0).toFloat()),
+                            end = Offset(cx + (cos(a) * r1).toFloat(), cy + (sin(a) * r1).toFloat()),
+                            strokeWidth = 1.1.dp.toPx(),
+                        )
+                    }
+                    // Center spindle hole
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.62f),
+                        radius = holeR,
+                        center = Offset(cx, cy),
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.30f),
+                        radius = holeR,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 0.85.dp.toPx()),
+                    )
+                }
+
+                // 3) 4 clear-plastic booklet clasp tabs (top & bottom edges of jewel cover)
+                val tabW = (artW * 0.08f).coerceIn(6.dp.toPx(), 16.dp.toPx())
+                val tabH = 3.dp.toPx()
+                val tabCol = Color.White.copy(alpha = 0.24f)
+                drawRect(tabCol, Offset(artLeft + artW * 0.18f, 2.dp.toPx()), Size(tabW, tabH))
+                drawRect(tabCol, Offset(artLeft + artW * 0.74f, 2.dp.toPx()), Size(tabW, tabH))
+                drawRect(tabCol, Offset(artLeft + artW * 0.18f, h - tabH - 2.dp.toPx()), Size(tabW, tabH))
+                drawRect(tabCol, Offset(artLeft + artW * 0.74f, h - tabH - 2.dp.toPx()), Size(tabW, tabH))
+
+                // 4) Diagonal moving polycarbonate glass reflection + delicate optical micro-glint
+                val shift = (0.34f - px * 0.42f + lightShift * 0.35f) * w
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.18f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color.Transparent,
+                        ),
+                        start = Offset(shift - w * 0.42f, 0f),
+                        end = Offset(shift + w * 0.40f, h),
+                    ),
+                )
+                // Crisp specular highlight diagonal streak (authentic polycarbonate scratch/glint)
+                drawLine(
+                    color = Color.White.copy(alpha = 0.11f),
+                    start = Offset(artLeft + artW * 0.12f, h * 0.08f),
+                    end = Offset(artLeft + artW * 0.88f, h * 0.42f),
+                    strokeWidth = 0.65.dp.toPx(),
+                )
+
+                // 5) Crisp outer plastic casing bevel rim
+                drawRoundRect(
+                    color = if (isLight) Color.Black.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.28f),
+                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+                    style = Stroke(width = 1.2.dp.toPx()),
+                )
+            },
+    ) {
+        GlideImage(
+            model = imageUrl,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            loading = placeholder(R.drawable.placeholder),
+            failure = placeholder(R.drawable.placeholder),
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
 /**
- * Applies smooth **Z-axis Corridor Depth Physics** to each row/shelf inside a `LazyColumn`:
- * - Scrolling down zooms upcoming items **forward out of the tunnel** toward the viewer, and sweeps
- *   passing items gently past the top glass plane.
- * - Scrolling up pulls everything cleanly **back into the tunnel**.
- * - Fuses live 3D Eye/Face tracking tilt (`LocalSpatialParallax`) with zero recomposition cost!
+ * **TRUE Ref 3 (`DISC™ Archive`) Full-Screen 3D CD Jewel Case Gallery (`Wave` & `Shelf`)**:
+ * - **`Wave` mode**: Dramatic diagonal cascading 3D fan (`top-left → bottom-right`) of sharply
+ *   angled clear-plastic CD jewel cases (`rotY ~ -42°`, `rotX ~ +14°`, `rotZ ~ -12°`) with smooth
+ *   horizontal swipe + momentum fling!
+ * - **`Shelf` mode**: Crisp upright 3D horizontal row of CD jewel cases.
+ * - Includes Ref 3's curved bottom ruler arc, giant bottom-left clean white title, quiet monospace
+ *   metadata (`10 / 16 · ARTIST`), and minimal circular monochrome `←` `→` arrows bottom-right!
  */
 @Composable
-fun Modifier.kineticCorridorRow(
-    listState: LazyListState,
-    itemIndex: Int,
-    tiltFactor: Float = 1f,
-): Modifier {
+fun <T> DiscArchiveStage(
+    items: List<T>,
+    titleOf: (T) -> String,
+    subtitleOf: (T) -> String,
+    imageOf: (T) -> String,
+    mode: KineticCarouselMode,
+    onItemClick: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    bottomInset: Dp = 154.dp,
+) {
+    val scope = rememberCoroutineScope()
     val pose = LocalSpatialParallax.current
     val parallaxOn = KineticPref.parallax3d
-    return this.graphicsLayer {
-        val info = listState.layoutInfo
-        val itemInfo = info.visibleItemsInfo.firstOrNull { it.index == itemIndex }
-        val vpH = info.viewportSize.height.toFloat().coerceAtLeast(1f)
-        // Normalized viewport position: -1 (top edge), 0 (focal sweet spot ~42%), +1 (bottom edge deep in tunnel)
-        val normY = if (itemInfo != null) {
-            val center = itemInfo.offset + itemInfo.size * 0.5f
-            ((center - vpH * 0.42f) / (vpH * 0.62f)).coerceIn(-1.2f, 1.2f)
-        } else 0f
+    val maxIdx = (items.size - 1).coerceAtLeast(0).toFloat()
+    val pos = remember { Animatable(0f) }
 
-        // Z-axis flythrough feel: bottom items start deeper/smaller (0.88x) & rise forward to 1.0x at focal zone;
-        // top items expand subtly (1.03x) and tilt gently past the viewer as you dive deeper!
-        val zScale = when {
-            normY > 0f -> (1f - normY * 0.11f).coerceIn(0.84f, 1f)
-            else -> (1f + abs(normY) * 0.035f).coerceIn(1f, 1.05f)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Kinetic.Bg)
+            .pointerInput(items.size) {
+                if (items.isEmpty()) return@pointerInput
+                val tracker = VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart = { tracker.resetTracking() },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        scope.launch {
+                            val next = (pos.value - dragAmount / 170f).coerceIn(0f, maxIdx)
+                            pos.snapTo(next)
+                        }
+                    },
+                    onDragEnd = {
+                        val vx = tracker.calculateVelocity().x
+                        scope.launch {
+                            val target = (pos.value - vx / 1400f).roundToInt().coerceIn(0, items.lastIndex).toFloat()
+                            pos.animateTo(target, Kinetic.morphSpring())
+                        }
+                    },
+                )
+            },
+    ) {
+        val wPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val hPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val cur = pos.value
+        val activeIdx = cur.roundToInt().coerceIn(0, (items.size - 1).coerceAtLeast(0))
+        val px = if (parallaxOn) pose.x else 0f
+        val py = if (parallaxOn) pose.y else 0f
+
+        // Render visible CD jewel cases back-to-front so active front case pops cleanly on top
+        val visible = remember(items.size, (cur * 4f).roundToInt()) {
+            val minI = (cur - 5.2f).toInt().coerceAtLeast(0)
+            val maxI = (cur + 5.2f).toInt().coerceAtMost(items.lastIndex)
+            if (items.isEmpty() || minI > maxI) emptyList()
+            else (minI..maxI).sortedByDescending { abs(it - cur) }
         }
-        val eyeScale = if (parallaxOn && pose.active) 1f + pose.z * 0.045f else 1f
-        val sc = zScale * eyeScale
-        scaleX = sc
-        scaleY = sc
 
-        // Subtle perspective pitch as items emerge from deep tunnel -> pass overhead
-        val baseRotX = -normY * 6.5f
-        val eyeRotX = if (parallaxOn && pose.active) -pose.y * 5.0f * tiltFactor else 0f
-        val eyeRotY = if (parallaxOn && pose.active) pose.x * 6.0f * tiltFactor else 0f
-        rotationX = baseRotX + eyeRotX
-        rotationY = eyeRotY
-        cameraDistance = 12.5f * this.density
+        visible.forEach { idx ->
+            androidx.compose.runtime.key(idx) {
+                val item = items[idx]
+                val rel = idx - cur // 0 = active center CD
+                val focus = (1f - (abs(rel) / 1.35f)).coerceIn(0f, 1f)
+                val isWave = mode == KineticCarouselMode.WAVE
 
-        if (parallaxOn && pose.active) {
-            // Mid-depth shift inside the hollow phone box
-            translationX = pose.x * 9.dp.toPx() * tiltFactor
-            translationY = pose.y * 6.dp.toPx() * tiltFactor
+                // Wave = exact Ref 3 diagonal cascading stack (top-left -> bottom-right); Shelf = clean upright row
+                val dx = if (isWave) {
+                    rel * (wPx * 0.21f) + px * 18f
+                } else {
+                    rel * (wPx * 0.56f) + px * 16f
+                }
+                val dy = if (isWave) {
+                    rel * (hPx * 0.088f) - hPx * 0.07f - focus * 18f + py * 14f
+                } else {
+                    -hPx * 0.06f + abs(rel) * 14f + py * 14f
+                }
+                val rotY = if (isWave) {
+                    -42f + focus * 14f + px * 12f
+                } else {
+                    (-rel * 22f).coerceIn(-46f, 46f) + px * 12f
+                }
+                val rotX = if (isWave) {
+                    13f - focus * 5f - py * 10f
+                } else {
+                    -py * 10f
+                }
+                val rotZ = if (isWave) {
+                    -11f + focus * 4f
+                } else 0f
+
+                val sc = if (isWave) {
+                    (0.76f + 0.26f * focus - abs(rel) * 0.035f).coerceIn(0.46f, 1.04f)
+                } else {
+                    (0.84f + 0.18f * focus).coerceIn(0.62f, 1.02f)
+                }
+                val cardAlpha = (1f - (abs(rel) / 5.2f)).coerceIn(0.18f, 1f)
+
+                DiscJewelCase3d(
+                    imageUrl = imageOf(item),
+                    contentDescription = titleOf(item),
+                    lightShift = rel * 0.25f,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(width = 236.dp, height = 214.dp)
+                        .offset { IntOffset(dx.roundToInt(), dy.roundToInt()) }
+                        .graphicsLayer {
+                            rotationY = rotY
+                            rotationX = rotX
+                            rotationZ = rotZ
+                            scaleX = sc
+                            scaleY = sc
+                            alpha = cardAlpha
+                            cameraDistance = 10f * this.density
+                            shadowElevation = (16f * focus).dp.toPx()
+                        }
+                        .clickable {
+                            Haptics.click()
+                            if (abs(rel) > 0.35f) {
+                                scope.launch { pos.animateTo(idx.toFloat(), Kinetic.morphSpring()) }
+                            } else {
+                                onItemClick(item)
+                            }
+                        },
+                )
+            }
         }
 
-        // Depth atmospheric fade at far bottom / top clip edge
-        val edgeFade = when {
-            normY > 0.72f -> (1f - (normY - 0.72f) * 0.55f).coerceIn(0.65f, 1f)
-            normY < -0.82f -> (1f - (-normY - 0.82f) * 0.65f).coerceIn(0.55f, 1f)
-            else -> 1f
+        // Curved thin bottom index ruler arc (Ref 3 signature minimalist scrubber!)
+        if (items.size > 1) {
+            val lineCol = Kinetic.Hairline
+            val inkCol = Kinetic.Ink
+            val frac = (cur / maxIdx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = bottomInset + 96.dp)
+                    .height(28.dp),
+            ) {
+                val ticks = 29
+                val activeTick = (frac * (ticks - 1)).roundToInt().coerceIn(0, ticks - 1)
+                for (t in 0 until ticks) {
+                    val u = t.toFloat() / (ticks - 1) // 0..1
+                    val x = u * size.width
+                    val curve = sin(u * PI).toFloat()
+                    val baseY = size.height * (1f - curve * 0.55f)
+                    val isAct = t == activeTick
+                    val tickH = if (isAct) 12.dp.toPx() else if (t % 4 == 0) 7.dp.toPx() else 4.dp.toPx()
+                    drawLine(
+                        color = if (isAct) inkCol else lineCol,
+                        start = Offset(x, baseY),
+                        end = Offset(x, baseY - tickH),
+                        strokeWidth = if (isAct) 1.6.dp.toPx() else 0.9.dp.toPx(),
+                    )
+                }
+            }
         }
-        alpha = edgeFade
+
+        // Bottom-left giant clean white title + Bottom-right circular ← → arrows (EXACT Ref 3!)
+        if (items.isNotEmpty()) {
+            val activeItem = items[activeIdx]
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(start = 22.dp, end = 22.dp, bottom = bottomInset + 12.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            Haptics.click()
+                            onItemClick(activeItem)
+                        },
+                ) {
+                    Text(
+                        text = "${String.format("%02d", activeIdx + 1)} / ${String.format("%02d", items.size)} · ${subtitleOf(activeItem).uppercase()}",
+                        color = Kinetic.Muted,
+                        fontFamily = Kinetic.Mono,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = titleOf(activeItem),
+                        color = Kinetic.Ink,
+                        fontSize = 27.sp,
+                        lineHeight = 30.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.8).sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KineticIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Previous",
+                        size = 40.dp,
+                        onClick = {
+                            val prev = (activeIdx - 1).coerceAtLeast(0).toFloat()
+                            scope.launch { pos.animateTo(prev, Kinetic.morphSpring()) }
+                        },
+                    )
+                    KineticIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = "Next",
+                        size = 40.dp,
+                        onClick = {
+                            val next = (activeIdx + 1).coerceAtMost(items.lastIndex).toFloat()
+                            scope.launch { pos.animateTo(next, Kinetic.morphSpring()) }
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
 /**
- * Right-edge **Vertical Depth Tick-Ruler HUD** (Ref 2): gives real-time visual feedback of your
- * Z-depth position inside the 3D corridor as you scroll up/down.
- */
-@Composable
-fun KineticDepthRuler(
-    listState: LazyListState,
-    totalCount: Int,
-    modifier: Modifier = Modifier,
-) {
-    if (totalCount <= 1) return
-    val lineCol = Kinetic.Hairline
-    val activeCol = Kinetic.Ink
-    val accent = Kinetic.Accent
-    val frac = (listState.firstVisibleItemIndex.toFloat() / (totalCount - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
-
-    Canvas(modifier.width(16.dp).height(136.dp)) {
-        val ticks = 15
-        val step = size.height / (ticks - 1).coerceAtLeast(1)
-        val activeTick = (frac * (ticks - 1)).toInt().coerceIn(0, ticks - 1)
-        for (i in 0 until ticks) {
-            val y = i * step
-            val isActive = i == activeTick
-            val isMajor = i % 5 == 0
-            val len = when {
-                isActive -> 13.dp.toPx()
-                isMajor -> 9.dp.toPx()
-                else -> 5.dp.toPx()
-            }
-            val c = when {
-                isActive -> accent
-                isMajor -> activeCol.copy(alpha = 0.5f)
-                else -> lineCol
-            }
-            drawLine(
-                color = c,
-                start = Offset(size.width - len, y),
-                end = Offset(size.width, y),
-                strokeWidth = if (isActive) 2.dp.toPx() else 1.dp.toPx(),
-            )
-        }
-    }
-}
-
-/**
- * **DISC™ Lightweight 3D Horizontal Carousel** (Ref 3):
- * - **`WAVE` mode**: Floating diagonal S-wave of angled 3D CD jewel cases / vinyl sleeves with live
- *   `rotationY`, subtle `rotationZ`, depth scale, and plastic specular light glint!
- * - **`SHELF` mode**: Clean studio shelf row with crisp 3D edge perspective.
- * - Pure GPU `graphicsLayer` (zero WebGL), stays 120fps on every Android phone.
+ * Lightweight 3D Horizontal Carousel (used on Search results & Artist detail shelves).
+ * Renders smooth GPU `rotationY` + depth scaling + live Eye Tracker without any heavy overhead.
  */
 @Composable
 fun <T> Kinetic3dCarousel(
@@ -309,7 +970,6 @@ fun <T> Kinetic3dCarousel(
             val info = rowState.layoutInfo
             val itemInfo = info.visibleItemsInfo.firstOrNull { it.index == idx }
             val vpW = info.viewportSize.width.toFloat().coerceAtLeast(1f)
-            // Signed normalized horizontal offset from viewport center (-1 = left edge, 0 = center, +1 = right edge)
             val normX = if (itemInfo != null) {
                 val center = itemInfo.offset + itemInfo.size * 0.5f
                 ((center - vpW * 0.5f) / (vpW * 0.55f)).coerceIn(-1.25f, 1.25f)
@@ -318,22 +978,22 @@ fun <T> Kinetic3dCarousel(
 
             Box(
                 modifier = Modifier
-                    .padding(vertical = if (mode == KineticCarouselMode.WAVE) 14.dp else 4.dp)
+                    .padding(vertical = if (mode == KineticCarouselMode.WAVE) 10.dp else 4.dp)
                     .graphicsLayer {
                         val isWave = mode == KineticCarouselMode.WAVE
-                        val yWave = if (isWave) sin(normX * (PI * 0.55)).toFloat() * 14.dp.toPx() else 0f
-                        val rotY = if (isWave) -normX * 22f else -normX * 14f
-                        val rotZ = if (isWave) normX * 3.5f else 0f
-                        val sc = if (isWave) 0.90f + 0.12f * centerFocus else 0.94f + 0.06f * centerFocus
+                        val yWave = if (isWave) sin(normX * (PI * 0.5)).toFloat() * 10.dp.toPx() else 0f
+                        val rotY = if (isWave) -normX * 26f else -normX * 14f
+                        val rotZ = if (isWave) -normX * 3.5f else 0f
+                        val sc = if (isWave) 0.90f + 0.11f * centerFocus else 0.94f + 0.06f * centerFocus
 
-                        translationY = yWave + if (parallaxOn && pose.active) pose.y * 5.dp.toPx() else 0f
-                        translationX = if (parallaxOn && pose.active) pose.x * 7.dp.toPx() else 0f
-                        rotationY = rotY + if (parallaxOn && pose.active) pose.x * 8.5f else 0f
-                        rotationX = if (parallaxOn && pose.active) -pose.y * 7.5f else 0f
+                        translationY = yWave + if (parallaxOn && pose.active) pose.y * 4.dp.toPx() else 0f
+                        translationX = if (parallaxOn && pose.active) pose.x * 6.dp.toPx() else 0f
+                        rotationY = rotY + if (parallaxOn && pose.active) pose.x * 8f else 0f
+                        rotationX = if (parallaxOn && pose.active) -pose.y * 7f else 0f
                         rotationZ = rotZ
                         scaleX = sc
                         scaleY = sc
-                        cameraDistance = 11.5f * this.density
+                        cameraDistance = 11f * this.density
                     },
             ) {
                 itemContent(idx, item, centerFocus)
@@ -343,12 +1003,11 @@ fun <T> Kinetic3dCarousel(
 }
 
 /**
- * Adds a subtle translucent **polycarbonate CD Jewel Case spine & diagonal specular sheen** (Ref 3)
- * onto album artwork, catching light dynamically as you swipe or move your head!
+ * Adds a subtle translucent polycarbonate sheen & crisp 1px rim for non-CD square artworks.
  */
 @Composable
 fun Modifier.kineticJewelSheen(
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 8.dp,
     focus: Float = 1f,
 ): Modifier {
     val pose = LocalSpatialParallax.current
@@ -358,29 +1017,12 @@ fun Modifier.kineticJewelSheen(
         val w = size.width
         val h = size.height
         val cr = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
-
-        // Left jewel-case spine groove
-        val spineX = 9.dp.toPx().coerceAtMost(w * 0.1f)
-        drawLine(
-            color = Color.White.copy(alpha = if (isLight) 0.35f else 0.16f),
-            start = Offset(spineX, 0f),
-            end = Offset(spineX, h),
-            strokeWidth = 1.dp.toPx(),
-        )
-        drawLine(
-            color = Color.Black.copy(alpha = 0.28f),
-            start = Offset(spineX + 1.2.dp.toPx(), 0f),
-            end = Offset(spineX + 1.2.dp.toPx(), h),
-            strokeWidth = 1.dp.toPx(),
-        )
-
-        // Diagonal moving plastic specular reflection
         val shift = (0.35f - pose.x * 0.45f) * w
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(
                     Color.Transparent,
-                    Color.White.copy(alpha = (0.14f + 0.10f * focus).coerceAtMost(0.26f)),
+                    Color.White.copy(alpha = (0.10f + 0.08f * focus).coerceAtMost(0.20f)),
                     Color.Transparent,
                 ),
                 start = Offset(shift - w * 0.35f, 0f),
@@ -388,29 +1030,57 @@ fun Modifier.kineticJewelSheen(
             ),
             cornerRadius = cr,
         )
-
-        // Crisp 1px optical rim
         drawRoundRect(
-            color = if (isLight) Color.Black.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.16f),
+            color = if (isLight) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.16f),
             cornerRadius = cr,
-            style = Stroke(width = 1.dp.toPx()),
+            style = Stroke(width = 0.9.dp.toPx()),
         )
     }
 }
 
-/** Architectural matte/glass card with crisp 1px hairline border and spring press physics. */
+/** Subtle Z-depth perspective modifier for secondary scrollable lists (Artist, Album, Settings). */
+@Composable
+fun Modifier.kineticCorridorRow(
+    listState: LazyListState,
+    itemIndex: Int,
+    tiltFactor: Float = 1f,
+): Modifier {
+    val pose = LocalSpatialParallax.current
+    val parallaxOn = KineticPref.parallax3d
+    return this.graphicsLayer {
+        val info = listState.layoutInfo
+        val itemInfo = info.visibleItemsInfo.firstOrNull { it.index == itemIndex }
+        val vpH = info.viewportSize.height.toFloat().coerceAtLeast(1f)
+        val normY = if (itemInfo != null) {
+            val center = itemInfo.offset + itemInfo.size * 0.5f
+            ((center - vpH * 0.44f) / (vpH * 0.65f)).coerceIn(-1.15f, 1.15f)
+        } else 0f
+
+        val sc = (1f - abs(normY) * 0.045f).coerceIn(0.92f, 1f)
+        scaleX = sc
+        scaleY = sc
+        rotationX = -normY * 4f + if (parallaxOn && pose.active) -pose.y * 4f * tiltFactor else 0f
+        rotationY = if (parallaxOn && pose.active) pose.x * 5f * tiltFactor else 0f
+        cameraDistance = 12f * this.density
+    }
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// 3. STRICT MONOCHROME EDITORIAL PRIMITIVES (ZERO NEON / ZERO AI SLOP)
+// ──────────────────────────────────────────────────────────────────────────
+
 @Composable
 fun KineticCard(
     modifier: Modifier = Modifier,
     containerColor: Color = Kinetic.Surface,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 14.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.965f else 1f,
+        targetValue = if (pressed && onClick != null) 0.97f else 1f,
         animationSpec = Kinetic.pressSpring(),
         label = "kineticCardPress",
     )
@@ -433,30 +1103,29 @@ fun KineticCard(
     )
 }
 
-/** Minimal AWSMD / DISC™ style capsule pill button (Ref 3 & Ref 6). */
+/** Razor-thin AWSMD / DISC™ monochrome capsule pill (solid active, 1px hairline inactive). */
 @Composable
 fun KineticPill(
     text: String,
     selected: Boolean = false,
     icon: ImageVector? = null,
-    accentDot: Color? = null,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val bg by animateColorAsState(
-        targetValue = if (selected) Kinetic.PillActiveBg else Kinetic.SurfaceGlass,
-        animationSpec = tween(200),
+        targetValue = if (selected) Kinetic.PillActiveBg else Color.Transparent,
+        animationSpec = tween(180),
         label = "kineticPillBg",
     )
     val fg by animateColorAsState(
         targetValue = if (selected) Kinetic.PillActiveFg else Kinetic.Ink,
-        animationSpec = tween(200),
+        animationSpec = tween(180),
         label = "kineticPillFg",
     )
     val shape = RoundedCornerShape(50)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = modifier
             .clip(shape)
             .background(bg)
@@ -465,35 +1134,32 @@ fun KineticPill(
                 Haptics.click()
                 onClick()
             }
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp, vertical = 6.dp),
     ) {
-        if (accentDot != null) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(accentDot))
-        }
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
         }
         Text(
             text = text,
             color = fg,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            letterSpacing = 0.3.sp,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            letterSpacing = 0.2.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** Circular minimal icon button with 1px architectural rim. */
+/** Minimal dark/light monochrome circular icon button (Ref 3 style). */
 @Composable
 fun KineticIconButton(
     icon: ImageVector,
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
-    containerColor: Color = Kinetic.SurfaceGlass,
+    size: Dp = 38.dp,
+    containerColor: Color = Kinetic.SurfaceRaised,
     tint: Color = Kinetic.Ink,
 ) {
     Box(
@@ -502,20 +1168,19 @@ fun KineticIconButton(
             .size(size)
             .clip(CircleShape)
             .background(containerColor)
-            .border(Kinetic.BorderWidth, Kinetic.StrongBorder, CircleShape)
+            .border(Kinetic.BorderWidth, Kinetic.Hairline, CircleShape)
             .clickable {
                 Haptics.click()
                 onClick()
             },
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size * 0.48f))
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(size * 0.46f))
     }
 }
 
-/** Clean studio section header with numbered monospace index (`01 / ...`, Ref 2). */
+/** Clean editorial section title (NO sci-fi `"01 / ..."` clutter). */
 @Composable
 fun KineticSectionHeader(
-    index: Int,
     title: String,
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -525,34 +1190,21 @@ fun KineticSectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Text(
+            text = title,
+            color = Kinetic.Ink,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.3).sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
-        ) {
-            Text(
-                text = String.format("%02d", index),
-                color = Kinetic.Accent,
-                fontFamily = Kinetic.Mono,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-            )
-            Text(
-                text = title,
-                color = Kinetic.Ink,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        )
         if (trailing != null) trailing()
     }
 }
 
-/** Consistent top navigation bar with Back button + uppercase monospace category tag for detail pages. */
+/** Clean monochrome top bar for detail pages. */
 @Composable
 fun KineticTopBar(
     title: String,
@@ -579,7 +1231,7 @@ fun KineticTopBar(
                 text = title,
                 color = Kinetic.Ink,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -588,18 +1240,18 @@ fun KineticTopBar(
                     text = subtitle.uppercase(),
                     color = Kinetic.Muted,
                     fontFamily = Kinetic.Mono,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.2.sp,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.1.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (trailing != null) trailing() else Spacer(Modifier.size(40.dp))
+        if (trailing != null) trailing() else Spacer(Modifier.size(38.dp))
     }
 }
 
-/** Minimal architectural toggle switch matching Kinetic Dark Obsidian & Studio Light. */
+/** Crisp monochrome pill toggle (zero neon green!). */
 @Composable
 fun KineticToggle(
     checked: Boolean,
@@ -608,11 +1260,15 @@ fun KineticToggle(
     offLabel: String = "OFF",
 ) {
     val bg by animateColorAsState(
-        targetValue = if (checked) Kinetic.Accent else Kinetic.SurfaceRaised,
-        animationSpec = tween(200),
+        targetValue = if (checked) Kinetic.PillActiveBg else Color.Transparent,
+        animationSpec = tween(180),
         label = "kineticToggleBg",
     )
-    val fg = if (checked) Color(0xFF060608) else Kinetic.Muted
+    val fg by animateColorAsState(
+        targetValue = if (checked) Kinetic.PillActiveFg else Kinetic.Muted,
+        animationSpec = tween(180),
+        label = "kineticToggleFg",
+    )
     val shape = RoundedCornerShape(50)
     Box(
         contentAlignment = Alignment.Center,
@@ -630,8 +1286,8 @@ fun KineticToggle(
             text = if (checked) onLabel else offLabel,
             color = fg,
             fontFamily = Kinetic.Mono,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.8.sp,
         )
     }

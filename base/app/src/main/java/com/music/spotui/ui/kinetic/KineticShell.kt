@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,10 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -92,6 +89,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -105,30 +103,32 @@ import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
 import com.music.spotui.band.LoboBandManager
 import com.music.spotui.data.api.LyricsApi
+import com.music.spotui.data.entity.SongsModel
 import com.music.spotui.data.preferences.EqualizerPref
 import com.music.spotui.di.Graph
 import com.music.spotui.di.Haptics
 import com.music.spotui.di.LocalRepeat
 import com.music.spotui.di.SongPlayer
 import com.music.spotui.jam.LoboJamManager
-import com.music.spotui.ui.immersive.immersiveRgbDotWave
 import com.music.spotui.ui.look.LocalSpatialParallax
 import com.music.spotui.ui.navigation.PlayerSheet
 import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.navigation.TabReselect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
  * **Lobo Kinetic 3D Shell**:
- * - Minimalist 3-Tab floating capsule dock (**Home · Search · Library** — Lobo Band kept cleanly out of nav!).
- * - Floating 3D-tilt Mini Player capsule with horizontal swipe skip + upward drag into Full Player.
- * - Full-Screen **DISC™ 3D Jewel Case + Dot-Matrix Waveform + Dolby Atmos** Player overlay.
- * - Interactive **Viewfinder Landing Overlay** on cold launch (Ref 5).
+ * - Minimalist 3-Tab floating monochrome capsule dock (**Home · Search · Library** — Band kept out of nav).
+ * - Sleek swipeable monochrome Mini Player capsule.
+ * - **EXACT Ref 3 (`DISC™ Archive`) Full Player**: pure pitch black void, centered **interactive 360°
+ *   draggable 3D polycarbonate CD jewel case** with `Drag to rotate` callout, centered crisp title,
+ *   **high-density symmetrical fine dot-matrix waveform** (`60` columns), and **minimal monochrome
+ *   circular transport controls**.
+ * - **EXACT Ref 5 (`Kirill Epler`) Pure-Black Viewfinder Landing Page** on cold launch.
  */
 @Composable
 fun KineticShell(navController: NavHostController) {
@@ -148,8 +148,8 @@ fun KineticShell(navController: NavHostController) {
                     .fillMaxWidth()
                     .graphicsLayer {
                         if (KineticPref.parallax3d && pose.active) {
-                            translationX = pose.x * 5.dp.toPx()
-                            translationY = pose.y * 3.5.dp.toPx()
+                            translationX = pose.x * 4.dp.toPx()
+                            translationY = pose.y * 3.dp.toPx()
                         }
                     }
                     .navigationBarsPadding()
@@ -172,7 +172,7 @@ private data class KineticTabItem(
 )
 
 /**
- * Ultra-clean 3-tab floating studio capsule dock (Ref 6 AWSMD pill switcher style — Home / Search / Library).
+ * Ultra-clean 3-tab floating monochrome studio capsule dock (Home · Search · Library).
  */
 @Composable
 private fun KineticBottomDock(navController: NavHostController, currentRoute: String) {
@@ -194,10 +194,10 @@ private fun KineticBottomDock(navController: NavHostController, currentRoute: St
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .height(54.dp)
             .clip(shape)
             .background(Kinetic.SurfaceGlass)
-            .border(Kinetic.BorderWidth, Kinetic.StrongBorder, shape)
+            .border(Kinetic.BorderWidth, Kinetic.Hairline, shape)
             .padding(4.dp),
     ) {
         val slotW = maxWidth / tabs.size
@@ -220,7 +220,7 @@ private fun KineticBottomDock(navController: NavHostController, currentRoute: St
                 val selected = idx == activeIdx
                 val tint = if (selected) Kinetic.PillActiveFg else Kinetic.Muted
                 val scale by animateFloatAsState(
-                    targetValue = if (selected) 1.05f else 0.96f,
+                    targetValue = if (selected) 1.03f else 0.96f,
                     animationSpec = Kinetic.spatialSpring(),
                     label = "ktabScale$idx",
                 )
@@ -260,15 +260,15 @@ private fun KineticBottomDock(navController: NavHostController, currentRoute: St
                         contentDescription = stringResource(tab.labelRes),
                         tint = tint,
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(18.dp)
                             .graphicsLayer { scaleX = scale; scaleY = scale },
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(tab.labelRes),
                         color = tint,
-                        fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -289,7 +289,7 @@ private fun KineticMiniPlayer() {
 
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(16.dp)
 
     Box(
         modifier = Modifier
@@ -304,10 +304,10 @@ private fun KineticMiniPlayer() {
                     onDragEnd = {
                         val dx = dragX.value
                         scope.launch {
-                            if (dx < -120f) {
+                            if (dx < -115f) {
                                 Haptics.click()
                                 SongPlayer.next()
-                            } else if (dx > 120f) {
+                            } else if (dx > 115f) {
                                 Haptics.click()
                                 SongPlayer.previous()
                             }
@@ -325,13 +325,12 @@ private fun KineticMiniPlayer() {
             }
             .clip(shape)
             .background(Kinetic.SurfaceGlass)
-            .border(Kinetic.BorderWidth, Kinetic.StrongBorder, shape)
-            .immersiveRgbDotWave(triggerKey = "$title|$playing", cornerRadius = 20.dp, intensity = 0.7f)
+            .border(Kinetic.BorderWidth, Kinetic.Hairline, shape)
             .clickable {
                 Haptics.click()
                 PlayerSheet.show()
             }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             GlideImage(
@@ -341,22 +340,23 @@ private fun KineticMiniPlayer() {
                 loading = placeholder(R.drawable.placeholder),
                 failure = placeholder(R.drawable.placeholder),
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(6.dp))
                     .background(Kinetic.SurfaceRaised),
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Kinetic.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Kinetic.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(singer, color = Kinetic.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
-                    .background(Kinetic.PillActiveBg)
+                    .background(Kinetic.SurfaceRaised)
+                    .border(Kinetic.BorderWidth, Kinetic.Hairline, CircleShape)
                     .clickable {
                         Haptics.click()
                         if (playing) SongPlayer.pause() else SongPlayer.play()
@@ -365,22 +365,22 @@ private fun KineticMiniPlayer() {
                 Icon(
                     imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (playing) "Pause" else "Play",
-                    tint = Kinetic.PillActiveFg,
-                    modifier = Modifier.size(20.dp),
+                    tint = Kinetic.Ink,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Spacer(Modifier.width(4.dp))
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .clickable {
                         Haptics.click()
                         SongPlayer.next()
                     },
             ) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Kinetic.Ink, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Kinetic.Muted, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -393,23 +393,30 @@ private fun KineticPlayerOverlay(navController: NavHostController) {
 
     AnimatedVisibility(
         visible = open,
-        enter = slideInVertically(Kinetic.morphSpring()) { (it * 0.25f).toInt() } +
-            scaleIn(initialScale = 0.90f, animationSpec = Kinetic.morphSpring()) +
+        enter = slideInVertically(Kinetic.morphSpring()) { (it * 0.22f).toInt() } +
+            scaleIn(initialScale = 0.92f, animationSpec = Kinetic.morphSpring()) +
             fadeIn(tween(240)),
-        exit = slideOutVertically(tween(260)) { (it * 0.22f).toInt() } +
-            scaleOut(targetScale = 0.92f, animationSpec = tween(260)) +
-            fadeOut(tween(220)),
+        exit = slideOutVertically(tween(240)) { (it * 0.20f).toInt() } +
+            scaleOut(targetScale = 0.94f, animationSpec = tween(240)) +
+            fadeOut(tween(200)),
     ) {
         KineticPlayerContent(navController)
     }
 }
 
-@OptIn(ExperimentalGlideComposeApi::class)
+/**
+ * **EXACT Ref 3 (`DISC™ Archive`) Full-Screen Player**:
+ * Pure pitch black `#000000` (or Studio Light `#E6E6E8`), zero distracting background noise,
+ * centered **360° interactive rotatable 3D CD Jewel Case** with `Drag to rotate` hairline callout,
+ * centered editorial title + artist metadata, **60-column fine symmetrical dot-matrix waveform**,
+ * and **minimal monochrome circular transport buttons**!
+ */
 @Composable
 private fun KineticPlayerContent(navController: NavHostController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pose = LocalSpatialParallax.current
+    val parallaxOn = KineticPref.parallax3d
 
     val title = Graph.currentSongState.title.value
     val singer = Graph.currentSongState.singer.value
@@ -432,8 +439,12 @@ private fun KineticPlayerContent(navController: NavHostController) {
     var lyricsLoading by remember { mutableStateOf(false) }
     var pulsePhase by remember { mutableFloatStateOf(0f) }
 
+    // Interactive 360° CD Jewel Case rotation state (Ref 3 signature!)
+    val caseRotY = remember { Animatable(-12f) }
+    val caseRotX = remember { Animatable(5f) }
+    var isRotatingCase by remember { mutableStateOf(false) }
+
     val dismissY = remember { Animatable(0f) }
-    val cardDragX = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -441,7 +452,7 @@ private fun KineticPlayerContent(navController: NavHostController) {
                 posMs = SongPlayer.getCurrentPosition().coerceAtLeast(0L)
                 durMs = SongPlayer.getDuration().coerceAtLeast(0L)
             }
-            if (playing) pulsePhase = (pulsePhase + 0.22f) % 628f
+            if (playing) pulsePhase = (pulsePhase + 0.20f) % 628f
             delay(180)
         }
     }
@@ -471,121 +482,119 @@ private fun KineticPlayerContent(navController: NavHostController) {
         modifier = Modifier
             .fillMaxSize()
             .offset { IntOffset(0, dismissY.value.roundToInt()) }
-            .background(Kinetic.Bg)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        scope.launch {
-                            if (dismissY.value > 200f) {
-                                PlayerSheet.close()
-                                dismissY.snapTo(0f)
-                            } else {
-                                dismissY.animateTo(0f, Kinetic.morphSpring())
-                            }
-                        }
-                    },
-                    onDragCancel = {
-                        scope.launch { dismissY.animateTo(0f, Kinetic.morphSpring()) }
-                    },
-                    onVerticalDrag = { change, amount ->
-                        if (amount > 0f || dismissY.value > 0f) {
-                            change.consume()
-                            scope.launch { dismissY.snapTo((dismissY.value + amount).coerceAtLeast(0f)) }
-                        }
-                    },
-                )
-            },
+            .background(Kinetic.Bg),
     ) {
-        // Deep hollow-box wireframe behind the player reacting live to Eye Tracker!
-        KineticCorridorBackground(scrollOffsetPx = { liveFraction * 420f })
-
         Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 24.dp, vertical = 12.dp),
         ) {
-            // ── Top Studio HUD: Close + Live Dolby Atmos Toggle + Lobo Jam ──
+            // ── Minimal Top Row (Swipe down here to dismiss) ──
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                scope.launch {
+                                    if (dismissY.value > 150f) {
+                                        PlayerSheet.close()
+                                        dismissY.snapTo(0f)
+                                    } else {
+                                        dismissY.animateTo(0f, Kinetic.morphSpring())
+                                    }
+                                }
+                            },
+                            onDragCancel = { scope.launch { dismissY.animateTo(0f, Kinetic.morphSpring()) } },
+                            onVerticalDrag = { change, amount ->
+                                if (amount > 0f || dismissY.value > 0f) {
+                                    change.consume()
+                                    scope.launch { dismissY.snapTo((dismissY.value + amount).coerceAtLeast(0f)) }
+                                }
+                            },
+                        )
+                    },
             ) {
                 KineticIconButton(
                     icon = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = "Close",
-                    size = 40.dp,
+                    size = 38.dp,
                     onClick = { PlayerSheet.close() },
                 )
 
-                // Quick live Dolby Atmos Spatial pill!
+                // Quiet monochrome Dolby Atmos toggle pill (zero neon!)
                 KineticPill(
                     text = if (atmosOn) "ATMOS · ${EqualizerPref.dolbyAtmosMode.label.uppercase()}" else "DOLBY ATMOS",
                     selected = atmosOn,
                     icon = Icons.Rounded.SurroundSound,
-                    accentDot = if (atmosOn) Kinetic.Accent else null,
                     onClick = { EqualizerPref.setDolbyAtmos(context, !atmosOn) },
                 )
 
                 KineticIconButton(
                     icon = Icons.Rounded.Groups,
                     contentDescription = "Lobo Jam",
-                    size = 40.dp,
-                    tint = if (jamState.isConnected) Kinetic.Accent else Kinetic.Ink,
+                    size = 38.dp,
+                    tint = if (jamState.isConnected) Kinetic.Ink else Kinetic.Muted,
                     onClick = { LoboJamManager.openSheet() },
                 )
             }
 
-            // ── Center Stage: 3D Polycarbonate CD Jewel Case (Ref 3) OR Synced Lyrics ──
+            // ── Center Stage: Interactive 360° Draggable 3D CD Jewel Case (EXACT Ref 3!) OR Synced Lyrics ──
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(vertical = 14.dp),
+                    .padding(vertical = 10.dp),
             ) {
-                Crossfade(targetState = showLyrics, animationSpec = tween(260), label = "kineticPlayerStage") { lyricsOpen ->
+                Crossfade(targetState = showLyrics, animationSpec = tween(260), label = "discPlayerStage") { lyricsOpen ->
                     if (lyricsOpen) {
-                        KineticCard(
-                            containerColor = Kinetic.SurfaceGlass,
-                            cornerRadius = 22.dp,
-                            modifier = Modifier.fillMaxSize(),
+                        val listState = rememberLazyListState()
+                        val activeIdx = remember(posMs, lyricsLines) {
+                            lyricsLines.indexOfLast { it.first <= posMs }.coerceAtLeast(-1)
+                        }
+                        LaunchedEffect(activeIdx) {
+                            if (activeIdx >= 0) runCatching { listState.animateScrollToItem((activeIdx - 2).coerceAtLeast(0)) }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Kinetic.Surface)
+                                .border(Kinetic.BorderWidth, Kinetic.Hairline, RoundedCornerShape(16.dp)),
                         ) {
-                            val listState = rememberLazyListState()
-                            val activeIdx = remember(posMs, lyricsLines) {
-                                lyricsLines.indexOfLast { it.first <= posMs }.coerceAtLeast(-1)
-                            }
-                            LaunchedEffect(activeIdx) {
-                                if (activeIdx >= 0) runCatching { listState.animateScrollToItem((activeIdx - 2).coerceAtLeast(0)) }
-                            }
                             if (lyricsLoading) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("LOADING LYRICS…", color = Kinetic.Muted, fontFamily = Kinetic.Mono, fontSize = 11.sp, letterSpacing = 1.2.sp)
+                                    Text("LOADING LYRICS…", color = Kinetic.Muted, fontFamily = Kinetic.Mono, fontSize = 10.sp, letterSpacing = 1.4.sp)
                                 }
                             } else if (lyricsLines.isEmpty()) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("NO SYNCED LYRICS", color = Kinetic.Muted, fontFamily = Kinetic.Mono, fontSize = 11.sp, letterSpacing = 1.2.sp)
+                                    Text("NO SYNCED LYRICS", color = Kinetic.Muted, fontFamily = Kinetic.Mono, fontSize = 10.sp, letterSpacing = 1.4.sp)
                                 }
                             } else {
                                 LazyColumn(
                                     state = listState,
-                                    contentPadding = PaddingValues(18.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    contentPadding = PaddingValues(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
                                     itemsIndexed(lyricsLines) { idx, (ts, line) ->
                                         val isNow = idx == activeIdx
                                         Text(
                                             text = line.ifBlank { "—" },
-                                            color = if (isNow) Kinetic.Ink else Kinetic.Muted.copy(alpha = 0.55f),
+                                            color = if (isNow) Kinetic.Ink else Kinetic.Muted.copy(alpha = 0.45f),
                                             fontSize = if (isNow) 22.sp else 16.sp,
-                                            fontWeight = if (isNow) FontWeight.Bold else FontWeight.Normal,
+                                            fontWeight = if (isNow) FontWeight.SemiBold else FontWeight.Normal,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable { if (ts > 0L) SongPlayer.seekTo(ts) }
-                                                .padding(vertical = 4.dp),
+                                                .padding(vertical = 3.dp),
                                         )
                                     }
                                 }
@@ -593,231 +602,269 @@ private fun KineticPlayerContent(navController: NavHostController) {
                         }
                     } else {
                         val playScale by animateFloatAsState(
-                            targetValue = if (playing) 1f else 0.90f,
+                            targetValue = if (playing) 1f else 0.93f,
                             animationSpec = Kinetic.morphSpring(),
-                            label = "jewelPlayScale",
+                            label = "discPlayScale",
                         )
-                        val shape = RoundedCornerShape(18.dp)
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxWidth(0.84f)
-                                .aspectRatio(1f)
-                                .pointerInput(Unit) {
-                                    detectHorizontalDragGestures(
-                                        onDragEnd = {
-                                            val dx = cardDragX.value
-                                            scope.launch {
-                                                if (dx < -130f) {
-                                                    Haptics.click()
-                                                    SongPlayer.next()
-                                                } else if (dx > 130f) {
-                                                    Haptics.click()
-                                                    SongPlayer.previous()
-                                                }
-                                                cardDragX.animateTo(0f, Kinetic.morphSpring())
-                                            }
-                                        },
-                                        onDragCancel = {
-                                            scope.launch { cardDragX.animateTo(0f, Kinetic.morphSpring()) }
-                                        },
-                                        onHorizontalDrag = { change, amount ->
-                                            change.consume()
-                                            scope.launch { cardDragX.snapTo((cardDragX.value + amount * 0.85f).coerceIn(-250f, 250f)) }
-                                        },
-                                    )
-                                }
-                                .graphicsLayer {
-                                    val dx = cardDragX.value
-                                    translationX = dx + if (KineticPref.parallax3d) pose.x * 18.dp.toPx() else 0f
-                                    translationY = if (KineticPref.parallax3d) pose.y * 15.dp.toPx() else 0f
-                                    rotationY = (dx / 15f).coerceIn(-18f, 18f) + if (KineticPref.parallax3d) pose.x * 15f else 0f
-                                    rotationX = if (KineticPref.parallax3d) -pose.y * 12.5f else 0f
-                                    val sc = playScale * (1f + if (KineticPref.parallax3d) pose.z * 0.08f else 0f)
-                                    scaleX = sc
-                                    scaleY = sc
-                                    cameraDistance = 10.5f * this.density
-                                    shadowElevation = 22.dp.toPx()
-                                    this.shape = shape
-                                    clip = true
-                                }
-                                .background(Kinetic.Surface)
-                                .kineticJewelSheen(cornerRadius = 18.dp, focus = 1f)
-                                .immersiveRgbDotWave(triggerKey = "$title|$playing", cornerRadius = 18.dp, intensity = 0.9f),
+                        val hintAlpha by animateFloatAsState(
+                            targetValue = if (isRotatingCase) 0f else 0.62f,
+                            animationSpec = tween(220),
+                            label = "dragHintAlpha",
+                        )
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxSize(),
                         ) {
-                            GlideImage(
-                                model = cover,
-                                contentDescription = title,
-                                contentScale = ContentScale.Crop,
-                                loading = placeholder(R.drawable.placeholder),
-                                failure = placeholder(R.drawable.placeholder),
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(width = 276.dp, height = 250.dp)
+                                    .pointerInput(Unit) {
+                                        detectDragGestures(
+                                            onDragStart = { isRotatingCase = true },
+                                            onDragEnd = {
+                                                isRotatingCase = false
+                                                scope.launch {
+                                                    // Snap gracefully back to poised 3D showcase tilt
+                                                    launch { caseRotY.animateTo(-12f, Kinetic.morphSpring()) }
+                                                    launch { caseRotX.animateTo(5f, Kinetic.morphSpring()) }
+                                                }
+                                            },
+                                            onDragCancel = {
+                                                isRotatingCase = false
+                                                scope.launch {
+                                                    launch { caseRotY.animateTo(-12f, Kinetic.morphSpring()) }
+                                                    launch { caseRotX.animateTo(5f, Kinetic.morphSpring()) }
+                                                }
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                scope.launch {
+                                                    caseRotY.snapTo((caseRotY.value + dragAmount.x * 0.45f).coerceIn(-180f, 180f))
+                                                    caseRotX.snapTo((caseRotX.value - dragAmount.y * 0.32f).coerceIn(-48f, 48f))
+                                                }
+                                            },
+                                        )
+                                    },
+                            ) {
+                                DiscJewelCase3d(
+                                    imageUrl = cover,
+                                    contentDescription = title,
+                                    lightShift = caseRotY.value / 45f,
+                                    showDiscSpindle = true,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val px = if (parallaxOn) pose.x else 0f
+                                            val py = if (parallaxOn) pose.y else 0f
+                                            val pz = if (parallaxOn) pose.z else 0f
+                                            translationX = px * 16.dp.toPx()
+                                            translationY = py * 13.dp.toPx()
+                                            rotationY = caseRotY.value + px * 16f
+                                            rotationX = caseRotX.value - py * 13f
+                                            val sc = playScale * (1f + pz * 0.08f)
+                                            scaleX = sc
+                                            scaleY = sc
+                                            cameraDistance = 9.5f * this.density
+                                            shadowElevation = 24.dp.toPx()
+                                        },
+                                )
+                            }
+
+                            Spacer(Modifier.height(16.dp))
+
+                            // Exact Ref 3 delicate hairline "Drag to rotate" callout!
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.graphicsLayer { alpha = hintAlpha },
+                            ) {
+                                Box(Modifier.width(18.dp).height(0.75.dp).background(Kinetic.Muted))
+                                Text(
+                                    text = "Drag to rotate",
+                                    color = Kinetic.Muted,
+                                    fontSize = 11.sp,
+                                    letterSpacing = 0.4.sp,
+                                )
+                                Box(Modifier.width(18.dp).height(0.75.dp).background(Kinetic.Muted))
+                            }
                         }
                     }
                 }
             }
 
-            // ── Track Info + Like ──
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
+            // ── Centered Crisp Editorial Track Info (EXACT Ref 3!) ──
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = title.ifBlank { "No Track" },
-                        color = Kinetic.Ink,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (album.isNotBlank()) "$singer · $album" else singer,
-                        color = Kinetic.Muted,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                KineticIconButton(
-                    icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = "Like",
-                    size = 40.dp,
-                    tint = if (liked) Kinetic.ElectricCrimson else Kinetic.Ink,
-                    onClick = {
-                        val next = !liked
-                        Graph.currentSongState.updateLikeState(next)
-                        if (np.uri.isNotBlank()) SongPlayer.setSaved(np.uri, next)
-                    },
+                Text(
+                    text = title.ifBlank { "No Track" },
+                    color = Kinetic.Ink,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.5).sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                val meta = if (album.isNotBlank()) "$singer · $album" else singer
+                Text(
+                    text = meta,
+                    color = Kinetic.Muted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // ── Ref 3 DISC™ Signature Dot-Matrix Waveform Scrubber ──
-            DotMatrixWaveformScrubber(
-                fraction = liveFraction,
-                playing = playing,
-                pulsePhase = pulsePhase,
-                onSeekStart = { f -> seeking = true; seekFraction = f },
-                onSeekChange = { f -> seekFraction = f },
-                onSeekEnd = { f ->
-                    seeking = false
-                    if (durMs > 0L) SongPlayer.seekTo((f * durMs).toLong())
-                },
-            )
+            // ── High-Density Fine Symmetrical Dot-Matrix Waveform Scrubber (EXACT Ref 3!) ──
             Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = formatKineticMs(if (seeking) (seekFraction * durMs).toLong() else posMs),
                     color = Kinetic.Muted,
                     fontFamily = Kinetic.Mono,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
+                )
+                DotMatrixWaveformScrubber(
+                    fraction = liveFraction,
+                    playing = playing,
+                    pulsePhase = pulsePhase,
+                    onSeekStart = { f -> seeking = true; seekFraction = f },
+                    onSeekChange = { f -> seekFraction = f },
+                    onSeekEnd = { f ->
+                        seeking = false
+                        if (durMs > 0L) SongPlayer.seekTo((f * durMs).toLong())
+                    },
+                    modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = formatKineticMs(durMs),
                     color = Kinetic.Muted,
                     fontFamily = Kinetic.Mono,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(22.dp))
 
-            // ── Minimal Circular Studio Transport Controls (Ref 3) ──
+            // ── Minimal Monochrome Circular Transport Controls (EXACT Ref 3 `step_50`!) ──
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                KineticIconButton(
-                    icon = Icons.Rounded.Shuffle,
+                Icon(
+                    imageVector = Icons.Rounded.Shuffle,
                     contentDescription = "Shuffle",
-                    size = 40.dp,
-                    tint = if (shuffle) Kinetic.Accent else Kinetic.Muted,
-                    onClick = {
-                        val next = !shuffle
-                        Graph.currentSongState.shuffle.value = next
-                        SongPlayer.setShuffle(next)
-                    },
-                )
-                KineticIconButton(
-                    icon = Icons.Rounded.SkipPrevious,
-                    contentDescription = "Previous",
-                    size = 48.dp,
-                    onClick = { SongPlayer.previous() },
-                )
-                Box(
-                    contentAlignment = Alignment.Center,
+                    tint = if (shuffle) Kinetic.Ink else Kinetic.Subtle,
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Kinetic.PillActiveBg)
-                        .clickable {
+                        .size(20.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
                             Haptics.click()
-                            if (playing) SongPlayer.pause() else SongPlayer.play()
+                            val next = !shuffle
+                            Graph.currentSongState.shuffle.value = next
+                            SongPlayer.setShuffle(next)
                         },
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    Icon(
-                        imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (playing) "Pause" else "Play",
-                        tint = Kinetic.PillActiveFg,
-                        modifier = Modifier.size(32.dp),
+                    KineticIconButton(
+                        icon = Icons.Rounded.SkipPrevious,
+                        contentDescription = "Previous",
+                        size = 48.dp,
+                        onClick = { SongPlayer.previous() },
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(CircleShape)
+                            .background(Kinetic.SurfaceRaised)
+                            .border(1.dp, Kinetic.StrongBorder, CircleShape)
+                            .clickable {
+                                Haptics.click()
+                                if (playing) SongPlayer.pause() else SongPlayer.play()
+                            },
+                    ) {
+                        Icon(
+                            imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (playing) "Pause" else "Play",
+                            tint = Kinetic.Ink,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                    KineticIconButton(
+                        icon = Icons.Rounded.SkipNext,
+                        contentDescription = "Next",
+                        size = 48.dp,
+                        onClick = { SongPlayer.next() },
                     )
                 }
-                KineticIconButton(
-                    icon = Icons.Rounded.SkipNext,
-                    contentDescription = "Next",
-                    size = 48.dp,
-                    onClick = { SongPlayer.next() },
-                )
+
                 val repIcon = if (repeatMode == LocalRepeat.ONCE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat
-                KineticIconButton(
-                    icon = repIcon,
+                Icon(
+                    imageVector = repIcon,
                     contentDescription = "Repeat",
-                    size = 40.dp,
-                    tint = if (repeatMode != LocalRepeat.OFF) Kinetic.Accent else Kinetic.Muted,
-                    onClick = { SongPlayer.cycleRepeat() },
+                    tint = if (repeatMode != LocalRepeat.OFF) Kinetic.Ink else Kinetic.Subtle,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            Haptics.click()
+                            SongPlayer.cycleRepeat()
+                        },
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // ── Bottom Studio Action Pills: Lyrics · EQ/Karaoke · Band · Queue ──
+            // ── Discreet Monochrome Bottom Strip (Lyrics · EQ · Band · Queue · Like — ZERO heavy pills!) ──
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceAround,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
             ) {
-                KineticPill(
-                    text = "Lyrics",
-                    selected = showLyrics,
+                PlayerMicroAction(
                     icon = Icons.Rounded.Lyrics,
-                    modifier = Modifier.weight(1f),
+                    label = "Lyrics",
+                    active = showLyrics,
                     onClick = { showLyrics = !showLyrics },
                 )
-                KineticPill(
-                    text = "EQ",
-                    selected = EqualizerPref.enabled || EqualizerPref.vocalReduction > 0.01f,
+                PlayerMicroAction(
                     icon = Icons.Rounded.Equalizer,
-                    modifier = Modifier.weight(1f),
+                    label = "EQ",
+                    active = EqualizerPref.enabled || EqualizerPref.vocalReduction > 0.01f,
                     onClick = {
                         PlayerSheet.close()
                         navController.navigate(Routes.Equalizer.route)
                     },
                 )
-                KineticPill(
-                    text = "Band",
-                    selected = false,
+                PlayerMicroAction(
                     icon = Icons.Rounded.GraphicEq,
-                    modifier = Modifier.weight(1f),
+                    label = "Band",
+                    active = false,
                     onClick = {
                         val activeSong = Graph.currentSongState.queue.value.firstOrNull { it.title == title }
-                            ?: com.music.spotui.data.entity.SongsModel(
+                            ?: SongsModel(
                                 id = Graph.currentSongState.songId.value,
                                 title = title,
                                 singer = singer,
@@ -830,14 +877,24 @@ private fun KineticPlayerContent(navController: NavHostController) {
                         PlayerSheet.close()
                     },
                 )
-                KineticPill(
-                    text = "Queue",
-                    selected = false,
+                PlayerMicroAction(
                     icon = Icons.Rounded.QueueMusic,
-                    modifier = Modifier.weight(1f),
+                    label = "Queue",
+                    active = false,
                     onClick = {
                         PlayerSheet.close()
                         navController.navigate(Routes.Queue.route)
+                    },
+                )
+                PlayerMicroAction(
+                    icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    label = "Like",
+                    active = liked,
+                    activeTint = Kinetic.ElectricCrimson,
+                    onClick = {
+                        val next = !liked
+                        Graph.currentSongState.updateLikeState(next)
+                        if (np.uri.isNotBlank()) SongPlayer.setSaved(np.uri, next)
                     },
                 )
             }
@@ -845,7 +902,43 @@ private fun KineticPlayerContent(navController: NavHostController) {
     }
 }
 
-/** Interactive Dot-Matrix Waveform Scrubber inspired by DISC™ Archive (Ref 3). */
+@Composable
+private fun PlayerMicroAction(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    activeTint: Color = Kinetic.Ink,
+    onClick: () -> Unit,
+) {
+    val tint = if (active) activeTint else Kinetic.Muted
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                Haptics.click()
+                onClick()
+            }
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+        Text(
+            text = label,
+            color = tint,
+            fontSize = 9.sp,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            letterSpacing = 0.3.sp,
+        )
+    }
+}
+
+/**
+ * **High-Density Symmetrical Fine Dot-Matrix Waveform Scrubber** (EXACT Ref 3 `step_50` / `step_51`):
+ * 60 crisp columns × up to 9 tiny monochrome dots centered vertically — pure white played, soft dim unplayed.
+ */
 @Composable
 private fun DotMatrixWaveformScrubber(
     fraction: Float,
@@ -854,15 +947,14 @@ private fun DotMatrixWaveformScrubber(
     onSeekStart: (Float) -> Unit,
     onSeekChange: (Float) -> Unit,
     onSeekEnd: (Float) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val activeCol = Kinetic.Accent
     val playedCol = Kinetic.Ink
-    val idleCol = Kinetic.Hairline
-    val bars = 42
+    val idleCol = Kinetic.Ink.copy(alpha = 0.22f)
+    val bars = 60
 
     Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .height(34.dp)
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
@@ -886,27 +978,29 @@ private fun DotMatrixWaveformScrubber(
         val w = size.width
         val h = size.height
         val colStep = w / bars
-        val dotR = (colStep * 0.24f).coerceIn(1.6.dp.toPx(), 2.8.dp.toPx())
+        val dotR = (colStep * 0.26f).coerceIn(1.0.dp.toPx(), 1.55.dp.toPx())
         val activeBar = (fraction * bars).toInt().coerceIn(0, bars - 1)
+        val maxDots = 9
+        val spacing = h / (maxDots + 0.5f)
 
         for (i in 0 until bars) {
-            // Deterministic musical waveform silhouette + subtle live dance when playing
-            val env = 0.28f + 0.52f * abs(sin(i * 0.41 + 0.8)).toFloat() + 0.20f * abs(sin(i * 0.93)).toFloat()
-            val dance = if (playing && i <= activeBar) 0.14f * sin(pulsePhase + i * 0.6).toFloat() else 0f
-            val hFrac = (env + dance).coerceIn(0.18f, 1f)
-            val dots = (hFrac * 5).roundToInt().coerceIn(1, 5)
+            // Musical envelope silhouette with natural peaks/valleys like Ref 3's fine waveform
+            val env = 0.20f +
+                0.44f * abs(sin(i * 0.31 + 0.6)).toFloat() +
+                0.24f * abs(sin(i * 0.77 + 1.2)).toFloat() +
+                0.12f * abs(sin(i * 1.43)).toFloat()
+            val dance = if (playing && i <= activeBar) 0.10f * sin(pulsePhase + i * 0.45).toFloat() else 0f
+            val hFrac = (env + dance).coerceIn(0.14f, 1f)
+            // Odd count keeps waveform strictly symmetrical about center horizontal axis
+            val rawDots = (hFrac * maxDots).roundToInt().coerceIn(1, maxDots)
+            val dots = if (rawDots % 2 == 0) (rawDots - 1).coerceAtLeast(1) else rawDots
             val cx = i * colStep + colStep * 0.5f
-            val col = when {
-                i == activeBar -> activeCol
-                i < activeBar -> playedCol
-                else -> idleCol
-            }
-            val spacing = h / 5.5f
+            val col = if (i <= activeBar) playedCol else idleCol
             val topY = (h - (dots - 1) * spacing) * 0.5f
             for (d in 0 until dots) {
                 drawCircle(
                     color = col,
-                    radius = if (i == activeBar) dotR * 1.15f else dotR,
+                    radius = dotR,
                     center = Offset(cx, topY + d * spacing),
                 )
             }

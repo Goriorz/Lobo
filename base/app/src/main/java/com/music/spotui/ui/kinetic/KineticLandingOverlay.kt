@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,11 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,8 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -72,7 +72,6 @@ import com.music.spotui.di.Graph
 import com.music.spotui.di.Haptics
 import com.music.spotui.di.SongPlayer
 import com.music.spotui.ui.look.LocalSpatialParallax
-import com.music.spotui.ui.look.SpatialParallaxPref
 import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.navigation.albumRoute
 import com.music.spotui.ui.navigation.artistRoute
@@ -83,24 +82,26 @@ import com.music.spotui.ui.viewmodel.HomeViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private data class LandingSpotlight(
+private data class LandingCover(
     val title: String,
-    val subtitle: String,
     val imageUrl: String,
     val homeItem: HomeItem? = null,
 )
 
 /**
- * **Kinetic Interactive Viewfinder Landing Page** (inspired by Pinterest Reference #5 — Kirill Epler):
+ * **Ref 5 (`Kirill Epler — ALL PURPOSE / ASPECT TEST`) Pure-Black Viewfinder Landing Page**:
  *
- * - Framed inside a crisp architectural camera viewfinder (L-corner brackets, side crosshairs,
- *   segmented phase bar `||||||||||`, live `EYE 3D` indicator).
- * - Displays your **most-listened / recent top picks** in a kinetic 3-stage 3D morphing stack:
- *   1. **Single Centered Hero Card**
- *   2. **3D Fanned Y-Rotated Perspective Deck**
- *   3. **Layered Editorial 3D Collage Cluster**
- * - Reacts live to **Zero-Lag 3D Eye/Face Tracking** (feels like peeking inside a hollow gallery box!).
- * - Press **`START ▷`** (or swipe up) for a continuous **Z-axis fly-through zoom** directly into Home!
+ * - 100% pure pitch `#000000` canvas (zero wireframe noise, zero neon clutter).
+ * - Crisp monochrome viewfinder frame: 4 corner L-brackets, left/right midpoint crosshairs `├` `┤`,
+ *   tiny top-left `LOBO`, crisp hollow top-right `▷` play outline, bottom-left bordered 12-tick bar
+ *   `[||||||||||||]`, and bottom-right `MOST PLAYED`.
+ * - Center renders up to **9 pure, text-free, full-bleed rounded artwork covers** from the user's
+ *   most-listened feed, continuously morphing across the exact 3 visual states:
+ *   1. **Single Centered Vertical Portrait Card**
+ *   2. **Tight Overlapping 3D Perspective Deck**
+ *   3. **Dense 9-Card Layered Mosaic Cluster**
+ * - Clean monochrome `START ▷` button below launches straight into the 3D Corridor Home with a
+ *   smooth Z-axis fly-through zoom!
  */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
@@ -109,6 +110,7 @@ fun KineticLandingOverlay(navController: NavController) {
     val vm: HomeViewModel = viewModel()
     val homeState by vm.home.collectAsState()
     val pose = LocalSpatialParallax.current
+    val parallaxOn = KineticPref.parallax3d
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -117,56 +119,44 @@ fun KineticLandingOverlay(navController: NavController) {
         vm.refreshIfStale()
     }
 
-    // Collect top listened items from the user's live Home feed + currently playing track fallback
-    val spotlights = remember(homeState, Graph.currentSongState.title.value, Graph.currentSongState.coverUri.value) {
-        val out = mutableListOf<LandingSpotlight>()
+    val covers = remember(homeState, Graph.currentSongState.title.value, Graph.currentSongState.coverUri.value) {
+        val out = mutableListOf<LandingCover>()
         val res = homeState
         if (res is Response.Success) {
             val cleaned = res.data.sections.withoutPodcastShows().withoutDj()
             cleaned.flatMap { it.items }
                 .filter { it.imageUrl.isNotBlank() }
-                .distinctBy { it.name }
-                .take(6)
+                .distinctBy { it.imageUrl }
+                .take(9)
                 .forEach { item ->
-                    val sub = when (item) {
-                        is HomeItem.Artist -> "TOP ARTIST"
-                        is HomeItem.Album -> item.artists.ifBlank { "FREQUENT ALBUM" }
-                        is HomeItem.Playlist -> item.subtitle.ifBlank { "HEAVY ROTATION" }
-                        is HomeItem.Song -> item.song.singer
-                        is HomeItem.Show -> item.subtitle.ifBlank { "LISTENED" }
-                    }
-                    out += LandingSpotlight(item.name, sub, item.imageUrl, item)
+                    out += LandingCover(item.name, item.imageUrl, item)
                 }
         }
         val curTitle = Graph.currentSongState.title.value
         val curCover = Graph.currentSongState.coverUri.value
-        if (out.isEmpty() && curTitle.isNotBlank()) {
-            out += LandingSpotlight(curTitle, Graph.currentSongState.singer.value.ifBlank { "NOW PLAYING" }, curCover)
-        }
-        if (out.isEmpty()) {
-            out += LandingSpotlight("LOBO KINETIC 3D", "SPATIAL SOUND GALLERY", "")
+        if (out.isEmpty() && curCover.isNotBlank()) {
+            out += LandingCover(curTitle.ifBlank { "Now Playing" }, curCover)
         }
         out
     }
 
-    var stage by remember { mutableIntStateOf(0) } // 0 = Hero, 1 = 3D Fan Deck, 2 = Editorial Collage
+    var stage by remember { mutableIntStateOf(0) } // 0 = Single Hero, 1 = Tight 3D Deck, 2 = 9-Card Mosaic Cluster
     var activeCard by remember { mutableIntStateOf(0) }
     val flyThrough = remember { Animatable(0f) }
 
-    // Continuous kinetic morph cycle (Hero -> 3D Fanned Deck -> Editorial Collage -> Hero)
-    LaunchedEffect(KineticLandingController.visible, spotlights.size) {
+    LaunchedEffect(KineticLandingController.visible, covers.size) {
         if (!KineticLandingController.visible) return@LaunchedEffect
         flyThrough.snapTo(0f)
         while (KineticLandingController.visible) {
-            delay(2_600L)
+            delay(2_200L)
             stage = (stage + 1) % 3
-            if (stage == 0 && spotlights.size > 1) {
-                activeCard = (activeCard + 1) % spotlights.size
+            if (stage == 0 && covers.size > 1) {
+                activeCard = (activeCard + 1) % covers.size
             }
         }
     }
 
-    fun enterGallery(onAfter: (() -> Unit)? = null) {
+    fun enterApp(onAfter: (() -> Unit)? = null) {
         if (flyThrough.isRunning) return
         Haptics.click()
         scope.launch {
@@ -179,13 +169,13 @@ fun KineticLandingOverlay(navController: NavController) {
 
     AnimatedVisibility(
         visible = KineticLandingController.visible,
-        enter = fadeIn(tween(260)),
-        exit = scaleOut(targetScale = 1.24f, animationSpec = tween(320)) + fadeOut(tween(260)),
+        enter = fadeIn(tween(240)),
+        exit = scaleOut(targetScale = 1.22f, animationSpec = tween(300)) + fadeOut(tween(240)),
     ) {
-        val bg = Kinetic.Bg
-        val ink = Kinetic.Ink
-        val muted = Kinetic.Muted
-        val accent = Kinetic.Accent
+        // Pure pitch black #000000 just like Ref 5 (pure gallery white ink)
+        val pureBg = Color(0xFF000000)
+        val pureInk = Color(0xFFFFFFFF)
+        val frameInk = Color.White.copy(alpha = 0.44f)
         val ft = flyThrough.value
 
         Box(
@@ -197,54 +187,55 @@ fun KineticLandingOverlay(navController: NavController) {
                     scaleY = s
                     alpha = (1f - ft).coerceIn(0f, 1f)
                 }
-                .background(bg)
-                .pointerInput(spotlights.size) {
+                .background(pureBg)
+                .pointerInput(covers.size) {
                     detectHorizontalDragGestures { _, dragAmount ->
-                        if (dragAmount < -36f && spotlights.size > 1) {
-                            activeCard = (activeCard + 1) % spotlights.size
-                            stage = 1
-                        } else if (dragAmount > 36f && spotlights.size > 1) {
-                            activeCard = (activeCard - 1 + spotlights.size) % spotlights.size
-                            stage = 1
+                        if (dragAmount < -34f && covers.size > 1) {
+                            activeCard = (activeCard + 1) % covers.size
+                            stage = (stage + 1) % 3
+                        } else if (dragAmount > 34f && covers.size > 1) {
+                            activeCard = (activeCard - 1 + covers.size) % covers.size
+                            stage = (stage + 1) % 3
                         }
                     }
                 }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures { _, dragAmount ->
-                        if (dragAmount < -44f) enterGallery()
+                        if (dragAmount < -40f) enterApp()
                     }
                 },
         ) {
-            // Deep hollow-box 3D wireframe behind the landing viewfinder
-            KineticCorridorBackground(scrollOffsetPx = { stage * 140f + ft * 420f })
-
-            // Viewfinder architectural frame: 4 L-brackets + midpoint side crosshairs (Ref 5)
+            // ── Exact Ref 5 Viewfinder Frame: 4 corner L-brackets + left/right midpoint ticks ──
             Canvas(
-                Modifier
+                modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
-                val stroke = 1.3.dp.toPx()
+                val stroke = 1.15.dp.toPx()
                 val arm = 18.dp.toPx()
-                val frameCol = ink.copy(alpha = 0.48f)
-                // Top-left bracket
-                drawLine(frameCol, Offset(0f, 0f), Offset(arm, 0f), stroke)
-                drawLine(frameCol, Offset(0f, 0f), Offset(0f, arm), stroke)
-                // Top-right bracket
-                drawLine(frameCol, Offset(size.width, 0f), Offset(size.width - arm, 0f), stroke)
-                drawLine(frameCol, Offset(size.width, 0f), Offset(size.width, arm), stroke)
-                // Bottom-left bracket
-                drawLine(frameCol, Offset(0f, size.height), Offset(arm, size.height), stroke)
-                drawLine(frameCol, Offset(0f, size.height), Offset(0f, size.height - arm), stroke)
-                // Bottom-right bracket
-                drawLine(frameCol, Offset(size.width, size.height), Offset(size.width - arm, size.height), stroke)
-                drawLine(frameCol, Offset(size.width, size.height), Offset(size.width, size.height - arm), stroke)
-                // Left & right midpoint tick crosshairs `-|` / `|-`
-                val midY = size.height * 0.5f
-                drawLine(frameCol, Offset(0f, midY), Offset(10.dp.toPx(), midY), stroke)
-                drawLine(frameCol, Offset(size.width - 10.dp.toPx(), midY), Offset(size.width, midY), stroke)
+                val tick = 9.dp.toPx()
+                val w = size.width
+                val h = size.height
+                // Top-left L
+                drawLine(frameInk, Offset(0f, 0f), Offset(arm, 0f), stroke)
+                drawLine(frameInk, Offset(0f, 0f), Offset(0f, arm), stroke)
+                // Top-right L
+                drawLine(frameInk, Offset(w, 0f), Offset(w - arm, 0f), stroke)
+                drawLine(frameInk, Offset(w, 0f), Offset(w, arm), stroke)
+                // Bottom-left L
+                drawLine(frameInk, Offset(0f, h), Offset(arm, h), stroke)
+                drawLine(frameInk, Offset(0f, h), Offset(0f, h - arm), stroke)
+                // Bottom-right L
+                drawLine(frameInk, Offset(w, h), Offset(w - arm, h), stroke)
+                drawLine(frameInk, Offset(w, h), Offset(w, h - arm), stroke)
+                // Left & right center crosshairs `├` `┤`
+                val midY = h * 0.5f
+                drawLine(frameInk, Offset(0f, midY), Offset(tick, midY), stroke)
+                drawLine(frameInk, Offset(0f, midY - 6.dp.toPx()), Offset(0f, midY + 6.dp.toPx()), stroke)
+                drawLine(frameInk, Offset(w - tick, midY), Offset(w, midY), stroke)
+                drawLine(frameInk, Offset(w, midY - 6.dp.toPx()), Offset(w, midY + 6.dp.toPx()), stroke)
             }
 
             Column(
@@ -253,320 +244,302 @@ fun KineticLandingOverlay(navController: NavController) {
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 28.dp),
+                    .padding(horizontal = 32.dp, vertical = 28.dp),
             ) {
-                // ── Top Viewfinder HUD ──
+                // ── Top Viewfinder Row: `LOBO` left · crisp hollow `▷` play outline right ──
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 ) {
-                    Column {
-                        Text(
-                            text = "LOBO · KINETIC 3D",
-                            color = ink,
-                            fontFamily = Kinetic.Mono,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp,
-                        )
-                        Text(
-                            text = "MOST PLAYED ARCHIVE",
-                            color = muted,
-                            fontFamily = Kinetic.Mono,
-                            fontSize = 9.sp,
-                            letterSpacing = 1.2.sp,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val modeTag = if (SpatialParallaxPref.faceLocked) "EYE 3D · LIVE" else if (Kinetic.isLight) "STUDIO LIGHT" else "OBSIDIAN"
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Kinetic.SurfaceGlass)
-                                .border(Kinetic.BorderWidth, Kinetic.StrongBorder, RoundedCornerShape(50))
-                                .clickable {
-                                    Haptics.click()
-                                    KineticPref.toggleThemeMode(context)
-                                }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = modeTag,
-                                color = if (SpatialParallaxPref.faceLocked) accent else ink,
-                                fontFamily = Kinetic.Mono,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
+                    Text(
+                        text = "LOBO",
+                        color = pureInk.copy(alpha = 0.85f),
+                        fontFamily = Kinetic.Mono,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 2.4.sp,
+                    )
+                    // Exact hollow wireframe triangle `▷` from Ref 5 (tapping enters immediately!)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { enterApp() },
+                    ) {
+                        Canvas(Modifier.size(13.dp)) {
+                            val p = Path().apply {
+                                moveTo(size.width * 0.14f, size.height * 0.08f)
+                                lineTo(size.width * 0.92f, size.height * 0.5f)
+                                lineTo(size.width * 0.14f, size.height * 0.92f)
+                                close()
+                            }
+                            drawPath(
+                                path = p,
+                                color = pureInk.copy(alpha = 0.85f),
+                                style = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                             )
                         }
                     }
                 }
 
-                // ── Center Kinetic 3D Morphing Card Deck (Hero ↔ 3D Fan ↔ Collage) ──
+                // ── Center Stage: Pure Clean Text-Free Rounded Artwork Cards (Exact Ref 5 3-Phase Morph!) ──
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .graphicsLayer {
-                            translationX = pose.x * 16.dp.toPx()
-                            translationY = pose.y * 13.dp.toPx()
-                            rotationY = pose.x * 11f
-                            rotationX = -pose.y * 9f
-                            val zs = 1f + pose.z * 0.08f
-                            scaleX = zs
-                            scaleY = zs
-                            cameraDistance = 11f * this.density
+                            if (parallaxOn) {
+                                translationX = pose.x * 16.dp.toPx()
+                                translationY = pose.y * 13.dp.toPx()
+                                rotationY = pose.x * 10f
+                                rotationX = -pose.y * 8f
+                                val zs = 1f + pose.z * 0.07f
+                                scaleX = zs
+                                scaleY = zs
+                                cameraDistance = 11f * this.density
+                            }
                         },
                 ) {
-                    val count = spotlights.size.coerceAtMost(5)
-                    val ordered = (0 until count).map { i -> (activeCard + i) % spotlights.size }
+                    val count = covers.size.coerceAtMost(9)
+                    if (count > 0) {
+                        val ordered = (0 until count).map { i -> (activeCard + i) % covers.size }
 
-                    // Draw back-to-front so hero card sits cleanly on top
-                    ordered.reversed().forEachIndexed { revIdx, realIdx ->
-                        val rank = count - 1 - revIdx // 0 = front hero, 1..4 = behind
-                        val spot = spotlights[realIdx]
+                        // Render back-to-front so hero card sits cleanly on top
+                        ordered.reversed().forEachIndexed { revIdx, realIdx ->
+                            androidx.compose.runtime.key(realIdx) {
+                                val rank = count - 1 - revIdx // 0 = frontmost center hero, 1..8 = surrounding
+                                val cover = covers[realIdx]
 
-                        // Target pose per morph stage (Ref 5)
-                        val targetX = when (stage) {
-                            0 -> (rank * 4).dp
-                            1 -> when (rank) {
-                                0 -> 0.dp
-                                1 -> (-64).dp
-                                2 -> 64.dp
-                                3 -> (-110).dp
-                                else -> 110.dp
-                            }
-                            else -> when (rank) {
-                                0 -> (-26).dp
-                                1 -> 58.dp
-                                2 -> (-68).dp
-                                3 -> 46.dp
-                                else -> 0.dp
-                            }
-                        }
-                        val targetY = when (stage) {
-                            0 -> (rank * -6).dp
-                            1 -> (rank * 8).dp
-                            else -> when (rank) {
-                                0 -> (-18).dp
-                                1 -> (-56).dp
-                                2 -> 56.dp
-                                3 -> 68.dp
-                                else -> (-78).dp
-                            }
-                        }
-                        val targetRotY = when (stage) {
-                            0 -> 0f
-                            1 -> when (rank) {
-                                0 -> 0f
-                                1 -> 24f
-                                2 -> -24f
-                                3 -> 36f
-                                else -> -36f
-                            }
-                            else -> if (rank % 2 == 0) 10f else -10f
-                        }
-                        val targetRotZ = when (stage) {
-                            0 -> 0f
-                            1 -> when (rank) {
-                                0 -> 0f
-                                1 -> -7f
-                                2 -> 7f
-                                3 -> -13f
-                                else -> 13f
-                            }
-                            else -> when (rank) {
-                                0 -> -3f
-                                1 -> 5f
-                                2 -> -6f
-                                3 -> 4f
-                                else -> 0f
-                            }
-                        }
-                        val targetScale = when (stage) {
-                            0 -> (1f - rank * 0.06f).coerceAtLeast(0.75f)
-                            1 -> (1f - rank * 0.10f).coerceAtLeast(0.68f)
-                            else -> if (rank == 0) 0.88f else 0.64f
-                        }
-                        val targetAlpha = when {
-                            rank == 0 -> 1f
-                            stage == 0 -> (0.55f - rank * 0.12f).coerceAtLeast(0.14f)
-                            else -> (0.94f - rank * 0.10f).coerceAtLeast(0.55f)
-                        }
+                                // Exact Ref 5 coordinates for each of the 3 morph phases
+                                val targetX = when (stage) {
+                                    0 -> 0.dp // Stage 0: clean single centered portrait card!
+                                    1 -> when (rank) { // Stage 1: tight overlapping 3D perspective deck
+                                        0 -> 0.dp
+                                        1 -> (-34).dp
+                                        2 -> 34.dp
+                                        3 -> (-68).dp
+                                        4 -> 68.dp
+                                        5 -> (-100).dp
+                                        6 -> 100.dp
+                                        else -> 0.dp
+                                    }
+                                    else -> when (rank) { // Stage 2: dense 9-card overlapping mosaic cluster!
+                                        0 -> 0.dp
+                                        1 -> (-86).dp
+                                        2 -> 86.dp
+                                        3 -> (-76).dp
+                                        4 -> 78.dp
+                                        5 -> (-24).dp
+                                        6 -> 32.dp
+                                        7 -> (-108).dp
+                                        else -> 108.dp
+                                    }
+                                }
+                                val targetY = when (stage) {
+                                    0 -> 0.dp
+                                    1 -> (rank * 4).dp
+                                    else -> when (rank) {
+                                        0 -> 0.dp
+                                        1 -> (-64).dp
+                                        2 -> (-58).dp
+                                        3 -> 68.dp
+                                        4 -> 62.dp
+                                        5 -> (-114).dp
+                                        6 -> 110.dp
+                                        7 -> 4.dp
+                                        else -> (-6).dp
+                                    }
+                                }
+                                val targetRotY = when (stage) {
+                                    0 -> 0f
+                                    1 -> when {
+                                        rank == 0 -> 0f
+                                        rank % 2 == 1 -> 28f
+                                        else -> -28f
+                                    }
+                                    else -> when {
+                                        rank == 0 -> 0f
+                                        rank % 2 == 1 -> 9f
+                                        else -> -9f
+                                    }
+                                }
+                                val targetRotZ = when (stage) {
+                                    0 -> 0f
+                                    1 -> when {
+                                        rank == 0 -> 0f
+                                        rank % 2 == 1 -> -4f
+                                        else -> 4f
+                                    }
+                                    else -> when (rank) {
+                                        0 -> 0f
+                                        1 -> -3.5f
+                                        2 -> 3f
+                                        3 -> 2.5f
+                                        4 -> -3f
+                                        else -> 0f
+                                    }
+                                }
+                                val targetScale = when (stage) {
+                                    0 -> if (rank == 0) 1f else 0.78f
+                                    1 -> (1f - rank * 0.075f).coerceAtLeast(0.56f)
+                                    else -> when {
+                                        rank == 0 -> 0.78f
+                                        rank <= 4 -> 0.60f
+                                        else -> 0.48f
+                                    }
+                                }
+                                val targetAlpha = when {
+                                    rank == 0 -> 1f
+                                    stage == 0 -> 0f // Truly single clean centered hero card in Phase 0!
+                                    stage == 1 -> if (rank <= 6) (0.94f - rank * 0.10f).coerceAtLeast(0.28f) else 0f
+                                    else -> (0.95f - rank * 0.05f).coerceAtLeast(0.55f)
+                                }
 
-                        val animX by animateDpAsState(targetX, Kinetic.morphSpring(), label = "lx$realIdx")
-                        val animY by animateDpAsState(targetY, Kinetic.morphSpring(), label = "ly$realIdx")
-                        val animRotY by animateFloatAsState(targetRotY, Kinetic.morphSpring(), label = "lry$realIdx")
-                        val animRotZ by animateFloatAsState(targetRotZ, Kinetic.morphSpring(), label = "lrz$realIdx")
-                        val animScale by animateFloatAsState(targetScale, Kinetic.morphSpring(), label = "lsc$realIdx")
-                        val animAlpha by animateFloatAsState(targetAlpha, tween(340), label = "la$realIdx")
+                                val animX by animateDpAsState(targetX, Kinetic.morphSpring(), label = "vfx$realIdx")
+                                val animY by animateDpAsState(targetY, Kinetic.morphSpring(), label = "vfy$realIdx")
+                                val animRotY by animateFloatAsState(targetRotY, Kinetic.morphSpring(), label = "vfry$realIdx")
+                                val animRotZ by animateFloatAsState(targetRotZ, Kinetic.morphSpring(), label = "vfrz$realIdx")
+                                val animScale by animateFloatAsState(targetScale, Kinetic.morphSpring(), label = "vfsc$realIdx")
+                                val animAlpha by animateFloatAsState(targetAlpha, tween(340), label = "vfa$realIdx")
 
-                        val cardShape = RoundedCornerShape(16.dp)
+                                if (animAlpha > 0.01f) {
+                                    val cardShape = RoundedCornerShape(14.dp)
+                                    // Pure clean full-bleed artwork (ZERO text/overlays on top of the cover!)
+                                    Box(
+                                        modifier = Modifier
+                                            .offset(x = animX, y = animY)
+                                            .size(width = 198.dp, height = 252.dp)
+                                            .graphicsLayer {
+                                                // Layered parallax depth per rank inside the pure-black viewfinder!
+                                                val depthFactor = (1f - rank * 0.11f).coerceAtLeast(0.18f)
+                                                if (parallaxOn) {
+                                                    translationX = pose.x * 12.dp.toPx() * depthFactor
+                                                    translationY = pose.y * 10.dp.toPx() * depthFactor
+                                                }
+                                                rotationY = animRotY
+                                                rotationZ = animRotZ
+                                                scaleX = animScale
+                                                scaleY = animScale
+                                                alpha = animAlpha
+                                                cameraDistance = 11.5f * this.density
+                                                shadowElevation = (22 - rank * 2).coerceAtLeast(4).dp.toPx()
+                                                shape = cardShape
+                                                clip = true
+                                            }
+                                            .background(Color(0xFF141418))
+                                            .clickable(enabled = rank == 0 || stage == 2) {
+                                                val hi = cover.homeItem
+                                                if (hi != null) {
+                                                    enterApp { openKineticHomeItem(navController, context, hi) }
+                                                } else {
+                                                    enterApp()
+                                                }
+                                            },
+                                    ) {
+                                        GlideImage(
+                                            model = cover.imageUrl,
+                                            contentDescription = cover.title,
+                                            contentScale = ContentScale.Crop,
+                                            loading = placeholder(R.drawable.placeholder),
+                                            failure = placeholder(R.drawable.placeholder),
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Ultra-clean minimal black loading reticle while home feed hydrates
                         Box(
                             modifier = Modifier
-                                .offset(x = animX, y = animY)
-                                .size(width = 218.dp, height = 268.dp)
-                                .graphicsLayer {
-                                    rotationY = animRotY
-                                    rotationZ = animRotZ
-                                    scaleX = animScale
-                                    scaleY = animScale
-                                    alpha = animAlpha
-                                    cameraDistance = 12f * this.density
-                                    shadowElevation = (18 - rank * 3).coerceAtLeast(4).dp.toPx()
-                                    shape = cardShape
-                                    clip = true
-                                }
-                                .background(Kinetic.Surface)
-                                .kineticJewelSheen(cornerRadius = 16.dp, focus = if (rank == 0) 1f else 0.4f)
-                                .clickable {
-                                    val hi = spot.homeItem
-                                    if (hi != null) {
-                                        enterGallery { openKineticHomeItem(navController, context, hi) }
-                                    } else {
-                                        enterGallery()
-                                    }
-                                },
-                        ) {
-                            if (spot.imageUrl.isNotBlank()) {
-                                GlideImage(
-                                    model = spot.imageUrl,
-                                    contentDescription = spot.title,
-                                    contentScale = ContentScale.Crop,
-                                    loading = placeholder(R.drawable.placeholder),
-                                    failure = placeholder(R.drawable.placeholder),
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                Box(
-                                    Modifier.fillMaxSize().background(
-                                        Brush.linearGradient(listOf(accent.copy(alpha = 0.35f), Kinetic.SurfaceRaised)),
-                                    ),
-                                )
-                            }
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            0f to Color.Transparent,
-                                            0.55f to Color.Transparent,
-                                            1f to Color.Black.copy(alpha = 0.82f),
-                                        ),
-                                    ),
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(14.dp),
-                            ) {
-                                Text(
-                                    text = spot.subtitle.uppercase(),
-                                    color = accent,
-                                    fontFamily = Kinetic.Mono,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = spot.title,
-                                    color = Color.White,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                                .size(width = 198.dp, height = 252.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(0.9.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
+                        )
                     }
                 }
 
-                // ── Active Spotlight Title + Segmented Indicator + START ▷ Button ──
-                val hero = spotlights[activeCard.coerceIn(0, spotlights.lastIndex)]
-                Text(
-                    text = hero.title,
-                    color = ink,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "FREQUENTLY PLAYED · TAP CARD OR START",
-                    color = muted,
-                    fontFamily = Kinetic.Mono,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.2.sp,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(22.dp))
+                // ── Subtle Focused Cover Title + Clean Monochrome `START ▷` CTA ──
+                val heroTitle = covers.getOrNull(activeCard.coerceIn(0, (covers.size - 1).coerceAtLeast(0)))?.title.orEmpty()
+                if (heroTitle.isNotBlank()) {
+                    Text(
+                        text = heroTitle,
+                        color = pureInk.copy(alpha = 0.72f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.1.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
 
-                // Prominent Kinetic START ▷ CTA
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(Kinetic.PillActiveBg)
-                        .clickable { enterGallery() }
-                        .padding(horizontal = 36.dp, vertical = 14.dp),
+                        .background(pureInk)
+                        .clickable { enterApp() }
+                        .padding(horizontal = 32.dp, vertical = 12.dp),
                 ) {
                     Text(
                         text = "START",
-                        color = Kinetic.PillActiveFg,
+                        color = pureBg,
                         fontFamily = Kinetic.Mono,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.5.sp,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 2.6.sp,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = "Start",
-                        tint = accent,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Spacer(Modifier.width(9.dp))
+                    Canvas(Modifier.size(9.dp)) {
+                        val p = Path().apply {
+                            moveTo(0f, 0f)
+                            lineTo(size.width, size.height * 0.5f)
+                            lineTo(0f, size.height)
+                            close()
+                        }
+                        drawPath(p, color = pureBg)
+                    }
                 }
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(26.dp))
 
-                // Bottom Viewfinder Bar: segmented ticks `||||||||||` + phase label (Ref 5)
+                // ── Exact Ref 5 Bottom Viewfinder Row: bordered 12-tick vertical box `[||||||||||||]` + `MOST PLAYED` ──
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val totalBars = 12
-                        val lit = ((stage + 1) * 4).coerceAtMost(totalBars)
-                        for (b in 0 until totalBars) {
+                    val litBars = ((stage + 1) * 4).coerceAtMost(12)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .border(0.85.dp, frameInk, RoundedCornerShape(2.dp))
+                            .padding(horizontal = 5.dp, vertical = 3.5.dp),
+                    ) {
+                        for (b in 0 until 12) {
                             Box(
                                 Modifier
-                                    .width(2.5.dp)
-                                    .height(if (b < lit) 12.dp else 7.dp)
-                                    .clip(RoundedCornerShape(1.dp))
-                                    .background(if (b < lit) accent else Kinetic.Hairline),
+                                    .width(1.6.dp)
+                                    .height(8.dp)
+                                    .background(if (b < litBars) pureInk.copy(alpha = 0.88f) else pureInk.copy(alpha = 0.22f)),
                             )
                         }
                     }
-                    val stageName = when (stage) {
-                        0 -> "01 · FOCUS"
-                        1 -> "02 · 3D DECK"
-                        else -> "03 · COLLAGE"
-                    }
                     Text(
-                        text = stageName,
-                        color = muted,
+                        text = "MOST PLAYED",
+                        color = pureInk.copy(alpha = 0.58f),
                         fontFamily = Kinetic.Mono,
-                        fontSize = 10.sp,
-                        letterSpacing = 1.2.sp,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.6.sp,
                     )
                 }
             }

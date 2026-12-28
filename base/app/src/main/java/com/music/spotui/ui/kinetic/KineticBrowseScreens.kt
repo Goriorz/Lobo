@@ -1,13 +1,21 @@
 package com.music.spotui.ui.kinetic
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +44,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
@@ -50,6 +59,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,8 +82,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -107,7 +118,6 @@ import com.music.spotui.di.SongPlayer
 import com.music.spotui.jam.LoboJamManager
 import com.music.spotui.ui.components.SongOptionsSheet
 import com.music.spotui.ui.look.LocalSpatialParallax
-import com.music.spotui.ui.look.SpatialParallaxPref
 import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.navigation.TabReselect
 import com.music.spotui.ui.navigation.albumRoute
@@ -125,10 +135,16 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-internal val KINETIC_BOTTOM_CLEARANCE = 166.dp
+internal val KINETIC_BOTTOM_CLEARANCE = 160.dp
+
+private data class HomeGalleryItem(
+    val item: HomeItem,
+    val subtitle: String,
+    val shelfTitle: String,
+)
 
 // ──────────────────────────────────────────────────────────────────────────
-// 1. KINETIC HOME SCREEN — Ref 2 (3D Wireframe Z-Corridor) + Ref 3 (3D Wave)
+// 1. KINETIC HOME — REF 2 (3D WIREFRAME CORRIDOR) & REF 3 (DISC™ 3D WAVE)
 // ──────────────────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalGlideComposeApi::class)
@@ -137,9 +153,14 @@ fun KineticHomeScreen(navController: NavController) {
     val vm: HomeViewModel = viewModel()
     val state by vm.home.collectAsState()
     val jam by LoboJamManager.state.collectAsState()
-    val listState = rememberLazyListState()
     val context = LocalContext.current
     val likedLabel = stringResource(R.string.collection_liked_songs_title)
+
+    var showIndexSheet by remember { mutableStateOf(false) }
+    var jumpCorridorIndex by remember { mutableStateOf<Int?>(null) }
+
+    val hasMini = Graph.currentSongState.title.value.isNotBlank()
+    val stageBottomInset = if (hasMini) 146.dp else 86.dp
 
     LaunchedEffect(Unit) {
         KineticPref.ensureLoaded(context)
@@ -147,374 +168,459 @@ fun KineticHomeScreen(navController: NavController) {
     }
     LaunchedEffect(Unit) {
         TabReselect.home.collect {
-            runCatching { listState.animateScrollToItem(0) }
+            showIndexSheet = false
+            jumpCorridorIndex = 0
             vm.refresh()
         }
     }
 
-    val totalItemsCount = remember(state) {
-        val s = (state as? Response.Success)?.data?.sections?.size ?: 0
-        (s + 3).coerceAtLeast(1)
+    val homeMode = KineticPref.homeMode
+    val carouselMode = KineticPref.carouselMode
+
+    // Extract clean flattened gallery items for Ref 2 Corridor & Ref 3 DISC™ stage + structured shelves for Index sheet
+    val cleanedSections = remember(state, HideDjPref.on) {
+        val feed = (state as? Response.Success)?.data ?: return@remember emptyList<HomeSection>()
+        feed.sections
+            .withoutPodcastShows()
+            .let { if (HideDjPref.on) it.withoutDj() else it }
     }
+    val shortcuts = remember(cleanedSections, vm.facet.value, likedLabel) {
+        val untitled = cleanedSections.firstOrNull { it.title.isBlank() }?.items
+        homeShortcuts(
+            grid = untitled,
+            feedEmpty = cleanedSections.isEmpty(),
+            facet = vm.facet.value,
+            likedName = likedLabel,
+        ).orEmpty()
+    }
+    val shelves = remember(cleanedSections) { cleanedSections.filter { it.title.isNotBlank() } }
 
-    Box(Modifier.fillMaxSize()) {
-        // Hollow-Box 3D perspective wireframe corridor reacting to scroll + 3D Eye Tracker!
-        KineticCorridorBackground(
-            scrollOffsetPx = { listState.firstVisibleItemIndex * 220f + listState.firstVisibleItemScrollOffset },
-        )
-
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(top = 10.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-        ) {
-            // ── Minimalist Spatial HUD Header ──
-            item(key = "kinetic:home:header") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF0A0A0D))
-                                .border(Kinetic.BorderWidth, Kinetic.StrongBorder, RoundedCornerShape(10.dp)),
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.ic_launcher_foreground),
-                                contentDescription = "Lobo",
-                                modifier = Modifier.size(40.dp),
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "LOBO",
-                                color = Kinetic.Ink,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.6.sp,
-                            )
-                            Text(
-                                text = if (SpatialParallaxPref.faceLocked) "KINETIC · EYE 3D" else "KINETIC 3D",
-                                color = if (SpatialParallaxPref.faceLocked) Kinetic.Accent else Kinetic.Muted,
-                                fontFamily = Kinetic.Mono,
-                                fontSize = 9.sp,
-                                letterSpacing = 1.1.sp,
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // Replay Viewfinder Landing Page (Ref 5)
-                        KineticIconButton(
-                            icon = Icons.Rounded.CropFree,
-                            contentDescription = "Landing Spotlight",
-                            size = 36.dp,
-                            onClick = { KineticLandingController.replay() },
-                        )
-                        // Quick Dark Obsidian <-> Studio Light switch
-                        KineticIconButton(
-                            icon = if (Kinetic.isLight) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                            contentDescription = "Switch Theme",
-                            size = 36.dp,
-                            onClick = { KineticPref.toggleThemeMode(context) },
-                        )
-                        // Lobo Jam
-                        KineticIconButton(
-                            icon = Icons.Rounded.Groups,
-                            contentDescription = "Lobo Jam",
-                            size = 36.dp,
-                            tint = if (jam.isConnected) Kinetic.Accent else Kinetic.Ink,
-                            onClick = { LoboJamManager.openSheet() },
-                        )
-                        // Settings
-                        KineticIconButton(
-                            icon = Icons.Rounded.Settings,
-                            contentDescription = "Settings",
-                            size = 36.dp,
-                            onClick = { navController.navigate(Routes.Settings.route) },
-                        )
-                    }
-                }
+    val galleryItems = remember(shortcuts, shelves) {
+        val seen = HashSet<String>()
+        val out = mutableListOf<HomeGalleryItem>()
+        fun push(item: HomeItem, shelf: String) {
+            if (item.imageUrl.isBlank()) return
+            if (!seen.add("${item.name}|${item.imageUrl}")) return
+            val sub = when (item) {
+                is HomeItem.Artist -> "Artist"
+                is HomeItem.Album -> item.artists.ifBlank { shelf }
+                is HomeItem.Playlist -> item.subtitle.ifBlank { shelf }
+                is HomeItem.Song -> item.song.singer.ifBlank { shelf }
+                is HomeItem.Show -> item.subtitle.ifBlank { shelf }
             }
-
-            // ── Wave | Shelf 3D Carousel Mode Switcher + Facets (Ref 3) ──
-            when (val res = state) {
-                is Response.Loading -> {
-                    item(key = "kinetic:home:loading") {
-                        Box(Modifier.fillMaxWidth().padding(vertical = 84.dp), contentAlignment = Alignment.Center) {
-                            KineticCard(containerColor = Kinetic.SurfaceGlass, cornerRadius = 50.dp) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
-                                ) {
-                                    CircularProgressIndicator(color = Kinetic.Accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                                    Text(
-                                        text = "LOADING CORRIDOR…",
-                                        color = Kinetic.Ink,
-                                        fontFamily = Kinetic.Mono,
-                                        fontSize = 11.sp,
-                                        letterSpacing = 1.2.sp,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                is Response.Error -> {
-                    item(key = "kinetic:home:error") {
-                        KineticCard(
-                            containerColor = Kinetic.SurfaceGlass,
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                            ) {
-                                Text(stringResource(R.string.page_load_failed), color = Kinetic.Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                KineticPill(text = "RETRY", selected = true, icon = Icons.Rounded.Refresh) { vm.retry() }
-                            }
-                        }
-                    }
-                }
-                is Response.Success -> {
-                    val feed: HomeFeedModel = res.data
-                    val cleaned = feed.sections
-                        .withoutPodcastShows()
-                        .let { if (HideDjPref.on) it.withoutDj() else it }
-                    val untitledGrid = cleaned.firstOrNull { it.title.isBlank() }?.items
-                    val shortcuts = homeShortcuts(
-                        grid = untitledGrid,
-                        feedEmpty = cleaned.isEmpty(),
-                        facet = vm.facet.value,
-                        likedName = likedLabel,
-                    ).orEmpty()
-                    val shelves = cleaned.filter { it.title.isNotBlank() }
-
-                    // Facets + DISC™ Wave/Shelf switcher pill
-                    item(key = "kinetic:home:controls") {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp),
-                        ) {
-                            KineticPill(
-                                text = "All",
-                                selected = vm.facet.value.isBlank(),
-                                onClick = { if (vm.facet.value.isNotBlank()) vm.selectFacet(vm.facet.value) },
-                            )
-                            feed.facets.forEach { f ->
-                                KineticPill(
-                                    text = f.label,
-                                    selected = vm.facet.value == f.id,
-                                    onClick = { vm.selectFacet(f.id) },
-                                )
-                            }
-                            Spacer(Modifier.width(4.dp))
-                            // Ref 3 Mode Toggle: Wave | Shelf
-                            KineticCarouselMode.entries.forEach { m ->
-                                KineticPill(
-                                    text = m.label,
-                                    selected = KineticPref.carouselMode == m,
-                                    accentDot = if (KineticPref.carouselMode == m) Kinetic.Accent else null,
-                                    onClick = { KineticPref.setCarouselMode(context, m) },
-                                )
-                            }
-                        }
-                    }
-
-                    // 2-column spatial shortcut tiles
-                    if (shortcuts.isNotEmpty()) {
-                        item(key = "kinetic:home:shortcuts") {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .padding(horizontal = 20.dp)
-                                    .kineticCorridorRow(listState, itemIndex = 2, tiltFactor = 0.7f),
-                            ) {
-                                shortcuts.chunked(2).forEach { pair ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        pair.forEach { item ->
-                                            KineticCard(
-                                                containerColor = Kinetic.SurfaceGlass,
-                                                cornerRadius = 14.dp,
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { openKineticHomeItem(navController, context, item) },
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier.fillMaxWidth().padding(6.dp),
-                                                ) {
-                                                    GlideImage(
-                                                        model = item.imageUrl,
-                                                        contentDescription = item.name,
-                                                        contentScale = ContentScale.Crop,
-                                                        failure = placeholder(R.drawable.placeholder),
-                                                        loading = placeholder(R.drawable.placeholder),
-                                                        modifier = Modifier
-                                                            .size(44.dp)
-                                                            .clip(RoundedCornerShape(10.dp))
-                                                            .background(Kinetic.SurfaceRaised),
-                                                    )
-                                                    Spacer(Modifier.width(10.dp))
-                                                    Text(
-                                                        text = item.name,
-                                                        color = Kinetic.Ink,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 3D Corridor Shelves with Lightweight 3D Wave/Shelf Horizontal Carousels!
-                    val baseOffset = if (shortcuts.isNotEmpty()) 3 else 2
-                    itemsIndexed(shelves, key = { idx, s -> "kshelf:$idx:${s.title}" }) { sIdx, section ->
-                        KineticHomeShelf(
-                            displayIndex = sIdx + 1,
-                            section = section,
-                            listState = listState,
-                            rowIndex = baseOffset + sIdx,
-                            navController = navController,
-                            context = context,
-                        )
-                    }
-                }
-            }
+            out += HomeGalleryItem(item, sub.ifBlank { "Featured" }, shelf)
         }
-
-        // Right-edge minimal vertical Z-depth tick ruler HUD (Ref 2)
-        KineticDepthRuler(
-            listState = listState,
-            totalCount = totalItemsCount,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 6.dp),
-        )
+        shortcuts.forEach { push(it, "Quick Rotation") }
+        shelves.forEach { sec ->
+            sec.items.take(8).forEach { push(it, sec.title) }
+        }
+        out.take(30)
     }
-}
 
-@OptIn(ExperimentalGlideComposeApi::class)
-@Composable
-private fun KineticHomeShelf(
-    displayIndex: Int,
-    section: HomeSection,
-    listState: androidx.compose.foundation.lazy.LazyListState,
-    rowIndex: Int,
-    navController: NavController,
-    context: android.content.Context,
-) {
-    LaunchedEffect(section.title, section.items.size) {
-        section.items.filterIsInstance<HomeItem.Artist>().take(5).forEach { a ->
+    // Fast background prefetch of official band/artist logos for visible artists
+    LaunchedEffect(galleryItems.size) {
+        galleryItems.map { it.item }.filterIsInstance<HomeItem.Artist>().take(8).forEach { a ->
             val uri = if (a.id.isBlank()) "" else if (a.id.contains(':')) a.id else "spotify:artist:${a.id}"
             ArtistLogoResolver.prefetch(context, Artwork.ARTIST_LOGO, uri, a.name)
         }
     }
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.kineticCorridorRow(listState, itemIndex = rowIndex),
-    ) {
-        KineticSectionHeader(
-            index = displayIndex,
-            title = section.title,
-            trailing = {
-                Text(
-                    text = "${section.items.size} ITEMS",
-                    color = Kinetic.Subtle,
-                    fontFamily = Kinetic.Mono,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.sp,
-                )
-            },
-        )
-        Kinetic3dCarousel(
-            items = section.items,
-            key = { i, it -> "${section.title}:$i:${it.name}" },
-        ) { _, item, focus ->
-            val isArtist = item is HomeItem.Artist
-            val artShape = if (isArtist) CircleShape else RoundedCornerShape(14.dp)
-            Column(
-                horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
-                modifier = Modifier
-                    .width(152.dp)
-                    .clickable {
-                        Haptics.click()
-                        openKineticHomeItem(navController, context, item)
-                    },
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(152.dp)
-                        .clip(artShape)
-                        .background(Kinetic.Surface)
-                        .then(
-                            if (isArtist) Modifier.border(Kinetic.BorderWidth, Kinetic.StrongBorder, CircleShape)
-                            else Modifier.kineticJewelSheen(cornerRadius = 14.dp, focus = focus),
-                        ),
+    BackHandler(enabled = showIndexSheet) { showIndexSheet = false }
+
+    Box(Modifier.fillMaxSize().background(Kinetic.Bg)) {
+        when (state) {
+            is Response.Loading -> {
+                KineticCorridorBackground(scrollOffsetPx = { 0f })
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Kinetic.Ink, strokeWidth = 1.5.dp, modifier = Modifier.size(24.dp))
+                }
+            }
+            is Response.Error -> {
+                KineticCorridorBackground(scrollOffsetPx = { 0f })
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
                 ) {
-                    GlideImage(
-                        model = item.imageUrl,
-                        contentDescription = item.name,
-                        contentScale = ContentScale.Crop,
-                        failure = placeholder(R.drawable.placeholder),
-                        loading = placeholder(R.drawable.placeholder),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = item.name,
-                    color = Kinetic.Ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                val sub = when (item) {
-                    is HomeItem.Artist -> "ARTIST"
-                    is HomeItem.Album -> item.artists.ifBlank { item.subtitle }
-                    is HomeItem.Playlist -> item.subtitle
-                    is HomeItem.Song -> item.song.singer
-                    is HomeItem.Show -> item.subtitle
-                }
-                if (sub.isNotBlank()) {
                     Text(
-                        text = sub,
-                        color = Kinetic.Muted,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth(),
+                        text = stringResource(R.string.page_load_failed),
+                        color = Kinetic.Ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
                     )
+                    KineticPill(text = "Retry", selected = true, icon = Icons.Rounded.Refresh) { vm.retry() }
+                }
+            }
+            is Response.Success -> {
+                // Full-screen interactive 3D Spatial Stage: Ref 2 Corridor OR Ref 3 DISC™ Archive
+                Crossfade(targetState = homeMode, animationSpec = tween(280), label = "homeSpatialStage") { mode ->
+                    if (mode == KineticHomeMode.CORRIDOR) {
+                        Kinetic3dCorridorGallery(
+                            items = galleryItems,
+                            titleOf = { it.item.name },
+                            subtitleOf = { it.subtitle },
+                            imageOf = { it.item.imageUrl },
+                            isCircleOf = { it.item is HomeItem.Artist },
+                            onItemClick = { openKineticHomeItem(navController, context, it.item) },
+                            bottomInset = stageBottomInset,
+                            externalJumpIndex = jumpCorridorIndex,
+                            onJumpConsumed = { jumpCorridorIndex = null },
+                        )
+                    } else {
+                        DiscArchiveStage(
+                            items = galleryItems,
+                            titleOf = { it.item.name },
+                            subtitleOf = { it.subtitle },
+                            imageOf = { it.item.imageUrl },
+                            mode = carouselMode,
+                            onItemClick = { openKineticHomeItem(navController, context, it.item) },
+                            bottomInset = stageBottomInset,
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── Minimal Ref 2 / Ref 3 Top HUD (Pure clean typography + quiet controls, zero bulky boxes!) ──
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "LOBO",
+                    color = Kinetic.Ink,
+                    fontFamily = Kinetic.Mono,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.4.sp,
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // Ref 2 minimal text link: "Index" (opens clean Spotify shelf index sheet!)
+                    Text(
+                        text = "Index",
+                        color = if (showIndexSheet) Kinetic.Ink else Kinetic.Muted,
+                        fontSize = 12.sp,
+                        fontWeight = if (showIndexSheet) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            Haptics.click()
+                            showIndexSheet = !showIndexSheet
+                        },
+                    )
+                    // Ref 2 <-> Ref 3 minimal switch: "Corridor" / "Disc"
+                    Text(
+                        text = if (homeMode == KineticHomeMode.CORRIDOR) "Disc" else "Corridor",
+                        color = Kinetic.Ink,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            Haptics.click()
+                            val next = if (homeMode == KineticHomeMode.CORRIDOR) KineticHomeMode.DISC else KineticHomeMode.CORRIDOR
+                            KineticPref.setHomeMode(context, next)
+                        },
+                    )
+                    // Discreet minimal utility icons (zero clunky borders!)
+                    Icon(
+                        imageVector = Icons.Rounded.CropFree,
+                        contentDescription = "Landing",
+                        tint = Kinetic.Muted,
+                        modifier = Modifier.size(18.dp).clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            Haptics.click()
+                            KineticLandingController.replay()
+                        },
+                    )
+                    Icon(
+                        imageVector = if (Kinetic.isLight) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                        contentDescription = "Theme",
+                        tint = Kinetic.Muted,
+                        modifier = Modifier.size(18.dp).clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            Haptics.click()
+                            KineticPref.toggleThemeMode(context)
+                        },
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Groups,
+                        contentDescription = "Lobo Jam",
+                        tint = if (jam.isConnected) Kinetic.Ink else Kinetic.Muted,
+                        modifier = Modifier.size(19.dp).clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            Haptics.click()
+                            LoboJamManager.openSheet()
+                        },
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = "Settings",
+                        tint = Kinetic.Muted,
+                        modifier = Modifier.size(18.dp).clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            Haptics.click()
+                            navController.navigate(Routes.Settings.route)
+                        },
+                    )
+                }
+            }
+
+            // When in Ref 3 Disc mode, show exact Ref 3 top-right `Wave | Shelf` hairline switcher!
+            if (homeMode == KineticHomeMode.DISC && !showIndexSheet) {
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Kinetic.SurfaceGlass)
+                            .border(Kinetic.BorderWidth, Kinetic.Hairline, RoundedCornerShape(50))
+                            .padding(2.dp),
+                    ) {
+                        KineticCarouselMode.entries.forEach { m ->
+                            val sel = carouselMode == m
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (sel) Kinetic.PillActiveBg else Color.Transparent)
+                                    .clickable {
+                                        Haptics.click()
+                                        KineticPref.setCarouselMode(context, m)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = m.label,
+                                    color = if (sel) Kinetic.PillActiveFg else Kinetic.Muted,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Editorial Index Slide-Up Sheet (1-tap Spotify facets, shortcuts & every complete shelf!) ──
+        AnimatedVisibility(
+            visible = showIndexSheet,
+            enter = slideInVertically(Kinetic.morphSpring()) { it / 3 } + fadeIn(tween(220)),
+            exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180)),
+        ) {
+            val feed = (state as? Response.Success)?.data
+            HomeIndexOverlay(
+                feed = feed,
+                activeFacet = vm.facet.value,
+                shortcuts = shortcuts,
+                shelves = shelves,
+                onSelectFacet = { vm.selectFacet(it) },
+                onClose = { showIndexSheet = false },
+                onOpenItem = { item ->
+                    showIndexSheet = false
+                    openKineticHomeItem(navController, context, item)
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalGlideComposeApi::class)
+@Composable
+private fun HomeIndexOverlay(
+    feed: HomeFeedModel?,
+    activeFacet: String,
+    shortcuts: List<HomeItem>,
+    shelves: List<HomeSection>,
+    onSelectFacet: (String) -> Unit,
+    onClose: () -> Unit,
+    onOpenItem: (HomeItem) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Kinetic.Bg.copy(alpha = 0.96f))
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(top = 12.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "idx:hdr") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        text = "INDEX",
+                        color = Kinetic.Ink,
+                        fontFamily = Kinetic.Mono,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 2.sp,
+                    )
+                    KineticIconButton(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = "Close Index",
+                        size = 34.dp,
+                        onClick = onClose,
+                    )
+                }
+            }
+
+            if (feed != null && feed.facets.isNotEmpty()) {
+                item(key = "idx:facets") {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp),
+                    ) {
+                        KineticPill(
+                            text = "All",
+                            selected = activeFacet.isBlank(),
+                            onClick = { if (activeFacet.isNotBlank()) onSelectFacet(activeFacet) },
+                        )
+                        feed.facets.forEach { f ->
+                            KineticPill(
+                                text = f.label,
+                                selected = activeFacet == f.id,
+                                onClick = { onSelectFacet(f.id) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (shortcuts.isNotEmpty()) {
+                item(key = "idx:shortcuts") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Text(
+                            text = "QUICK ACCESS",
+                            color = Kinetic.Muted,
+                            fontFamily = Kinetic.Mono,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.4.sp,
+                        )
+                        shortcuts.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                pair.forEach { item ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Kinetic.Surface)
+                                            .border(Kinetic.BorderWidth, Kinetic.Hairline, RoundedCornerShape(8.dp))
+                                            .clickable { Haptics.click(); onOpenItem(item) }
+                                            .padding(6.dp),
+                                    ) {
+                                        GlideImage(
+                                            model = item.imageUrl,
+                                            contentDescription = item.name,
+                                            contentScale = ContentScale.Crop,
+                                            loading = placeholder(R.drawable.placeholder),
+                                            failure = placeholder(R.drawable.placeholder),
+                                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(5.dp)),
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            text = item.name,
+                                            color = Kinetic.Ink,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            itemsIndexed(shelves, key = { i, s -> "idxshelf:$i:${s.title}" }) { _, section ->
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    KineticSectionHeader(title = section.title)
+                    Kinetic3dCarousel(
+                        items = section.items,
+                        key = { i, it -> "idxitem:${section.title}:$i:${it.name}" },
+                    ) { _, item, _ ->
+                        val isArtist = item is HomeItem.Artist
+                        Column(
+                            horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
+                            modifier = Modifier
+                                .width(136.dp)
+                                .clickable { Haptics.click(); onOpenItem(item) },
+                        ) {
+                            if (isArtist) {
+                                GlideImage(
+                                    model = item.imageUrl,
+                                    contentDescription = item.name,
+                                    contentScale = ContentScale.Crop,
+                                    loading = placeholder(R.drawable.placeholder),
+                                    failure = placeholder(R.drawable.placeholder),
+                                    modifier = Modifier
+                                        .size(136.dp)
+                                        .clip(CircleShape)
+                                        .background(Kinetic.Surface),
+                                )
+                            } else {
+                                DiscJewelCase3d(
+                                    imageUrl = item.imageUrl,
+                                    contentDescription = item.name,
+                                    showDiscSpindle = false,
+                                    modifier = Modifier.size(width = 136.dp, height = 124.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(7.dp))
+                            Text(
+                                text = item.name,
+                                color = Kinetic.Ink,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -522,29 +628,34 @@ private fun KineticHomeShelf(
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 2. KINETIC SEARCH SCREEN — Ref 4 (Under the Radar Curved Circular Arc Wheel!)
+// 2. KINETIC SEARCH — EXACT REF 4 ("UNDER THE RADAR" RADIAL ARC WHEEL!)
 // ──────────────────────────────────────────────────────────────────────────
 
-private data class ArcGenreCard(
+private data class RadarCategory(
+    val displayLines: String,
     val title: String,
-    val tag: String,
     val genre: String,
-    val bgTop: Color,
-    val bgBottom: Color,
-    val fg: Color,
+    val fallbackTop: Color,
+    val fallbackBottom: Color,
 )
 
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun KineticSearchScreen(navController: NavController) {
     val vm: SearchViewModel = viewModel()
+    val homeVm: HomeViewModel = viewModel()
     val resultsState by vm.results.collectAsState()
+    val homeState by homeVm.home.collectAsState()
     val listState = rememberLazyListState()
     val context = LocalContext.current
     var filterTab by remember { mutableIntStateOf(0) }
     var menuSong by remember { mutableStateOf<SongsModel?>(null) }
 
+    val hasMini = Graph.currentSongState.title.value.isNotBlank()
+    val arcBottomPad = if (hasMini) 142.dp else 82.dp
+
     LaunchedEffect(Unit) {
+        homeVm.refreshIfStale()
         TabReselect.search.collect {
             runCatching { listState.animateScrollToItem(0) }
             if (vm.query.isNotBlank()) vm.retry()
@@ -555,152 +666,77 @@ fun KineticSearchScreen(navController: NavController) {
         SongOptionsSheet(song = sel, navController = navController, context = context, onDismiss = { menuSong = null })
     }
 
-    val arcGenres = remember {
+    val categories = remember {
         listOf(
-            ArcGenreCard("Pop", "01 · CHARTS", "pop", Color(0xFF1D4ED8), Color(0xFF0B1F5C), Color.White),
-            ArcGenreCard("Indie", "02 · ALT", "indie", Color(0xFFD9FF3B), Color(0xFF8FB818), Color(0xFF0A0A0C)),
-            ArcGenreCard("Rock", "03 · AMP", "rock", Color(0xFFE11D48), Color(0xFF6B0A22), Color.White),
-            ArcGenreCard("Hip-Hop", "04 · 808", "hip-hop", Color(0xFFFF7A18), Color(0xFF7A2E05), Color.White),
-            ArcGenreCard("Lo-Fi", "05 · CHILL", "lofi", Color(0xFF6366F1), Color(0xFF24215E), Color.White),
-            ArcGenreCard("Jazz", "06 · BLUE", "jazz", Color(0xFF3E2723), Color(0xFF1A100E), Color(0xFFFFD54F)),
-            ArcGenreCard("Electronic", "07 · SYNTH", "electronic", Color(0xFF00C2A8), Color(0xFF06403A), Color.White),
-            ArcGenreCard("R&B", "08 · SOUL", "r-n-b", Color(0xFF9333EA), Color(0xFF3B0E66), Color.White),
-            ArcGenreCard("Acoustic", "09 · LIVE", "acoustic", Color(0xFF18181B), Color(0xFF070709), Color(0xFF1EFF9C)),
-            ArcGenreCard("Classical", "10 · HALL", "classical", Color(0xFFC29B61), Color(0xFF4D381B), Color.White),
+            RadarCategory("Pop\nHits", "Pop", "pop", Color(0xFF1D4ED8), Color(0xFF0A163A)),
+            RadarCategory("Indie\n& Alt", "Indie", "indie", Color(0xFF3F6212), Color(0xFF142407)),
+            RadarCategory("Rock\nAnthems", "Rock", "rock", Color(0xFF9F1239), Color(0xFF330612)),
+            RadarCategory("Hip-Hop\n& Rap", "Hip-Hop", "hip-hop", Color(0xFFB45309), Color(0xFF3B1904)),
+            RadarCategory("Lo-Fi\nChill", "Lo-Fi", "lofi", Color(0xFF4338CA), Color(0xFF17134A)),
+            RadarCategory("Jazz\nSessions", "Jazz", "jazz", Color(0xFF78350F), Color(0xFF261206)),
+            RadarCategory("Electronic\nPulse", "Electronic", "electronic", Color(0xFF0F766E), Color(0xFF062C29)),
+            RadarCategory("R&B\nSoul", "R&B", "r-n-b", Color(0xFF6B21A8), Color(0xFF230A3A)),
+            RadarCategory("Acoustic\nLive", "Acoustic", "acoustic", Color(0xFF334155), Color(0xFF0F172A)),
+            RadarCategory("Classical\nHall", "Classical", "classical", Color(0xFF713F12), Color(0xFF251506)),
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
-        KineticCorridorBackground(
-            scrollOffsetPx = { listState.firstVisibleItemIndex * 180f + listState.firstVisibleItemScrollOffset },
-            showWireframe = vm.query.isNotBlank() || !Kinetic.isLight,
-        )
+    // Pull REAL vibrant artwork covers from the user's live Home feed so the Ref 4 Arc cards look editorial & authentic!
+    val realArtworks = remember(homeState) {
+        val res = homeState
+        if (res is Response.Success) {
+            res.data.sections
+                .withoutPodcastShows()
+                .flatMap { it.items }
+                .map { it.imageUrl }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .take(categories.size)
+        } else emptyList()
+    }
 
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(top = 12.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-        ) {
-            // ── Search Bar HUD ──
-            item(key = "kinetic:search:bar") {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = "SEARCH",
-                            color = Kinetic.Ink,
-                            fontFamily = Kinetic.Mono,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                        )
-                        Text(
-                            text = if (vm.query.isBlank()) "SPIN ARC TO EXPLORE" else "INSTANT INDEX",
-                            color = Kinetic.Muted,
-                            fontFamily = Kinetic.Mono,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.sp,
-                        )
-                    }
-                    KineticCard(containerColor = Kinetic.SurfaceGlass, cornerRadius = 50.dp) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
-                        ) {
-                            Icon(Icons.Rounded.Search, contentDescription = null, tint = Kinetic.Muted, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Box(Modifier.weight(1f)) {
-                                if (vm.query.isBlank()) {
-                                    Text("Artists, tracks, albums, vibes…", color = Kinetic.Muted, fontSize = 14.sp)
-                                }
-                                BasicTextField(
-                                    value = vm.query,
-                                    onValueChange = { vm.search(it) },
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                                    cursorBrush = SolidColor(Kinetic.Accent),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                            if (vm.query.isNotBlank()) {
-                                Icon(
-                                    Icons.Rounded.Clear,
-                                    contentDescription = "Clear",
-                                    tint = Kinetic.Ink,
-                                    modifier = Modifier.size(20.dp).clickable { Haptics.click(); vm.search("") },
-                                )
-                            }
-                        }
-                    }
-                }
+    Box(Modifier.fillMaxSize().background(Kinetic.Bg)) {
+        if (vm.query.isBlank()) {
+            // ── EXACT Ref 4 Full-Screen Studio Canvas: Minimal Search Bar + Edge-to-Edge Radial Arc overlapping Giant Type! ──
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(bottom = arcBottomPad),
+            ) {
+                KineticSearchBar(
+                    query = vm.query,
+                    onQueryChange = { vm.search(it) },
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+                UnderTheRadarArcStage(
+                    categories = categories,
+                    artworks = realArtworks,
+                    onSelect = { c -> navController.navigate(categoryRoute(c.genre, c.title)) },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
             }
-
-            if (vm.query.isBlank()) {
-                // ── Ref 4: Under the Radar — Curved Circular Arc Wheel with Giant Layered Typography! ──
-                item(key = "kinetic:search:arc") {
-                    KineticSearchArcWheel(
-                        genres = arcGenres,
-                        onSelect = { g -> navController.navigate(categoryRoute(g.genre, g.title)) },
+        } else {
+            // ── Ultra-Clean Monochrome Search Results (ZERO neon borders, ZERO sci-fi clutter) ──
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(top = 10.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+            ) {
+                item(key = "ksearch:bar") {
+                    KineticSearchBar(
+                        query = vm.query,
+                        onQueryChange = { vm.search(it) },
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
 
-                // Quick vertical index below the arc wheel for effortless 1-tap browsing
-                item(key = "kinetic:search:quickgrid") {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    ) {
-                        Text(
-                            text = "INDEX · ALL FREQUENCIES",
-                            color = Kinetic.Muted,
-                            fontFamily = Kinetic.Mono,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.4.sp,
-                        )
-                        arcGenres.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                pair.forEach { g ->
-                                    KineticCard(
-                                        containerColor = Kinetic.SurfaceGlass,
-                                        cornerRadius = 14.dp,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { navController.navigate(categoryRoute(g.genre, g.title)) },
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                                        ) {
-                                            Box(
-                                                Modifier
-                                                    .size(10.dp)
-                                                    .clip(CircleShape)
-                                                    .background(g.bgTop),
-                                            )
-                                            Column {
-                                                Text(g.title, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                                Text(g.tag, color = Kinetic.Subtle, fontFamily = Kinetic.Mono, fontSize = 9.sp)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // ── Search Filter Pills ──
-                item(key = "kinetic:search:filters") {
+                item(key = "ksearch:filters") {
                     val labels = listOf("All", "Songs", "Artists", "Albums", "Playlists")
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -717,33 +753,32 @@ fun KineticSearchScreen(navController: NavController) {
 
                 when (val res = resultsState) {
                     is Response.Loading -> {
-                        item(key = "kinetic:search:loading") {
-                            Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = Kinetic.Accent, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+                        item(key = "ksearch:loading") {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 56.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Kinetic.Ink, strokeWidth = 1.5.dp, modifier = Modifier.size(24.dp))
                             }
                         }
                     }
                     is Response.Error -> {
-                        item(key = "kinetic:search:err") {
-                            Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                                KineticPill(text = "RETRY", selected = true, icon = Icons.Rounded.Refresh) { vm.retry() }
+                        item(key = "ksearch:err") {
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                KineticPill(text = "Retry", selected = true, icon = Icons.Rounded.Refresh) { vm.retry() }
                             }
                         }
                     }
                     is Response.Success -> {
                         val data = res.data
 
-                        // Artists in 3D Carousel + fast logo prefetch
                         if ((filterTab == 0 || filterTab == 2) && data.artists.isNotEmpty()) {
-                            item(key = "kinetic:search:artists") {
+                            item(key = "ksearch:artists") {
                                 LaunchedEffect(data.artists) {
                                     data.artists.take(6).forEach { a ->
                                         val uri = if (a.id.isBlank()) "" else if (a.id.contains(':')) a.id else "spotify:artist:${a.id}"
                                         ArtistLogoResolver.prefetch(context, Artwork.ARTIST_LOGO, uri, a.name)
                                     }
                                 }
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    KineticSectionHeader(index = 1, title = "Artists")
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    KineticSectionHeader(title = "Artists")
                                     Kinetic3dCarousel(
                                         items = data.artists.take(12),
                                         key = { _, a: ArtistsModel -> "ka:${a.id}:${a.name}" },
@@ -751,7 +786,7 @@ fun KineticSearchScreen(navController: NavController) {
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier
-                                                .width(108.dp)
+                                                .width(102.dp)
                                                 .clickable {
                                                     Haptics.click()
                                                     navController.navigate(artistRoute(artist.name, artist.id))
@@ -764,17 +799,16 @@ fun KineticSearchScreen(navController: NavController) {
                                                 failure = placeholder(R.drawable.placeholder),
                                                 loading = placeholder(R.drawable.placeholder),
                                                 modifier = Modifier
-                                                    .size(92.dp)
+                                                    .size(88.dp)
                                                     .clip(CircleShape)
-                                                    .background(Kinetic.Surface)
-                                                    .border(Kinetic.BorderWidth, Kinetic.StrongBorder, CircleShape),
+                                                    .background(Kinetic.Surface),
                                             )
                                             Spacer(Modifier.height(7.dp))
                                             Text(
                                                 artist.name,
                                                 color = Kinetic.Ink,
                                                 fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 textAlign = TextAlign.Center,
@@ -785,10 +819,9 @@ fun KineticSearchScreen(navController: NavController) {
                             }
                         }
 
-                        // Songs
                         if ((filterTab == 0 || filterTab == 1) && data.songs.isNotEmpty()) {
-                            item(key = "kinetic:search:songs:hdr") {
-                                KineticSectionHeader(index = 2, title = "Songs")
+                            item(key = "ksearch:songs:hdr") {
+                                KineticSectionHeader(title = "Songs")
                             }
                             itemsIndexed(data.songs.take(if (filterTab == 0) 10 else 30), key = { i, s -> "ks:$i:${s.id}:${s.url}" }) { idx, song ->
                                 KineticSongRow(
@@ -807,42 +840,30 @@ fun KineticSearchScreen(navController: NavController) {
                             }
                         }
 
-                        // Albums in 3D Carousel
                         if ((filterTab == 0 || filterTab == 3) && data.albums.isNotEmpty()) {
-                            item(key = "kinetic:search:albums") {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    KineticSectionHeader(index = 3, title = "Albums")
+                            item(key = "ksearch:albums") {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    KineticSectionHeader(title = "Albums")
                                     Kinetic3dCarousel(
                                         items = data.albums.take(12),
                                         key = { _, a: AlbumsModel -> "kalb:${a.spotifyId}:${a.name}" },
-                                    ) { _, alb, focus ->
+                                    ) { _, alb, _ ->
                                         Column(
                                             modifier = Modifier
-                                                .width(142.dp)
+                                                .width(146.dp)
                                                 .clickable {
                                                     Haptics.click()
                                                     navController.navigate(albumRoute(alb.name, alb.artists, alb.spotifyId))
                                                 },
                                         ) {
-                                            Box(
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .aspectRatio(1f)
-                                                    .clip(RoundedCornerShape(14.dp))
-                                                    .background(Kinetic.Surface)
-                                                    .kineticJewelSheen(cornerRadius = 14.dp, focus = focus),
-                                            ) {
-                                                GlideImage(
-                                                    model = alb.coverUri,
-                                                    contentDescription = alb.name,
-                                                    contentScale = ContentScale.Crop,
-                                                    failure = placeholder(R.drawable.placeholder),
-                                                    loading = placeholder(R.drawable.placeholder),
-                                                    modifier = Modifier.fillMaxSize(),
-                                                )
-                                            }
-                                            Spacer(Modifier.height(6.dp))
-                                            Text(alb.name, color = Kinetic.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            DiscJewelCase3d(
+                                                imageUrl = alb.coverUri,
+                                                contentDescription = alb.name,
+                                                showDiscSpindle = false,
+                                                modifier = Modifier.size(width = 146.dp, height = 132.dp),
+                                            )
+                                            Spacer(Modifier.height(7.dp))
+                                            Text(alb.name, color = Kinetic.Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(alb.artists, color = Kinetic.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
@@ -850,10 +871,9 @@ fun KineticSearchScreen(navController: NavController) {
                             }
                         }
 
-                        // Playlists
                         if ((filterTab == 0 || filterTab == 4) && data.playlists.isNotEmpty()) {
-                            item(key = "kinetic:search:playlists:hdr") {
-                                KineticSectionHeader(index = 4, title = "Playlists")
+                            item(key = "ksearch:pl:hdr") {
+                                KineticSectionHeader(title = "Playlists")
                             }
                             items(data.playlists.take(10), key = { "kpl:${it.spotifyId}:${it.name}" }) { pl ->
                                 KineticLibraryEntryRow(
@@ -870,26 +890,72 @@ fun KineticSearchScreen(navController: NavController) {
     }
 }
 
-/**
- * **Ref 4 ("Under the Radar") Curved Circular Arc Genre Wheel**:
- * Cards ride along a true convex circular wheel centered below the viewport (`polar (R, θ)` with
- * `rotationZ = θ`), gracefully overlapping oversized editorial typography behind them!
- * Smooth drag + inertial momentum fling + live Eye-Tracking 3D depth!
- */
 @Composable
-private fun KineticSearchArcWheel(
-    genres: List<ArcGenreCard>,
-    onSelect: (ArcGenreCard) -> Unit,
+private fun KineticSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Kinetic.Surface)
+            .border(Kinetic.BorderWidth, Kinetic.Hairline, shape)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = Kinetic.Muted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f)) {
+            if (query.isBlank()) {
+                Text("Search artists, tracks, albums…", color = Kinetic.Muted, fontSize = 14.sp)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Normal),
+                cursorBrush = SolidColor(Kinetic.Ink),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotBlank()) {
+            Icon(
+                Icons.Rounded.Clear,
+                contentDescription = "Clear",
+                tint = Kinetic.Ink,
+                modifier = Modifier.size(18.dp).clickable { Haptics.click(); onQueryChange("") },
+            )
+        }
+    }
+}
+
+/**
+ * **EXACT Ref 4 (`Under The Radar — Motion Designers`)**:
+ * - **Layer 1 (BEHIND CARDS)**: Massive tight-tracked editorial display typography (`54sp`, `-2.4sp`
+ *   tracking) at top (`"Explore\nThe Sound"`) and bottom (live active genre name) so the tall vertical
+ *   cards physically overlap and partially cover the giant letters!
+ * - **Layer 2 (IN FRONT)**: Large edge-to-edge vertical portrait cards (`178×248 dp`, `16dp` radius)
+ *   showing real vibrant full-bleed artwork riding along a wide convex circular arc (`rotZ -38°..+38°`).
+ */
+@OptIn(ExperimentalGlideComposeApi::class)
+@Composable
+private fun UnderTheRadarArcStage(
+    categories: List<RadarCategory>,
+    artworks: List<String>,
+    onSelect: (RadarCategory) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val pose = LocalSpatialParallax.current
-    val wheelPos = remember { Animatable(2f) } // float index along the circular arc
+    val parallaxOn = KineticPref.parallax3d
+    val wheelPos = remember { Animatable(2f) }
 
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(370.dp)
-            .pointerInput(genres.size) {
+        modifier = modifier
+            .pointerInput(categories.size) {
                 val tracker = VelocityTracker()
                 detectHorizontalDragGestures(
                     onDragStart = { tracker.resetTracking() },
@@ -897,14 +963,14 @@ private fun KineticSearchArcWheel(
                         change.consume()
                         tracker.addPosition(change.uptimeMillis, change.position)
                         scope.launch {
-                            val next = (wheelPos.value - dragAmount / 170f).coerceIn(0f, (genres.size - 1).toFloat())
+                            val next = (wheelPos.value - dragAmount / 175f).coerceIn(0f, (categories.size - 1).toFloat())
                             wheelPos.snapTo(next)
                         }
                     },
                     onDragEnd = {
                         val vx = tracker.calculateVelocity().x
                         scope.launch {
-                            val target = (wheelPos.value - vx / 1400f).roundToInt().coerceIn(0, genres.size - 1).toFloat()
+                            val target = (wheelPos.value - vx / 1450f).roundToInt().coerceIn(0, categories.size - 1).toFloat()
                             wheelPos.animateTo(target, Kinetic.morphSpring())
                         }
                     },
@@ -912,117 +978,156 @@ private fun KineticSearchArcWheel(
             },
     ) {
         val wPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val hPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val cur = wheelPos.value
+        val activeIdx = cur.roundToInt().coerceIn(0, categories.lastIndex)
+        val activeCategory = categories[activeIdx]
+        val px = if (parallaxOn) pose.x else 0f
+        val py = if (parallaxOn) pose.y else 0f
 
-        // Giant layered editorial display headline BEHIND the arc wheel (Ref 4 signature!)
+        // ── LAYER 1 (BEHIND): Massive crisp editorial display typography overlapped by the cards! ──
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 8.dp)
+                .padding(top = 18.dp, bottom = 14.dp, start = 14.dp, end = 14.dp)
                 .graphicsLayer {
-                    translationX = -pose.x * 16.dp.toPx()
-                    translationY = -pose.y * 12.dp.toPx()
+                    translationX = -px * 18.dp.toPx()
+                    translationY = -py * 14.dp.toPx()
                 },
         ) {
             Text(
-                text = "EXPLORE\nTHE SOUND",
-                color = Kinetic.Ink.copy(alpha = if (Kinetic.isLight) 0.90f else 0.16f),
-                fontSize = 42.sp,
-                lineHeight = 40.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-1.5).sp,
+                text = "Explore\nThe Sound",
+                color = Kinetic.Ink,
+                fontSize = 54.sp,
+                lineHeight = 49.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-2.4).sp,
                 textAlign = TextAlign.Center,
             )
-            Text(
-                text = "KINETIC\nARCHIVE",
-                color = Kinetic.Ink.copy(alpha = if (Kinetic.isLight) 0.88f else 0.15f),
-                fontSize = 42.sp,
-                lineHeight = 40.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-1.5).sp,
-                textAlign = TextAlign.Center,
-            )
+            Crossfade(targetState = activeCategory.displayLines, animationSpec = tween(220), label = "radarBottomType") { lines ->
+                Text(
+                    text = lines,
+                    color = Kinetic.Ink,
+                    fontSize = 52.sp,
+                    lineHeight = 47.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-2.3).sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
 
-        // Circular arc cards riding in front of the headline!
-        val radiusPx = maxOf(wPx * 0.92f, 340f)
-        val stepAngleDeg = 20f
-        val cur = wheelPos.value
+        // ── LAYER 2 (IN FRONT): Large edge-to-edge vertical portrait cards along convex circular arc! ──
+        val radiusPx = maxOf(wPx * 1.18f, 410f)
+        val stepAngleDeg = 21f
 
-        genres.forEachIndexed { idx, card ->
-            val rel = idx - cur
-            if (abs(rel) > 3.2f) return@forEachIndexed
-            val angleDeg = rel * stepAngleDeg
-            val angleRad = angleDeg * (PI / 180.0)
-            val dx = (sin(angleRad) * radiusPx).toFloat()
-            val dy = ((1.0 - cos(angleRad)) * radiusPx).toFloat()
-            val focus = (1f - (abs(rel) / 2.6f).coerceIn(0f, 1f))
-            val cardShape = RoundedCornerShape(20.dp)
+        val visibleOrder = remember(categories.size, (cur * 4f).roundToInt()) {
+            val minI = (cur - 3.2f).toInt().coerceAtLeast(0)
+            val maxI = (cur + 3.2f).toInt().coerceAtMost(categories.lastIndex)
+            (minI..maxI).sortedByDescending { abs(it - cur) }
+        }
 
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(width = 166.dp, height = 224.dp)
-                    .offset { IntOffset(dx.roundToInt(), (dy - 6.dp.toPx()).roundToInt()) }
-                    .graphicsLayer {
-                        rotationZ = angleDeg
-                        rotationY = -rel * 10f + pose.x * 9f
-                        rotationX = -pose.y * 8f
-                        val sc = 0.84f + 0.18f * focus
-                        scaleX = sc
-                        scaleY = sc
-                        alpha = (0.35f + 0.65f * focus).coerceIn(0f, 1f)
-                        cameraDistance = 11.5f * this.density
-                        shadowElevation = (6 + 16 * focus).dp.toPx()
-                        shape = cardShape
-                        clip = true
+        visibleOrder.forEach { idx ->
+            androidx.compose.runtime.key(idx) {
+                val cat = categories[idx]
+                val rel = idx - cur
+                val angleDeg = rel * stepAngleDeg
+                val angleRad = angleDeg * (PI / 180.0)
+                val dx = (sin(angleRad) * radiusPx).toFloat() + px * 14f
+                val dy = ((1.0 - cos(angleRad)) * radiusPx).toFloat() + py * 10f
+                val focus = (1f - (abs(rel) / 2.2f).coerceIn(0f, 1f))
+                val cardShape = RoundedCornerShape(16.dp)
+                val artUrl = artworks.getOrNull(idx % artworks.size.coerceAtLeast(1)).orEmpty()
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(width = 178.dp, height = 248.dp)
+                        .offset { IntOffset(dx.roundToInt(), (dy - 4.dp.toPx()).roundToInt()) }
+                        .graphicsLayer {
+                            rotationZ = angleDeg
+                            rotationY = -rel * 6f + px * 8f
+                            rotationX = -py * 7f
+                            val sc = 0.90f + 0.12f * focus
+                            scaleX = sc
+                            scaleY = sc
+                            cameraDistance = 12f * this.density
+                            shadowElevation = (10 + 18 * focus).dp.toPx()
+                            shape = cardShape
+                            clip = true
+                        }
+                        .background(Brush.verticalGradient(listOf(cat.fallbackTop, cat.fallbackBottom)))
+                        .clickable {
+                            Haptics.click()
+                            if (abs(rel) > 0.35f) {
+                                scope.launch { wheelPos.animateTo(idx.toFloat(), Kinetic.morphSpring()) }
+                            } else {
+                                onSelect(cat)
+                            }
+                        },
+                ) {
+                    if (artUrl.isNotBlank()) {
+                        GlideImage(
+                            model = artUrl,
+                            contentDescription = cat.title,
+                            contentScale = ContentScale.Crop,
+                            loading = placeholder(R.drawable.placeholder),
+                            failure = placeholder(R.drawable.placeholder),
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
-                    .background(Brush.verticalGradient(listOf(card.bgTop, card.bgBottom)))
-                    .kineticJewelSheen(cornerRadius = 20.dp, focus = focus)
-                    .clickable {
-                        Haptics.click()
-                        onSelect(card)
-                    }
-                    .padding(16.dp),
-            ) {
-                Text(
-                    text = card.tag,
-                    color = card.fg.copy(alpha = 0.78f),
-                    fontFamily = Kinetic.Mono,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.align(Alignment.TopStart),
-                )
-                // Geometric graphic emblem inside card (editorial Ref 4 aesthetic)
-                Canvas(Modifier.align(Alignment.Center).size(78.dp)) {
-                    drawCircle(
-                        color = card.fg.copy(alpha = 0.16f),
-                        radius = size.minDimension * 0.45f,
+                    // Subtle bottom scrim ONLY for clean quiet corner label on centered card
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.65f to Color.Transparent,
+                                    1f to Color.Black.copy(alpha = 0.56f),
+                                ),
+                            ),
                     )
-                    drawCircle(
-                        color = card.fg.copy(alpha = 0.32f),
-                        radius = size.minDimension * 0.22f,
+                    Text(
+                        text = cat.title.uppercase(),
+                        color = Color.White.copy(alpha = (0.55f + 0.45f * focus).coerceIn(0f, 1f)),
+                        fontFamily = Kinetic.Mono,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.4.sp,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
                     )
                 }
-                Text(
-                    text = card.title,
-                    color = card.fg,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-0.5).sp,
-                    modifier = Modifier.align(Alignment.BottomStart),
-                )
             }
         }
     }
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 3. KINETIC LIBRARY SCREEN — Ref 2 (3D Corridor Depth)
+// 3. KINETIC LIBRARY — EXACT REF 6 ("AWSMD" 4-MODE MORPHING GALLERY!)
 // ──────────────────────────────────────────────────────────────────────────
+
+private data class LibraryMorphCard(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val imageUrl: String,
+    val isCircle: Boolean,
+    val onOpen: () -> Unit,
+)
+
+private data class LibraryCardPose(
+    val index: Int,
+    val tx: Float,
+    val ty: Float,
+    val zDepth: Float,
+    val rotX: Float,
+    val rotY: Float,
+    val rotZ: Float,
+    val scale: Float,
+    val alpha: Float,
+)
 
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
@@ -1030,11 +1135,17 @@ fun KineticLibraryScreen(navController: NavController) {
     val vm: LibraryViewModel = viewModel()
     val entriesRes by vm.entries.collectAsState()
     val artists by vm.followedArtists.collectAsState()
-    val listState = rememberLazyListState()
     val context = LocalContext.current
-    var filter by remember { mutableIntStateOf(0) } // 0=All, 1=Playlists, 2=Albums, 3=Artists
+    val likedTitle = stringResource(R.string.collection_liked_songs_title)
+
+    val mode = KineticPref.libraryMode
+    val listState = rememberLazyListState()
+    var listFilter by remember { mutableIntStateOf(0) } // 0=All, 1=Playlists, 2=Albums, 3=Artists
+    val hasMini = Graph.currentSongState.title.value.isNotBlank()
+    val stageBottomInset = if (hasMini) 146.dp else 86.dp
 
     LaunchedEffect(Unit) {
+        KineticPref.ensureLoaded(context)
         TabReselect.library.collect {
             runCatching { listState.animateScrollToItem(0) }
             vm.refresh()
@@ -1048,216 +1159,474 @@ fun KineticLibraryScreen(navController: NavController) {
     }
 
     val allEntries = (entriesRes as? Response.Success)?.data.orEmpty()
-    val shownEntries = when (filter) {
-        1 -> allEntries.filter { it.isPlaylist || it.isFolder }
-        2 -> allEntries.filter { !it.isPlaylist && !it.isFolder }
-        3 -> emptyList()
-        else -> allEntries
+
+    // Unified visual gallery items for Ref 6's Flat / Tilt / Ring continuous morph!
+    val morphCards = remember(allEntries, artists, likedTitle) {
+        val out = mutableListOf<LibraryMorphCard>()
+        allEntries.forEach { e ->
+            if (out.size >= 16) return@forEach
+            val sub = e.subtitle.ifBlank { e.artists }.ifBlank { if (e.isPlaylist) "Playlist" else "Album" }
+            out += LibraryMorphCard(
+                id = "e:${e.uri}:${e.spotifyId}:${e.name}",
+                title = e.name,
+                subtitle = sub,
+                imageUrl = e.coverUri,
+                isCircle = false,
+                onOpen = {
+                    when {
+                        e.isFolder -> navController.navigate(folderRoute(e.folderUri, e.name))
+                        e.isPlaylist -> navController.navigate(playlistRoute(e.spotifyId, e.name))
+                        else -> navController.navigate(albumRoute(e.name, e.artists, e.spotifyId))
+                    }
+                },
+            )
+        }
+        artists.forEach { a ->
+            if (out.size >= 16) return@forEach
+            out += LibraryMorphCard(
+                id = "a:${a.id}:${a.name}",
+                title = a.name,
+                subtitle = "Artist",
+                imageUrl = a.coverUri,
+                isCircle = true,
+                onOpen = { navController.navigate(artistRoute(a.name, a.id)) },
+            )
+        }
+        out
     }
 
-    Box(Modifier.fillMaxSize()) {
-        KineticCorridorBackground(
-            scrollOffsetPx = { listState.firstVisibleItemIndex * 180f + listState.firstVisibleItemScrollOffset },
-        )
-
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(top = 12.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Kinetic.Bg, Kinetic.Bg, Kinetic.BgVignette))),
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            item(key = "kinetic:lib:header") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            // ── EXACT Ref 6 ("AWSMD") Top Bar: `YOUR LIBRARY` left · `[ Flat | Tilt | Ring | List ]` right! ──
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = "YOUR LIBRARY",
+                    color = Kinetic.Muted,
+                    fontFamily = Kinetic.Mono,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.4.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    KineticLibraryMode.entries.forEach { m ->
+                        val sel = mode == m
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (sel) Kinetic.PillActiveBg else Color.Transparent)
+                                .border(Kinetic.BorderWidth, if (sel) Color.Transparent else Kinetic.StrongBorder, RoundedCornerShape(50))
+                                .clickable {
+                                    Haptics.click()
+                                    KineticPref.setLibraryMode(context, m)
+                                }
+                                .padding(horizontal = 11.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = m.label,
+                                color = if (sel) Kinetic.PillActiveFg else Kinetic.Ink,
+                                fontSize = 11.sp,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (mode == KineticLibraryMode.LIST) {
+                // ── Clean Editorial Spotify-Style List Mode (Liked, Downloads, Local, Jam + full catalog) ──
+                val shownEntries = when (listFilter) {
+                    1 -> allEntries.filter { it.isPlaylist || it.isFolder }
+                    2 -> allEntries.filter { !it.isPlaylist && !it.isFolder }
+                    3 -> emptyList()
+                    else -> allEntries
+                }
+
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(top = 6.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
-                    Column {
-                        Text(
-                            text = "LIBRARY",
-                            color = Kinetic.Ink,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp,
-                        )
-                        Text(
-                            text = "${allEntries.size + artists.size} SAVED RECORDS",
-                            color = Kinetic.Muted,
-                            fontFamily = Kinetic.Mono,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.1.sp,
+                    item(key = "klib:shortcuts") {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp),
+                        ) {
+                            KineticPill(text = likedTitle, icon = Icons.Rounded.Favorite) { navController.navigate(Routes.Liked.route) }
+                            KineticPill(text = "Downloads", icon = Icons.Rounded.Download) { navController.navigate(Routes.Downloads.route) }
+                            KineticPill(text = "Local Files", icon = Icons.Rounded.Folder) { navController.navigate(Routes.LocalFiles.route) }
+                            KineticPill(text = "Lobo Jam", icon = Icons.Rounded.Groups) { LoboJamManager.openSheet() }
+                        }
+                    }
+
+                    item(key = "klib:filters") {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 4.dp),
+                        ) {
+                            listOf("All", "Playlists", "Albums", "Artists").forEachIndexed { idx, label ->
+                                KineticPill(text = label, selected = listFilter == idx) { listFilter = idx }
+                            }
+                        }
+                    }
+
+                    if (listFilter == 0 || listFilter == 3) {
+                        items(artists, key = { "klibA:${it.id}:${it.name}" }) { artist ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { Haptics.click(); navController.navigate(artistRoute(artist.name, artist.id)) }
+                                    .padding(horizontal = 20.dp, vertical = 7.dp),
+                            ) {
+                                GlideImage(
+                                    model = artist.coverUri,
+                                    contentDescription = artist.name,
+                                    contentScale = ContentScale.Crop,
+                                    failure = placeholder(R.drawable.placeholder),
+                                    loading = placeholder(R.drawable.placeholder),
+                                    modifier = Modifier.size(48.dp).clip(CircleShape).background(Kinetic.Surface),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(artist.name, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("Artist", color = Kinetic.Muted, fontSize = 12.sp)
+                                }
+                                Icon(Icons.Rounded.Person, contentDescription = null, tint = Kinetic.Subtle, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+
+                    items(shownEntries, key = { "klibE:${it.uri}:${it.spotifyId}:${it.name}" }) { entry ->
+                        KineticLibraryEntryRow(
+                            entry = entry,
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            onClick = {
+                                when {
+                                    entry.isFolder -> navController.navigate(folderRoute(entry.folderUri, entry.name))
+                                    entry.isPlaylist -> navController.navigate(playlistRoute(entry.spotifyId, entry.name))
+                                    else -> navController.navigate(albumRoute(entry.name, entry.artists, entry.spotifyId))
+                                }
+                            },
                         )
                     }
-                    KineticIconButton(
-                        icon = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh",
-                        size = 38.dp,
-                        onClick = { vm.refresh() },
+                }
+            } else {
+                // ── Subtle Quick-Access Strip (Liked · Downloads · Local) + Continuous AWSMD Morph Stage! ──
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = likedTitle,
+                        color = Kinetic.Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { Haptics.click(); navController.navigate(Routes.Liked.route) },
+                    )
+                    Text(
+                        text = "Downloads",
+                        color = Kinetic.Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { Haptics.click(); navController.navigate(Routes.Downloads.route) },
+                    )
+                    Text(
+                        text = "Local Files",
+                        color = Kinetic.Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { Haptics.click(); navController.navigate(Routes.LocalFiles.route) },
                     )
                 }
-            }
 
-            // Quick studio access grid
-            item(key = "kinetic:lib:quick") {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        KineticQuickTile(
-                            title = stringResource(R.string.collection_liked_songs_title),
-                            icon = Icons.Rounded.Favorite,
-                            accent = Kinetic.ElectricCrimson,
-                            modifier = Modifier.weight(1f),
-                            onClick = { navController.navigate(Routes.Liked.route) },
-                        )
-                        KineticQuickTile(
-                            title = "Lobo Jam",
-                            icon = Icons.Rounded.Groups,
-                            accent = Kinetic.ElectricMint,
-                            modifier = Modifier.weight(1f),
-                            onClick = { LoboJamManager.openSheet() },
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        KineticQuickTile(
-                            title = "Downloads",
-                            icon = Icons.Rounded.Download,
-                            accent = Kinetic.ElectricCyan,
-                            modifier = Modifier.weight(1f),
-                            onClick = { navController.navigate(Routes.Downloads.route) },
-                        )
-                        KineticQuickTile(
-                            title = "Local Files",
-                            icon = Icons.Rounded.Folder,
-                            accent = Kinetic.ElectricAmber,
-                            modifier = Modifier.weight(1f),
-                            onClick = { navController.navigate(Routes.LocalFiles.route) },
-                        )
-                    }
-                }
-            }
-
-            // Filter Pills
-            item(key = "kinetic:lib:filters") {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
-                ) {
-                    listOf("All", "Playlists", "Albums", "Artists").forEachIndexed { idx, label ->
-                        KineticPill(text = label, selected = filter == idx) { filter = idx }
-                    }
-                }
-            }
-
-            if (filter == 0 || filter == 3) {
-                itemsIndexed(artists, key = { _, a -> "klibA:${a.id}:${a.name}" }) { idx, artist ->
-                    KineticCard(
-                        containerColor = Kinetic.SurfaceGlass,
-                        cornerRadius = 14.dp,
-                        modifier = Modifier
-                            .padding(horizontal = 20.dp)
-                            .kineticCorridorRow(listState, itemIndex = 3 + idx, tiltFactor = 0.6f),
-                        onClick = { navController.navigate(artistRoute(artist.name, artist.id)) },
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(10.dp),
-                        ) {
-                            GlideImage(
-                                model = artist.coverUri,
-                                contentDescription = artist.name,
-                                contentScale = ContentScale.Crop,
-                                failure = placeholder(R.drawable.placeholder),
-                                loading = placeholder(R.drawable.placeholder),
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Kinetic.SurfaceRaised)
-                                    .border(Kinetic.BorderWidth, Kinetic.StrongBorder, CircleShape),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(artist.name, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("ARTIST", color = Kinetic.Muted, fontFamily = Kinetic.Mono, fontSize = 10.sp, letterSpacing = 0.8.sp)
-                            }
-                            Icon(Icons.Rounded.Person, contentDescription = null, tint = Kinetic.Muted, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-
-            val artistOffset = if (filter == 0 || filter == 3) artists.size else 0
-            itemsIndexed(shownEntries, key = { _, e -> "klibE:${e.uri}:${e.spotifyId}:${e.name}" }) { idx, entry ->
-                KineticLibraryEntryRow(
-                    entry = entry,
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp)
-                        .kineticCorridorRow(listState, itemIndex = 3 + artistOffset + idx, tiltFactor = 0.6f),
-                    onClick = {
-                        when {
-                            entry.isFolder -> navController.navigate(folderRoute(entry.folderUri, entry.name))
-                            entry.isPlaylist -> navController.navigate(playlistRoute(entry.spotifyId, entry.name))
-                            else -> navController.navigate(albumRoute(entry.name, entry.artists, entry.spotifyId))
-                        }
-                    },
+                AwsmdMorphLibraryStage(
+                    cards = morphCards,
+                    mode = mode,
+                    bottomInset = stageBottomInset,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             }
         }
-
-        KineticDepthRuler(
-            listState = listState,
-            totalCount = (allEntries.size + artists.size + 3).coerceAtLeast(1),
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp),
-        )
     }
 }
 
-// ──────────────────────────────────────────────────────────────────────────
-// SHARED KINETIC ROW WIDGETS
-// ──────────────────────────────────────────────────────────────────────────
-
+/**
+ * **EXACT Ref 6 (`AWSMD`) Continuous Shared-Element 3D Morph Stage**:
+ * The EXACT SAME library cards smoothly spring-morph in real time between:
+ * - **`FLAT`**: Rotating 2D circular gallery ring of covers.
+ * - **`TILT`**: Horizontal undulating tilted 3D perspective wave.
+ * - **`RING`**: Dramatic angled 3D perspective orbital halo ring with depth scaling & live Eye Tracking!
+ */
+@OptIn(ExperimentalGlideComposeApi::class)
 @Composable
-private fun KineticQuickTile(
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    accent: Color,
+private fun AwsmdMorphLibraryStage(
+    cards: List<LibraryMorphCard>,
+    mode: KineticLibraryMode,
+    bottomInset: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit,
 ) {
-    KineticCard(containerColor = Kinetic.SurfaceGlass, cornerRadius = 14.dp, modifier = modifier, onClick = onClick) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 13.dp),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.16f))
-                    .border(Kinetic.BorderWidth, accent.copy(alpha = 0.45f), CircleShape),
-            ) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+    val scope = rememberCoroutineScope()
+    val pose = LocalSpatialParallax.current
+    val parallaxOn = KineticPref.parallax3d
+    val spinPos = remember { Animatable(0f) }
+
+    if (cards.isEmpty()) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Kinetic.Ink, strokeWidth = 1.5.dp, modifier = Modifier.size(22.dp))
+        }
+        return
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .pointerInput(cards.size) {
+                val tracker = VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart = { tracker.resetTracking() },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        scope.launch {
+                            spinPos.snapTo(spinPos.value - dragAmount / 135f)
+                        }
+                    },
+                    onDragEnd = {
+                        val vx = tracker.calculateVelocity().x
+                        scope.launch {
+                            val target = (spinPos.value - vx / 1200f).roundToInt().toFloat()
+                            spinPos.animateTo(target, Kinetic.morphSpring())
+                        }
+                    },
+                )
+            },
+    ) {
+        val wPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val hPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val bottomInsetPx = with(LocalDensity.current) { bottomInset.toPx() }
+        val n = cards.size
+        val cur = spinPos.value
+        val activeIdx = ((cur.roundToInt() % n) + n) % n
+        val px = if (parallaxOn) pose.x else 0f
+        val py = if (parallaxOn) pose.y else 0f
+
+        // Compute target 3D spatial pose per card for the current mode (fixed order + zIndex for silky morph!)
+        val poses = (0 until n).map { i ->
+            // Signed shortest circular distance from current active slot
+            var delta = (i - cur) % n
+            if (delta > n * 0.5f) delta -= n
+            if (delta < -n * 0.5f) delta += n
+            val theta = (delta / n.coerceAtLeast(1)) * (2.0 * PI) // 0 = front bottom/center
+
+            when (mode) {
+                KineticLibraryMode.FLAT -> {
+                    // Exact Ref 6 Flat: crisp 2D circular orbit ring around center!
+                    val r = minOf(wPx * 0.34f, (hPx - bottomInsetPx) * 0.32f).coerceAtLeast(95f)
+                    val cx = (sin(theta) * r).toFloat()
+                    val cy = (cos(theta) * r).toFloat() - hPx * 0.08f
+                    val focus = (1f - (abs(delta) / 2.5f)).coerceIn(0f, 1f)
+                    LibraryCardPose(
+                        index = i,
+                        tx = cx + px * 10f,
+                        ty = cy + py * 8f,
+                        zDepth = focus,
+                        rotX = -py * 6f,
+                        rotY = px * 6f,
+                        rotZ = -(theta * 180.0 / PI).toFloat() * 0.08f,
+                        scale = 0.72f + 0.34f * focus,
+                        alpha = 0.78f + 0.22f * focus,
+                    )
+                }
+                KineticLibraryMode.TILT -> {
+                    // Exact Ref 6 Tilt: horizontal undulating 3D tilted wave!
+                    val focus = (1f - (abs(delta) / 2.2f)).coerceIn(0f, 1f)
+                    val tx = delta * (wPx * 0.27f) + px * 14f
+                    val ty = sin(delta * 0.85).toFloat() * 44f - hPx * 0.08f + py * 10f
+                    val vis = if (abs(delta) > 3.6f) 0f else (1f - abs(delta) / 3.8f).coerceIn(0.18f, 1f)
+                    LibraryCardPose(
+                        index = i,
+                        tx = tx,
+                        ty = ty,
+                        zDepth = focus,
+                        rotX = 12f - py * 8f,
+                        rotY = -28f - delta * 5f + px * 10f,
+                        rotZ = 7f * cos(delta * 0.7).toFloat(),
+                        scale = 0.78f + 0.34f * focus,
+                        alpha = vis,
+                    )
+                }
+                else -> {
+                    // Exact Ref 6 Ring: dramatic angled 3D perspective orbital halo!
+                    val rx = wPx * 0.41f
+                    val ry = hPx * 0.145f
+                    val depthZ = cos(theta).toFloat() // +1 = closest front, -1 = farthest back
+                    val tx = (sin(theta) * rx).toFloat() + px * (16f * (0.6f + 0.4f * depthZ))
+                    val ty = (depthZ * ry - hPx * 0.08f) + py * (12f * (0.6f + 0.4f * depthZ))
+                    val sc = (0.56f + 0.56f * ((depthZ + 1f) * 0.5f)).coerceIn(0.46f, 1.16f)
+                    LibraryCardPose(
+                        index = i,
+                        tx = tx,
+                        ty = ty,
+                        zDepth = depthZ,
+                        rotX = 16f - py * 11f,
+                        rotY = (-sin(theta).toFloat() * 52f) + px * 11f,
+                        rotZ = (-sin(theta).toFloat() * 6f),
+                        scale = sc,
+                        alpha = (0.34f + 0.66f * ((depthZ + 1f) * 0.5f)).coerceIn(0.28f, 1f),
+                    )
+                }
             }
-            Text(
-                text = title,
-                color = Kinetic.Ink,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        }
+
+        // Keep stable composition order (0 until n) and apply dynamic zIndex so spring animations never reset!
+        poses.forEach { p ->
+            androidx.compose.runtime.key(p.index) {
+                val card = cards[p.index]
+                val animTx by animateFloatAsState(p.tx, Kinetic.morphSpring(), label = "amx${p.index}")
+                val animTy by animateFloatAsState(p.ty, Kinetic.morphSpring(), label = "amy${p.index}")
+                val animRx by animateFloatAsState(p.rotX, Kinetic.morphSpring(), label = "amrx${p.index}")
+                val animRy by animateFloatAsState(p.rotY, Kinetic.morphSpring(), label = "amry${p.index}")
+                val animRz by animateFloatAsState(p.rotZ, Kinetic.morphSpring(), label = "amrz${p.index}")
+                val animSc by animateFloatAsState(p.scale, Kinetic.morphSpring(), label = "amsc${p.index}")
+                val animAl by animateFloatAsState(p.alpha, tween(220), label = "amal${p.index}")
+
+                if (animAl > 0.02f) {
+                    val shape = if (card.isCircle) CircleShape else RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .zIndex(p.zDepth + 2f)
+                            .size(116.dp)
+                            .offset { IntOffset(animTx.roundToInt(), animTy.roundToInt()) }
+                            .graphicsLayer {
+                                rotationX = animRx
+                                rotationY = animRy
+                                rotationZ = animRz
+                                scaleX = animSc
+                                scaleY = animSc
+                                alpha = animAl
+                                cameraDistance = 10.5f * this.density
+                                shadowElevation = if (p.index == activeIdx) 18.dp.toPx() else 6.dp.toPx()
+                                this.shape = shape
+                                clip = true
+                            }
+                            .background(Kinetic.Surface)
+                            .clickable {
+                                Haptics.click()
+                                if (p.index != activeIdx) {
+                                    var d = (p.index - cur) % n
+                                    if (d > n * 0.5f) d -= n
+                                    if (d < -n * 0.5f) d += n
+                                    scope.launch { spinPos.animateTo(cur + d, Kinetic.morphSpring()) }
+                                } else {
+                                    card.onOpen()
+                                }
+                            },
+                    ) {
+                        GlideImage(
+                            model = card.imageUrl,
+                            contentDescription = card.title,
+                            contentScale = ContentScale.Crop,
+                            loading = placeholder(R.drawable.placeholder),
+                            failure = placeholder(R.drawable.placeholder),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── Active Card Title + Exact Ref 6 Bottom HUD (`SCROLL TO EXPLORE` left · `01 — 16` right) ──
+        val activeCard = cards[activeIdx]
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = bottomInset + 8.dp),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    Haptics.click()
+                    activeCard.onOpen()
+                },
+            ) {
+                Text(
+                    text = activeCard.title,
+                    color = Kinetic.Ink,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.4).sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = activeCard.subtitle,
+                    color = Kinetic.Muted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "SCROLL TO EXPLORE",
+                    color = Kinetic.Subtle,
+                    fontFamily = Kinetic.Mono,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.4.sp,
+                )
+                Text(
+                    text = "${String.format("%02d", activeIdx + 1)} — ${String.format("%02d", n)}",
+                    color = Kinetic.Muted,
+                    fontFamily = Kinetic.Mono,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.sp,
+                )
+            }
         }
     }
 }
+
+// ──────────────────────────────────────────────────────────────────────────
+// SHARED CLEAN HAIRLINE EDITORIAL ROWS (ZERO CHUNKY BOXED CARDS!)
+// ──────────────────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
@@ -1270,25 +1639,28 @@ internal fun KineticSongRow(
     onClick: () -> Unit,
     onMore: () -> Unit,
 ) {
-    KineticCard(
-        containerColor = if (isActive) Kinetic.Accent.copy(alpha = 0.14f) else Kinetic.SurfaceGlass,
-        cornerRadius = 14.dp,
-        modifier = modifier,
-        onClick = onClick,
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (isActive) Kinetic.SurfaceRaised else Color.Transparent)
+                .clickable {
+                    Haptics.click()
+                    onClick()
+                }
+                .padding(horizontal = 6.dp, vertical = 8.dp),
         ) {
             if (index != null) {
                 Text(
                     text = String.format("%02d", index),
-                    color = if (isActive) Kinetic.Accent else Kinetic.Subtle,
+                    color = if (isActive) Kinetic.Ink else Kinetic.Subtle,
                     fontFamily = Kinetic.Mono,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.width(26.dp),
+                    modifier = Modifier.width(24.dp),
                 )
             }
             GlideImage(
@@ -1299,16 +1671,16 @@ internal fun KineticSongRow(
                 loading = placeholder(R.drawable.placeholder),
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Kinetic.SurfaceRaised),
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Kinetic.Surface),
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = song.title,
-                    color = if (isActive) Kinetic.Accent else Kinetic.Ink,
+                    color = Kinetic.Ink,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1330,9 +1702,10 @@ internal fun KineticSongRow(
                         onMore()
                     },
             ) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = Kinetic.Muted, modifier = Modifier.size(19.dp))
+                Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = Kinetic.Muted, modifier = Modifier.size(18.dp))
             }
         }
+        HorizontalDivider(color = Kinetic.Hairline, thickness = 0.5.dp)
     }
 }
 
@@ -1343,10 +1716,16 @@ private fun KineticLibraryEntryRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    KineticCard(containerColor = Kinetic.SurfaceGlass, cornerRadius = 14.dp, modifier = modifier, onClick = onClick) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    Haptics.click()
+                    onClick()
+                }
+                .padding(vertical = 8.dp),
         ) {
             GlideImage(
                 model = entry.coverUri,
@@ -1356,12 +1735,12 @@ private fun KineticLibraryEntryRow(
                 loading = placeholder(R.drawable.placeholder),
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Kinetic.SurfaceRaised),
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Kinetic.Surface),
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(entry.name, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.name, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sub = entry.subtitle.ifBlank { entry.artists }.ifBlank { if (entry.isPlaylist) "Playlist" else "Album" }
                 Text(sub, color = Kinetic.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -1372,9 +1751,10 @@ private fun KineticLibraryEntryRow(
                     else -> Icons.Rounded.Album
                 },
                 contentDescription = null,
-                tint = Kinetic.Muted,
-                modifier = Modifier.size(18.dp),
+                tint = Kinetic.Subtle,
+                modifier = Modifier.size(16.dp),
             )
         }
+        HorizontalDivider(color = Kinetic.Hairline, thickness = 0.5.dp)
     }
 }

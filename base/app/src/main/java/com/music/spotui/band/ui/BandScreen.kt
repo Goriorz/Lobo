@@ -459,7 +459,7 @@ private fun BandTopModeBar(
             ) {
                 Text(
                     stringResource(R.string.band_mode_web),
-                    color = if (isWeb) Color.Black else tokens.text,
+                    color = if (isWeb) tokens.onAccent else tokens.text,
                     fontFamily = tokens.fontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -477,7 +477,7 @@ private fun BandTopModeBar(
             ) {
                 Text(
                     stringResource(R.string.band_mode_offline),
-                    color = if (!isWeb) Color.Black else tokens.text,
+                    color = if (!isWeb) tokens.onAccent else tokens.text,
                     fontFamily = tokens.fontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -1792,7 +1792,7 @@ private fun SelectChip(
     ) {
         Text(
             label,
-            color = if (selected) Color.Black else if (enabled) tokens.text else tokens.muted.copy(alpha = 0.45f),
+            color = if (selected) tokens.onAccent else if (enabled) tokens.text else tokens.muted.copy(alpha = 0.45f),
             fontFamily = tokens.fontFamily,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,

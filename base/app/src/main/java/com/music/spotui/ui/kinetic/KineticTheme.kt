@@ -9,18 +9,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.music.spotui.ui.immersive.Immersive
 
-/** Studio color polarity for **Lobo Kinetic 3D** (Dark Obsidian default + toggleable Studio Light). */
+/** Studio color polarity for **Lobo Kinetic 3D** (Pure Pitch Black default + Studio Gallery Light toggle). */
 enum class KineticThemeMode(val label: String, val subtitle: String) {
-    DARK("Dark Obsidian", "Pure black 3D corridor with glowing artwork (Ref 2/3/5)"),
-    LIGHT("Studio Light", "Crisp silver gallery studio with ink typography (Ref 4/6)"),
+    DARK("Pure Obsidian", "Pitch #000000 3D corridor, DISC™ cases & viewfinder"),
+    LIGHT("Studio Gallery", "Crisp #E6E6E8 silver studio canvas with ink type"),
 }
 
-/** Lightweight 3D horizontal carousel layout (DISC™ Archive style). */
+/** Home browse spatial view: Ref 2 3D Corridor Tunnel or Ref 3 DISC™ 3D CD Archive. */
+enum class KineticHomeMode(val label: String) {
+    CORRIDOR("Corridor"),
+    DISC("Disc"),
+}
+
+/** Ref 3 DISC™ horizontal carousel layout (`Wave` diagonal cascading fan vs `Shelf` upright row). */
 enum class KineticCarouselMode(val label: String) {
     WAVE("Wave"),
     SHELF("Shelf"),
+}
+
+/** Ref 6 AWSMD Library layout mode (`Flat` 2D ring, `Tilt` wave, `Ring` 3D orbital halo, `List` clean catalog). */
+enum class KineticLibraryMode(val label: String) {
+    FLAT("Flat"),
+    TILT("Tilt"),
+    RING("Ring"),
+    LIST("List"),
 }
 
 /**
@@ -29,14 +42,20 @@ enum class KineticCarouselMode(val label: String) {
 object KineticPref {
     private const val PREFS = "lobo_kinetic_3d"
     private const val KEY_THEME = "theme_mode"
+    private const val KEY_HOME_MODE = "home_mode"
     private const val KEY_CAROUSEL = "carousel_mode"
+    private const val KEY_LIBRARY_MODE = "library_mode"
     private const val KEY_LANDING = "landing_on_launch"
     private const val KEY_WIREFRAME = "corridor_wireframe"
     private const val KEY_PARALLAX = "parallax_3d"
 
     var themeMode by mutableStateOf(KineticThemeMode.DARK)
         private set
+    var homeMode by mutableStateOf(KineticHomeMode.CORRIDOR)
+        private set
     var carouselMode by mutableStateOf(KineticCarouselMode.WAVE)
+        private set
+    var libraryMode by mutableStateOf(KineticLibraryMode.RING)
         private set
     var landingOnLaunch by mutableStateOf(true)
         private set
@@ -53,8 +72,12 @@ object KineticPref {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         themeMode = runCatching { KineticThemeMode.valueOf(p.getString(KEY_THEME, null) ?: "DARK") }
             .getOrDefault(KineticThemeMode.DARK)
+        homeMode = runCatching { KineticHomeMode.valueOf(p.getString(KEY_HOME_MODE, null) ?: "CORRIDOR") }
+            .getOrDefault(KineticHomeMode.CORRIDOR)
         carouselMode = runCatching { KineticCarouselMode.valueOf(p.getString(KEY_CAROUSEL, null) ?: "WAVE") }
             .getOrDefault(KineticCarouselMode.WAVE)
+        libraryMode = runCatching { KineticLibraryMode.valueOf(p.getString(KEY_LIBRARY_MODE, null) ?: "RING") }
+            .getOrDefault(KineticLibraryMode.RING)
         landingOnLaunch = p.getBoolean(KEY_LANDING, true)
         corridorWireframe = p.getBoolean(KEY_WIREFRAME, true)
         parallax3d = p.getBoolean(KEY_PARALLAX, true)
@@ -71,11 +94,25 @@ object KineticPref {
         setThemeMode(context, if (themeMode == KineticThemeMode.DARK) KineticThemeMode.LIGHT else KineticThemeMode.DARK)
     }
 
+    fun setHomeMode(context: Context, mode: KineticHomeMode) {
+        ensureLoaded(context)
+        homeMode = mode
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_HOME_MODE, mode.name).apply()
+    }
+
     fun setCarouselMode(context: Context, mode: KineticCarouselMode) {
         ensureLoaded(context)
         carouselMode = mode
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_CAROUSEL, mode.name).apply()
+    }
+
+    fun setLibraryMode(context: Context, mode: KineticLibraryMode) {
+        ensureLoaded(context)
+        libraryMode = mode
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_LIBRARY_MODE, mode.name).apply()
     }
 
     fun setLandingOnLaunch(context: Context, enabled: Boolean) {
@@ -101,9 +138,9 @@ object KineticPref {
 }
 
 /**
- * Cold-launch state controller for Kinetic's interactive Viewfinder Landing Page.
- * Opens automatically once per cold launch (when [KineticPref.landingOnLaunch] is true),
- * and can be replayed on demand via the viewfinder HUD icon on Home.
+ * Cold-launch state controller for Ref 5 Viewfinder Landing Page.
+ * Appears automatically once on launch (when [KineticPref.landingOnLaunch] is true),
+ * and can be replayed via the Home header viewfinder icon.
  */
 object KineticLandingController {
     var visible by mutableStateOf(true)
@@ -127,43 +164,41 @@ object KineticLandingController {
 }
 
 /**
- * Design tokens for **Lobo Kinetic 3D** — dynamically switches between **Dark Obsidian**
- * (`#050507`, crisp `1px` silver perspective wireframe, glowing album art) and **Studio Light**
- * (`#EAEAEA` studio canvas, pure white matte cards, ink-black editorial type).
+ * Strict **Monochrome Swiss Editorial** design tokens matching all 6 Pinterest references:
+ * - **Pure Obsidian (`DARK`)**: `#000000` pure black void, `#111113` subtle dark surfaces, pure
+ *   `#FFFFFF` crisp ink, `#7E7E86` muted grey, `1px` crisp architectural wireframes.
+ * - **Studio Gallery (`LIGHT`)**: `#E6E6E8` matte silver-grey studio canvas, `#FFFFFF` matte cards,
+ *   `#0B0B0D` ink black typography, `#5F5F68` secondary ink.
+ * - Zero neon/cyberpunk clutter — **the music artwork itself is the color**.
  */
 object Kinetic {
     val isLight: Boolean get() = KineticPref.themeMode == KineticThemeMode.LIGHT
 
-    val Bg: Color get() = if (isLight) Color(0xFFEAEAEB) else Color(0xFF050507)
+    val Bg: Color get() = if (isLight) Color(0xFFE6E6E8) else Color(0xFF000000)
     val BgVignette: Color get() = if (isLight) Color(0xFFC8C8CE) else Color(0xFF000000)
-    val Surface: Color get() = if (isLight) Color(0xFFFFFFFF) else Color(0xFF111115)
-    val SurfaceRaised: Color get() = if (isLight) Color(0xFFF4F4F6) else Color(0xFF1A1A20)
-    val SurfaceGlass: Color get() = if (isLight) Color(0xEBFFFFFF) else Color(0xE0111116)
-    val Ink: Color get() = if (isLight) Color(0xFF0E0E11) else Color(0xFFF6F6F8)
-    val Muted: Color get() = if (isLight) Color(0xFF5D5D66) else Color(0xFF9494A0)
-    val Subtle: Color get() = if (isLight) Color(0xFF8C8C96) else Color(0xFF62626E)
-    val Hairline: Color get() = if (isLight) Color(0x26000000) else Color(0x24FFFFFF)
-    val StrongBorder: Color get() = if (isLight) Color(0x42000000) else Color(0x38FFFFFF)
-    val GridLine: Color get() = if (isLight) Color(0x22000000) else Color(0x22FFFFFF)
-    val PillActiveBg: Color get() = if (isLight) Color(0xFF111114) else Color(0xFFF6F6F8)
-    val PillActiveFg: Color get() = if (isLight) Color(0xFFFFFFFF) else Color(0xFF070709)
+    val Surface: Color get() = if (isLight) Color(0xFFF6F6F7) else Color(0xFF0F0F12)
+    val SurfaceRaised: Color get() = if (isLight) Color(0xFFECECEF) else Color(0xFF1A1A1E)
+    val SurfaceGlass: Color get() = if (isLight) Color(0xE8F6F6F8) else Color(0xDB0C0C0E)
+    val Ink: Color get() = if (isLight) Color(0xFF0B0B0D) else Color(0xFFFFFFFF)
+    val Muted: Color get() = if (isLight) Color(0xFF5A5A63) else Color(0xFF86868F)
+    val Subtle: Color get() = if (isLight) Color(0xFF8A8A94) else Color(0xFF55555E)
+    val Hairline: Color get() = if (isLight) Color(0x1F000000) else Color(0x1FFFFFFF)
+    val StrongBorder: Color get() = if (isLight) Color(0x3D000000) else Color(0x36FFFFFF)
+    val GridLine: Color get() = if (isLight) Color(0x2E000000) else Color(0x30FFFFFF)
+    val PillActiveBg: Color get() = if (isLight) Color(0xFF0B0B0D) else Color(0xFFFFFFFF)
+    val PillActiveFg: Color get() = if (isLight) Color(0xFFFFFFFF) else Color(0xFF000000)
 
-    /** Live artwork-adaptive neon glow accent, with Lobo electric mint fallback. */
-    val Accent: Color get() = Immersive.trackAccent ?: Color(0xFF1EFF9C)
-    val ElectricMint = Color(0xFF1EFF9C)
-    val ElectricCyan = Color(0xFF00E5FF)
-    val ElectricAmber = Color(0xFFFFB020)
-    val ElectricCrimson = Color(0xFFFF3D6E)
+    /** Strict monochrome editorial primary accent (crisp white on dark, crisp black on light). */
+    val Accent: Color get() = if (isLight) Color(0xFF0B0B0D) else Color(0xFFFFFFFF)
+    val ElectricMint = Color(0xFFFFFFFF)
+    val ElectricCyan = Color(0xFFD0D0D8)
+    val ElectricAmber = Color(0xFFD8D8E0)
+    val ElectricCrimson = Color(0xFFFF3B30)
 
     val Mono = FontFamily.Monospace
-    val BorderWidth = 1.dp
+    val BorderWidth = 0.85.dp
 
-    /** Continuous spatial morph spring (AWSMD style — zero harsh cuts, fluid settle). */
     fun <T> morphSpring() = spring<T>(dampingRatio = 0.84f, stiffness = 240f)
-
-    /** Tactile HUD pill & carousel snap spring. */
-    fun <T> spatialSpring() = spring<T>(dampingRatio = 0.78f, stiffness = 310f)
-
-    /** Stiff micro-press feedback spring. */
-    fun <T> pressSpring() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 700f)
+    fun <T> spatialSpring() = spring<T>(dampingRatio = 0.80f, stiffness = 310f)
+    fun <T> pressSpring() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 750f)
 }

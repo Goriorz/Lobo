@@ -765,176 +765,186 @@ private fun KineticDemo(clock: DemoClock) {
     val open by phases.open
     val playing by phases.playing
     val progress by phases.progress
-    val mini = CoverRect(24f, 616f, 42f)
-    val big = CoverRect(48f, 128f, 264f)
-    val bg = Color(0xFF050507)
-    val surface = Color(0xFF111115)
-    val border = Color.White.copy(alpha = 0.22f)
-    val ink = Color(0xFFF6F6F8)
-    val muted = Color(0xFF9494A0)
-    val accent = Color(0xFF1EFF9C)
+    val mini = CoverRect(24f, 616f, 40f)
+    val big = CoverRect(48f, 134f, 264f)
+    val bg = Color(0xFF000000)
+    val surface = Color(0xFF121216)
+    val border = Color.White.copy(alpha = 0.20f)
+    val ink = Color(0xFFFFFFFF)
+    val muted = Color(0xFF888892)
 
     Box(Modifier.fillMaxSize().background(bg)) {
-        // 1-point perspective 3D hollow corridor wireframe backdrop
+        // Exact Ref 2 1-point perspective architectural wireframe corridor
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             val vx = w * 0.5f
-            val vy = h * 0.42f
-            val gridColor = Color.White.copy(alpha = 0.14f)
-            // Corner perspective rays
-            drawLine(gridColor, Offset(0f, 0f), Offset(vx, vy), strokeWidth = 1f)
-            drawLine(gridColor, Offset(w, 0f), Offset(vx, vy), strokeWidth = 1f)
-            drawLine(gridColor, Offset(0f, h), Offset(vx, vy), strokeWidth = 1f)
-            drawLine(gridColor, Offset(w, h), Offset(vx, vy), strokeWidth = 1f)
-            // Nested depth tunnel rectangles
-            for (d in 1..4) {
-                val f = d / 5f
-                val left = vx * f
-                val top = vy * f
-                val right = w - (w - vx) * f
-                val bottom = h - (h - vy) * f
+            val vy = h * 0.44f
+            val iw = w * 0.24f
+            val ih = h * 0.18f
+            val il = vx - iw * 0.5f
+            val it = vy - ih * 0.5f
+            val gridColor = Color.White.copy(alpha = 0.18f)
+            for (k in 0..6) {
+                val f = k / 6f
+                drawLine(gridColor, Offset(w * f, 0f), Offset(il + iw * f, it), strokeWidth = 1f)
+                drawLine(gridColor, Offset(w * f, h), Offset(il + iw * f, it + ih), strokeWidth = 1f)
+                if (k in 1..5) {
+                    drawLine(gridColor, Offset(0f, h * f), Offset(il, it + ih * f), strokeWidth = 1f)
+                    drawLine(gridColor, Offset(w, h * f), Offset(il + iw, it + ih * f), strokeWidth = 1f)
+                }
+            }
+            for (d in 1..5) {
+                val f = d / 6f
+                val rx = il * (1f - f)
+                val ry = it * (1f - f)
+                val rw = iw + (w - iw) * f
+                val rh = ih + (h - ih) * f
                 drawRect(
-                    color = gridColor.copy(alpha = 0.10f + 0.04f * d),
-                    topLeft = Offset(left, top),
-                    size = Size(right - left, bottom - top),
+                    color = gridColor.copy(alpha = 0.10f + 0.03f * d),
+                    topLeft = Offset(rx, ry),
+                    size = Size(rw, rh),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
                 )
             }
         }
 
-        // Kinetic Home preview
-        Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 46.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text("LOBO", color = ink, fontSize = 22.sp, fontWeight = FontWeight.Black, fontFamily = AppSans, letterSpacing = 2.sp)
-                Box(Modifier.background(surface, RoundedCornerShape(50)).border(1.dp, border, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("KINETIC 3D", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                }
-            }
-            Text("01 / CORRIDOR FEED", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 1.2.sp)
-            // 3D fanned horizontal wave cards
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                for (i in 0 until 2) {
-                    val rot = if (i == 0) 8f else -8f
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .graphicsLayer {
-                                rotationY = rot
-                                cameraDistance = 12f * this.density
-                            }
-                            .background(surface, RoundedCornerShape(14.dp))
-                            .border(1.dp, border, RoundedCornerShape(14.dp))
-                            .padding(8.dp),
-                    ) {
-                        DemoTile(i + 2, Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(10.dp)))
-                        Spacer(Modifier.height(6.dp))
-                        Text(DemoShelf[(i + 3) % DemoShelf.size], color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = AppSans, maxLines = 1)
-                    }
-                }
-            }
-            Text("02 / QUICK ROTATION", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 1.2.sp)
-            for (r in 0 until 2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (c in 0 until 2) {
-                        val idx = r * 2 + c
-                        Row(
-                            Modifier.weight(1f).height(50.dp)
-                                .background(surface, RoundedCornerShape(12.dp))
-                                .border(1.dp, border, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            DemoTile(idx, Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)))
-                            Spacer(Modifier.width(8.dp))
-                            Text(DemoShelf[idx], color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = AppSans, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+        // Minimal Ref 2 Top HUD
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 46.dp),
+        ) {
+            Text("LOBO", color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, letterSpacing = 2.4.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Index", color = muted, fontSize = 11.sp, fontFamily = AppSans)
+                Text("Disc", color = ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = AppSans)
             }
         }
 
-        // Kinetic floating capsule MiniPlayer
+        // 3D wall-mounted artworks inside the wireframe corridor (Ref 2 authentic look!)
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .offset(x = (-92).dp, y = (-72).dp)
+                .size(110.dp)
+                .graphicsLayer {
+                    rotationY = 50f
+                    cameraDistance = 10f * this.density
+                    shape = RoundedCornerShape(6.dp)
+                    clip = true
+                },
+        ) { DemoTile(3, Modifier.fillMaxSize()) }
+
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .offset(x = 92.dp, y = (-58).dp)
+                .size(124.dp)
+                .graphicsLayer {
+                    rotationY = -50f
+                    cameraDistance = 10f * this.density
+                    shape = RoundedCornerShape(6.dp)
+                    clip = true
+                },
+        ) { DemoTile(4, Modifier.fillMaxSize()) }
+
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .offset(y = (-24).dp)
+                .size(182.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.dp, border, RoundedCornerShape(8.dp)),
+        ) { DemoTile(2, Modifier.fillMaxSize()) }
+
+        // Ref 2 Bottom-Left giant clean editorial title
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 20.dp, end = 20.dp, bottom = 160.dp),
+        ) {
+            Text("01 / 16 · FEATURED", color = muted, fontSize = 9.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
+            Text(DemoShelf[0], color = ink, fontSize = 28.sp, fontWeight = FontWeight.Medium, fontFamily = AppSans, letterSpacing = (-0.8).sp)
+        }
+
+        // Monochrome MiniPlayer
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 86.dp)
-                .fillMaxWidth().height(56.dp)
-                .background(Color(0xE8111116), RoundedCornerShape(28.dp))
-                .border(1.dp, border, RoundedCornerShape(28.dp))
-                .padding(start = 58.dp, end = 14.dp),
+            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 84.dp)
+                .fillMaxWidth().height(54.dp)
+                .background(Color(0xE8101013), RoundedCornerShape(16.dp))
+                .border(1.dp, border, RoundedCornerShape(16.dp))
+                .padding(start = 56.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(DemoSong.TITLE, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = AppSans, maxLines = 1)
+                Text(DemoSong.TITLE, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = AppSans, maxLines = 1)
                 Text(DemoSong.ARTIST, color = muted, fontSize = 11.sp, fontFamily = AppSans, maxLines = 1)
             }
-            Box(Modifier.size(34.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
-                PlayGlyph(playing, 20.dp, Color.Black)
+            Box(Modifier.size(32.dp).background(surface, CircleShape).border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) {
+                PlayGlyph(playing, 18.dp, ink)
             }
         }
 
-        // Kinetic 3-tab floating capsule dock (Home · Search · Library)
+        // Minimal 3-tab monochrome floating capsule dock
         Row(
             Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 18.dp)
-                .fillMaxWidth().height(54.dp)
-                .background(Color(0xE8111116), CircleShape)
+                .fillMaxWidth().height(52.dp)
+                .background(Color(0xE8101013), CircleShape)
                 .border(1.dp, border, CircleShape)
-                .padding(5.dp),
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            Box(Modifier.background(ink, CircleShape).padding(horizontal = 18.dp, vertical = 9.dp)) {
-                Glyph(Icons.Rounded.Home, 20.dp, bg)
+            Box(Modifier.background(ink, CircleShape).padding(horizontal = 18.dp, vertical = 8.dp)) {
+                Glyph(Icons.Rounded.Home, 18.dp, bg)
             }
-            Glyph(Icons.Rounded.Search, 20.dp, muted)
-            Glyph(Icons.Rounded.LibraryMusic, 20.dp, muted)
+            Glyph(Icons.Rounded.Search, 18.dp, muted)
+            Glyph(Icons.Rounded.LibraryMusic, 18.dp, muted)
         }
 
-        // Kinetic DISC™ Full Player morph
+        // Ref 3 DISC™ Full Player morph (pure pitch black, monochrome dot-matrix waveform & circular buttons)
         if (open > 0f) {
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
-                        translationY = (1f - open) * size.height * 0.35f
+                        translationY = (1f - open) * size.height * 0.30f
                         alpha = open
                     }
                     .background(bg),
             ) {
                 Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 26.dp, vertical = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 26.dp, vertical = 56.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text(DemoSong.TITLE, color = ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = AppSans)
-                    Text(DemoSong.ARTIST, color = muted, fontSize = 14.sp, fontFamily = AppSans)
-                    // Dot-matrix waveform preview
-                    Canvas(Modifier.fillMaxWidth().height(22.dp)) {
-                        val cols = 28
+                    Text(DemoSong.TITLE, color = ink, fontSize = 21.sp, fontWeight = FontWeight.Medium, fontFamily = AppSans)
+                    Text(DemoSong.ARTIST, color = muted, fontSize = 13.sp, fontFamily = AppSans)
+                    Canvas(Modifier.fillMaxWidth().height(26.dp)) {
+                        val cols = 44
                         val step = size.width / cols
                         val cy = size.height / 2f
                         for (c in 0 until cols) {
                             val frac = c.toFloat() / cols
-                            val barH = (0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin(c * 0.72))).toFloat() * (size.height * 0.45f)
-                            val colColor = if (frac <= progress) accent else Color.White.copy(alpha = 0.22f)
-                            drawLine(colColor, Offset(c * step + step * 0.5f, cy - barH), Offset(c * step + step * 0.5f, cy + barH), strokeWidth = 2.5f)
+                            val barH = (0.25f + 0.75f * kotlin.math.abs(kotlin.math.sin(c * 0.55))).toFloat() * (size.height * 0.44f)
+                            val colColor = if (frac <= progress) ink else Color.White.copy(alpha = 0.22f)
+                            drawLine(colColor, Offset(c * step + step * 0.5f, cy - barH), Offset(c * step + step * 0.5f, cy + barH), strokeWidth = 2f)
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(Icons.Rounded.FastRewind, 32.dp, ink)
-                        Box(Modifier.size(60.dp).background(ink, CircleShape), contentAlignment = Alignment.Center) {
-                            PlayGlyph(playing, 32.dp, bg)
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(44.dp).background(surface, CircleShape).border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) {
+                            Glyph(Icons.Rounded.FastRewind, 20.dp, ink)
                         }
-                        Glyph(Icons.Rounded.FastForward, 32.dp, ink)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).background(surface, RoundedCornerShape(50)).border(1.dp, border, RoundedCornerShape(50)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("ATMOS 3D", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        Box(Modifier.size(56.dp).background(surface, CircleShape).border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) {
+                            PlayGlyph(playing, 26.dp, ink)
                         }
-                        Box(Modifier.weight(1f).background(surface, RoundedCornerShape(50)).border(1.dp, border, RoundedCornerShape(50)).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("EYE 3D", color = ink, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        Box(Modifier.size(44.dp).background(surface, CircleShape).border(1.dp, border, CircleShape), contentAlignment = Alignment.Center) {
+                            Glyph(Icons.Rounded.FastForward, 20.dp, ink)
                         }
                     }
                 }
             }
         }
-        FlyingCover({ lerp(mini, big, open) }, base = 264f, radius = 14.dp, shadow = true)
+        FlyingCover({ lerp(mini, big, open) }, base = 264f, radius = 6.dp, shadow = true)
     }
 }

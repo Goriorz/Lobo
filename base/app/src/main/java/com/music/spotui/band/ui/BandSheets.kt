@@ -84,6 +84,7 @@ import com.music.spotui.ui.theme.tone
 internal data class BandVisualTokens(
     val immersive: Boolean,
     val accent: Color,
+    val onAccent: Color = Color.Black,
     val cardBg: Color,
     val subCardBg: Color,
     val border: Color,
@@ -99,6 +100,7 @@ internal fun rememberBandTokens(immersive: Boolean, kinetic: Boolean = false): B
         return BandVisualTokens(
             immersive = false,
             accent = com.music.spotui.ui.kinetic.Kinetic.Accent,
+            onAccent = com.music.spotui.ui.kinetic.Kinetic.PillActiveFg,
             cardBg = com.music.spotui.ui.kinetic.Kinetic.Surface,
             subCardBg = com.music.spotui.ui.kinetic.Kinetic.SurfaceRaised,
             border = com.music.spotui.ui.kinetic.Kinetic.StrongBorder,

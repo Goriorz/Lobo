@@ -336,7 +336,7 @@ private fun SocialActionButton(
         kinetic -> Kinetic.SurfaceRaised
         else -> Color.White.copy(alpha = 0.12f)
     }
-    val fg = if (accent) Color.Black else AppText
+    val fg = if (accent) (if (kinetic) Kinetic.PillActiveFg else Color.Black) else AppText
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))

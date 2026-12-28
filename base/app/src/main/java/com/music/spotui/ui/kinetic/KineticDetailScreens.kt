@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,6 +51,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -73,7 +73,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,10 +117,9 @@ import java.io.File
 import java.util.Locale
 
 // ──────────────────────────────────────────────────────────────────────────
-// 1. KINETIC 3D ARTIST SCREEN (Official Artist Logo + 3D Releases Carousel)
+// 1. KINETIC ARTIST SCREEN (Pure Editorial Monochrome + Official Logo + 3D CD Releases)
 // ──────────────────────────────────────────────────────────────────────────
 
-@OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun KineticArtistScreen(navController: NavController, artistName: String, artistId: String = "") {
     val vm: ArtistViewModel = viewModel()
@@ -139,23 +137,21 @@ fun KineticArtistScreen(navController: NavController, artistName: String, artist
         SongOptionsSheet(song = sel, navController = navController, context = context, onDismiss = { menuSong = null })
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Kinetic.Bg)) {
         when (val state = overviewState) {
             is Response.Loading -> {
-                KineticCorridorBackground(scrollOffsetPx = { 0f })
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     KineticTopBar(title = artistName, subtitle = "ARTIST", onBack = { navController.navigateUp() })
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Kinetic.Accent, strokeWidth = 2.dp)
+                        CircularProgressIndicator(color = Kinetic.Ink, strokeWidth = 1.5.dp, modifier = Modifier.size(24.dp))
                     }
                 }
             }
             is Response.Error -> {
-                KineticCorridorBackground(scrollOffsetPx = { 0f })
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     KineticTopBar(title = artistName, subtitle = "ARTIST", onBack = { navController.navigateUp() })
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        KineticPill(text = "RETRY", selected = true, icon = Icons.Rounded.Refresh) {
+                        KineticPill(text = "Retry", selected = true, icon = Icons.Rounded.Refresh) {
                             vm.loadArtistOverview(artistName, artistId)
                         }
                     }
@@ -213,14 +209,10 @@ private fun KineticArtistContent(
         vm.updateSongState(s.coverUri, s.title, s.singer, true, s.id, index, s.album)
     }
 
-    Box(Modifier.fillMaxSize()) {
-        KineticCorridorBackground(
-            scrollOffsetPx = { listState.firstVisibleItemIndex * 200f + listState.firstVisibleItemScrollOffset },
-        )
-
+    Box(Modifier.fillMaxSize().background(Kinetic.Bg)) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = 8.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
+            contentPadding = PaddingValues(top = 6.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
         ) {
@@ -237,21 +229,19 @@ private fun KineticArtistContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 ) {
-                    Box(Modifier.fillMaxWidth().height(210.dp)) {
-                        // Deep-layer studio banner
+                    Box(Modifier.fillMaxWidth().height(206.dp)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(166.dp)
+                                .height(164.dp)
                                 .graphicsLayer {
                                     if (KineticPref.parallax3d && pose.active) {
                                         translationX = -pose.x * 10.dp.toPx()
                                         translationY = -pose.y * 8.dp.toPx()
                                     }
                                 }
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Kinetic.Surface)
-                                .border(Kinetic.BorderWidth, Kinetic.StrongBorder, RoundedCornerShape(18.dp)),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Kinetic.Surface),
                         ) {
                             GlideImage(
                                 model = overview.headerImage.ifBlank { overview.avatarImage },
@@ -267,23 +257,22 @@ private fun KineticArtistContent(
                                 ),
                             )
                         }
-                        // Floating foreground 3D portrait
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .size(92.dp)
+                                .size(88.dp)
                                 .graphicsLayer {
                                     if (KineticPref.parallax3d && pose.active) {
                                         translationX = pose.x * 12.dp.toPx()
                                         translationY = pose.y * 10.dp.toPx()
-                                        rotationY = pose.x * 11f
-                                        rotationX = -pose.y * 9f
+                                        rotationY = pose.x * 10f
+                                        rotationX = -pose.y * 8f
                                         cameraDistance = 11.5f * this.density
                                     }
                                 }
                                 .clip(CircleShape)
                                 .background(Kinetic.Surface)
-                                .border(2.dp, Kinetic.StrongBorder, CircleShape),
+                                .border(1.5.dp, Kinetic.StrongBorder, CircleShape),
                         ) {
                             GlideImage(
                                 model = overview.avatarImage.ifBlank { overview.headerImage },
@@ -296,22 +285,26 @@ private fun KineticArtistContent(
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
-                    KineticEntityLogo(logo = logoFile, name = name, verified = overview.verified)
                     Spacer(Modifier.height(14.dp))
+                    KineticEntityLogo(logo = logoFile, name = name, verified = overview.verified)
 
-                    // Monospace stat strip
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        KineticStatTile(formatCompact(overview.monthlyListeners), "LISTENERS", Modifier.weight(1f))
-                        KineticStatTile("${overview.topTracks.size}", "TOP TRACKS", Modifier.weight(1f))
-                        KineticStatTile("${overview.popularReleases.size}", "RELEASES", Modifier.weight(1f))
+                    val listenersText = formatCompact(overview.monthlyListeners)
+                    if (listenersText != "—") {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "$listenersText MONTHLY LISTENERS",
+                            color = Kinetic.Muted,
+                            fontFamily = Kinetic.Mono,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.1.sp,
+                        )
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         KineticPill(
-                            text = "PLAY",
+                            text = "Play",
                             selected = true,
                             icon = Icons.Rounded.PlayArrow,
                             modifier = Modifier.weight(1f),
@@ -319,7 +312,7 @@ private fun KineticArtistContent(
                         )
                         if (artistUri.isNotBlank() && !artistUri.startsWith("ytmusic:")) {
                             KineticPill(
-                                text = if (following) "FOLLOWING" else "FOLLOW",
+                                text = if (following) "Following" else "Follow",
                                 selected = following,
                                 icon = if (following) Icons.Rounded.Check else null,
                                 modifier = Modifier.weight(1f),
@@ -333,7 +326,7 @@ private fun KineticArtistContent(
                         KineticIconButton(
                             icon = Icons.Rounded.Shuffle,
                             contentDescription = "Shuffle",
-                            size = 38.dp,
+                            size = 36.dp,
                             onClick = { if (songs.isNotEmpty()) Graph.currentSongState.startShuffled(songs) },
                         )
                     }
@@ -341,7 +334,7 @@ private fun KineticArtistContent(
             }
 
             if (songs.isNotEmpty()) {
-                item(key = "kartist:top:hdr") { KineticSectionHeader(index = 1, title = "Popular") }
+                item(key = "kartist:top:hdr") { KineticSectionHeader(title = "Popular") }
                 itemsIndexed(songs, key = { i, s -> "kat:$i:${s.id}:${s.url}" }) { idx, song ->
                     KineticSongRow(
                         song = song,
@@ -357,12 +350,12 @@ private fun KineticArtistContent(
 
             if (overview.popularReleases.isNotEmpty()) {
                 item(key = "kartist:releases") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        KineticSectionHeader(index = 2, title = "Releases")
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KineticSectionHeader(title = "Releases")
                         Kinetic3dCarousel(
                             items = overview.popularReleases,
                             key = { _, a -> "krel:${a.spotifyId}:${a.name}" },
-                        ) { _, alb, focus ->
+                        ) { _, alb, _ ->
                             Column(
                                 modifier = Modifier
                                     .width(146.dp)
@@ -371,25 +364,14 @@ private fun KineticArtistContent(
                                         navController.navigate(albumRoute(alb.name, name, alb.spotifyId))
                                     },
                             ) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(Kinetic.Surface)
-                                        .kineticJewelSheen(cornerRadius = 14.dp, focus = focus),
-                                ) {
-                                    GlideImage(
-                                        model = alb.coverUri,
-                                        contentDescription = alb.name,
-                                        contentScale = ContentScale.Crop,
-                                        failure = placeholder(R.drawable.placeholder),
-                                        loading = placeholder(R.drawable.placeholder),
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                Text(alb.name, color = Kinetic.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                DiscJewelCase3d(
+                                    imageUrl = alb.coverUri,
+                                    contentDescription = alb.name,
+                                    showDiscSpindle = false,
+                                    modifier = Modifier.size(width = 146.dp, height = 132.dp),
+                                )
+                                Spacer(Modifier.height(7.dp))
+                                Text(alb.name, color = Kinetic.Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(alb.year.ifBlank { alb.type }, color = Kinetic.Muted, fontFamily = Kinetic.Mono, fontSize = 10.sp, maxLines = 1)
                             }
                         }
@@ -399,8 +381,8 @@ private fun KineticArtistContent(
 
             if (overview.relatedArtists.isNotEmpty()) {
                 item(key = "kartist:related") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        KineticSectionHeader(index = 3, title = "Fans Also Like")
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KineticSectionHeader(title = "Fans Also Like")
                         Kinetic3dCarousel(
                             items = overview.relatedArtists,
                             key = { _, r -> "krelA:${r.id}:${r.name}" },
@@ -408,7 +390,7 @@ private fun KineticArtistContent(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
-                                    .width(110.dp)
+                                    .width(104.dp)
                                     .clickable {
                                         Haptics.click()
                                         navController.navigate(artistRoute(rel.name, rel.id))
@@ -421,13 +403,12 @@ private fun KineticArtistContent(
                                     failure = placeholder(R.drawable.placeholder),
                                     loading = placeholder(R.drawable.placeholder),
                                     modifier = Modifier
-                                        .size(86.dp)
+                                        .size(84.dp)
                                         .clip(CircleShape)
-                                        .background(Kinetic.Surface)
-                                        .border(Kinetic.BorderWidth, Kinetic.StrongBorder, CircleShape),
+                                        .background(Kinetic.Surface),
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                Text(rel.name, color = Kinetic.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                Text(rel.name, color = Kinetic.Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -438,7 +419,7 @@ private fun KineticArtistContent(
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 2. KINETIC 3D ALBUM & PLAYLIST CONTEXT SCREEN
+// 2. KINETIC ALBUM & PLAYLIST CONTEXT SCREEN (3D CD Jewel Case Hero + Clean Tracklist)
 // ──────────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -455,23 +436,18 @@ fun KineticAlbumByIdScreen(navController: NavController, name: String, artist: S
     val albumId = resolved
     when {
         albumId != null -> KineticContextScreen(navController, type = "album", id = albumId)
-        failed -> Box(Modifier.fillMaxSize()) {
-            KineticCorridorBackground(scrollOffsetPx = { 0f })
-            Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                KineticTopBar(title = name, subtitle = "ALBUM", onBack = { navController.navigateUp() })
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    KineticPill(text = "RETRY", selected = true, icon = Icons.Rounded.Refresh) { failed = false; attempt++ }
-                }
+        failed -> Column(Modifier.fillMaxSize().background(Kinetic.Bg).statusBarsPadding()) {
+            KineticTopBar(title = name, subtitle = "ALBUM", onBack = { navController.navigateUp() })
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                KineticPill(text = "Retry", selected = true, icon = Icons.Rounded.Refresh) { failed = false; attempt++ }
             }
         }
-        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            KineticCorridorBackground(scrollOffsetPx = { 0f })
-            CircularProgressIndicator(color = Kinetic.Accent, strokeWidth = 2.dp)
+        else -> Box(Modifier.fillMaxSize().background(Kinetic.Bg), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Kinetic.Ink, strokeWidth = 1.5.dp, modifier = Modifier.size(24.dp))
         }
     }
 }
 
-@OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun KineticContextScreen(navController: NavController, type: String, id: String) {
     val vm: ContextViewModel = viewModel()
@@ -486,23 +462,21 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
         SongOptionsSheet(song = sel, navController = navController, context = context, onDismiss = { menuSong = null })
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Kinetic.Bg)) {
         when (val res = pageState) {
             is Response.Loading -> {
-                KineticCorridorBackground(scrollOffsetPx = { 0f })
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     KineticTopBar(title = type.uppercase(), onBack = { navController.navigateUp() })
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Kinetic.Accent, strokeWidth = 2.dp)
+                        CircularProgressIndicator(color = Kinetic.Ink, strokeWidth = 1.5.dp, modifier = Modifier.size(24.dp))
                     }
                 }
             }
             is Response.Error -> {
-                KineticCorridorBackground(scrollOffsetPx = { 0f })
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
                     KineticTopBar(title = type.uppercase(), onBack = { navController.navigateUp() })
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        KineticPill(text = "RETRY", selected = true, icon = Icons.Rounded.Refresh) { vm.reload() }
+                        KineticPill(text = "Retry", selected = true, icon = Icons.Rounded.Refresh) { vm.reload() }
                     }
                 }
             }
@@ -520,14 +494,10 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
                     Graph.currentSongState.updateSongState(s.coverUri, s.title, s.singer, true, s.id, idx, s.album)
                 }
 
-                KineticCorridorBackground(
-                    scrollOffsetPx = { listState.firstVisibleItemIndex * 180f + listState.firstVisibleItemScrollOffset },
-                )
-
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(top = 8.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
                 ) {
                     item(key = "kctx:top") {
@@ -540,7 +510,7 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
                                     KineticIconButton(
                                         icon = if (vm.contextSaved.value) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                         contentDescription = "Save",
-                                        size = 40.dp,
+                                        size = 38.dp,
                                         tint = if (vm.contextSaved.value) Kinetic.ElectricCrimson else Kinetic.Ink,
                                         onClick = {
                                             val next = !vm.contextSaved.value
@@ -548,7 +518,7 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
                                             SongPlayer.setSaved(page.uri, next)
                                         },
                                     )
-                                } else Spacer(Modifier.size(40.dp))
+                                } else Spacer(Modifier.size(38.dp))
                             },
                         )
                     }
@@ -556,41 +526,30 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
                     item(key = "kctx:hero") {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
                         ) {
-                            val coverShape = RoundedCornerShape(18.dp)
-                            Box(
+                            DiscJewelCase3d(
+                                imageUrl = page.coverUri,
+                                contentDescription = page.name,
+                                showDiscSpindle = isAlbum,
                                 modifier = Modifier
-                                    .size(214.dp)
+                                    .size(width = 232.dp, height = 210.dp)
                                     .graphicsLayer {
                                         if (KineticPref.parallax3d && pose.active) {
-                                            translationX = pose.x * 15.dp.toPx()
-                                            translationY = pose.y * 12.dp.toPx()
-                                            rotationY = pose.x * 13f
-                                            rotationX = -pose.y * 11f
+                                            translationX = pose.x * 14.dp.toPx()
+                                            translationY = pose.y * 11.dp.toPx()
+                                            rotationY = -8f + pose.x * 14f
+                                            rotationX = 4f - pose.y * 11f
                                             val s = 1f + pose.z * 0.07f
                                             scaleX = s
                                             scaleY = s
-                                            cameraDistance = 11f * this.density
+                                            cameraDistance = 10.5f * this.density
                                         }
                                         shadowElevation = 20.dp.toPx()
-                                        shape = coverShape
-                                        clip = true
-                                    }
-                                    .background(Kinetic.Surface)
-                                    .kineticJewelSheen(cornerRadius = 18.dp, focus = 1f),
-                            ) {
-                                GlideImage(
-                                    model = page.coverUri,
-                                    contentDescription = page.name,
-                                    contentScale = ContentScale.Crop,
-                                    failure = placeholder(R.drawable.placeholder),
-                                    loading = placeholder(R.drawable.placeholder),
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
+                                    },
+                            )
 
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(16.dp))
                             KineticEntityLogo(logo = logoFile, name = page.name, verified = false)
 
                             val meta = listOfNotNull(
@@ -602,17 +561,17 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
                                 Text(meta, color = Kinetic.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
                             }
 
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(16.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                 KineticPill(
-                                    text = "PLAY",
+                                    text = "Play",
                                     selected = true,
                                     icon = Icons.Rounded.PlayArrow,
                                     modifier = Modifier.weight(1f),
                                     onClick = { if (tracks.isNotEmpty()) playAt(0) },
                                 )
                                 KineticPill(
-                                    text = "SHUFFLE",
+                                    text = "Shuffle",
                                     selected = false,
                                     icon = Icons.Rounded.Shuffle,
                                     modifier = Modifier.weight(1f),
@@ -622,7 +581,7 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
                                     KineticIconButton(
                                         icon = Icons.Rounded.GraphicEq,
                                         contentDescription = "Send to Lobo Band",
-                                        size = 38.dp,
+                                        size = 36.dp,
                                         onClick = { LoboBandManager.sendSongToBand(tracks.first()) },
                                     )
                                 }
@@ -648,7 +607,7 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// 3. KINETIC 3D STUDIO SETTINGS SCREEN (100% Unified Dark Obsidian / Studio Light)
+// 3. KINETIC MONOCHROME STUDIO SETTINGS (Clean Dropdowns & Hairline Rows — Zero Neon!)
 // ──────────────────────────────────────────────────────────────────────────
 
 private data class KineticOption<T>(val value: T, val title: String, val subtitle: String = "")
@@ -679,28 +638,24 @@ fun KineticSettingsScreen(navController: NavController) {
 
     val look = LookPref.look
     val themeMode = KineticPref.themeMode
+    val homeMode = KineticPref.homeMode
     val carouselMode = KineticPref.carouselMode
 
-    Box(Modifier.fillMaxSize()) {
-        KineticCorridorBackground(
-            scrollOffsetPx = { listState.firstVisibleItemIndex * 140f + listState.firstVisibleItemScrollOffset },
-        )
-
+    Box(Modifier.fillMaxSize().background(Kinetic.Bg)) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = 8.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = 6.dp, bottom = KINETIC_BOTTOM_CLEARANCE),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
         ) {
             item(key = "kset:top") {
                 KineticTopBar(
                     title = "Settings",
-                    subtitle = "LOBO KINETIC 3D",
+                    subtitle = "LOBO",
                     onBack = { navController.navigateUp() },
                 )
             }
 
-            // 1. UI STYLE DROPDOWN (Kinetic 3D / Immersive / Classic)
             item(key = "kset:look") {
                 KineticDropdownRow(
                     icon = Icons.Rounded.Palette,
@@ -713,8 +668,8 @@ fun KineticSettingsScreen(navController: NavController) {
                     expanded = expanded == "look",
                     onToggle = { expanded = if (expanded == "look") null else "look" },
                     options = listOf(
-                        KineticOption(Look.KINETIC, "Kinetic 3D", "3D Z-corridor, DISC™ wave, Search arc & Viewfinder landing"),
-                        KineticOption(Look.IMMERSIVE, "Immersive", "Liquid Glass, RGB optical dot-matrix wave & deep parallax"),
+                        KineticOption(Look.KINETIC, "Kinetic 3D", "3D Corridor, DISC™ Jewel Cases, Radar Arc & AWSMD Library"),
+                        KineticOption(Look.IMMERSIVE, "Immersive", "Liquid Glass, RGB micro-dot optical wave & deep parallax"),
                         KineticOption(Look.CLASSIC, "Classic", "Clean dark minimal Spotify-style layout"),
                     ),
                     selectedValue = look,
@@ -723,7 +678,6 @@ fun KineticSettingsScreen(navController: NavController) {
                 )
             }
 
-            // 2. COLOR POLARITY (Dark Obsidian <-> Studio Light)
             item(key = "kset:theme") {
                 KineticDropdownRow(
                     icon = Icons.Rounded.DarkMode,
@@ -738,17 +692,33 @@ fun KineticSettingsScreen(navController: NavController) {
                 )
             }
 
-            // 3. 3D CAROUSEL STYLE (Wave <-> Shelf)
-            item(key = "kset:carousel") {
+            item(key = "kset:homemode") {
                 KineticDropdownRow(
                     icon = Icons.Rounded.ViewCarousel,
-                    title = "3D Horizontal Swipe",
+                    title = "Home 3D Stage",
+                    selectedLabel = homeMode.label,
+                    expanded = expanded == "homemode",
+                    onToggle = { expanded = if (expanded == "homemode") null else "homemode" },
+                    options = listOf(
+                        KineticOption(KineticHomeMode.CORRIDOR, "Corridor", "Vertical scroll dives inside a 3D wireframe gallery"),
+                        KineticOption(KineticHomeMode.DISC, "Disc", "Horizontal 3D polycarbonate CD jewel case archive"),
+                    ),
+                    selectedValue = homeMode,
+                    onSelect = { expanded = null; KineticPref.setHomeMode(context, it) },
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+
+            item(key = "kset:carousel") {
+                KineticDropdownRow(
+                    icon = Icons.Rounded.Layers,
+                    title = "Disc Layout",
                     selectedLabel = carouselMode.label,
                     expanded = expanded == "carousel",
                     onToggle = { expanded = if (expanded == "carousel") null else "carousel" },
                     options = listOf(
-                        KineticOption(KineticCarouselMode.WAVE, "3D Wave", "Floating S-curve jewel cases with specular glint"),
-                        KineticOption(KineticCarouselMode.SHELF, "3D Shelf", "Tight upright studio shelf perspective"),
+                        KineticOption(KineticCarouselMode.WAVE, "Wave", "Diagonal cascading 3D fan of clear CD jewel cases"),
+                        KineticOption(KineticCarouselMode.SHELF, "Shelf", "Upright horizontal 3D shelf perspective"),
                     ),
                     selectedValue = carouselMode,
                     onSelect = { expanded = null; KineticPref.setCarouselMode(context, it) },
@@ -756,15 +726,14 @@ fun KineticSettingsScreen(navController: NavController) {
                 )
             }
 
-            // 4. 3D EYE / FACE TRACKER (Hollow Phone Box Illusion!)
             item(key = "kset:eyetrack") {
                 val faceOn = SpatialParallaxPref.faceTracking
                 val locked = SpatialParallaxPref.faceLocked
                 KineticSettingRow(
                     icon = Icons.Rounded.Visibility,
                     title = "3D Eye & Face Tracker",
-                    subtitle = if (locked) "Camera locked — real hollow-screen 3D window active!"
-                    else "Zero-lag eye/head tracking + 200Hz gyro fusion (auto-stops in background)",
+                    subtitle = if (locked) "Tracking live — hollow-screen 3D window active"
+                    else "Zero-lag eye/head tracking + 200Hz gyro fusion",
                     modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
                     KineticToggle(
@@ -778,37 +747,37 @@ fun KineticSettingsScreen(navController: NavController) {
                 }
             }
 
-            // 5. 3D HOLLOW DEPTH STRENGTH SLIDER
             item(key = "kset:depth") {
                 val strength = SpatialParallaxPref.depthStrength
-                KineticCard(containerColor = Kinetic.SurfaceGlass, cornerRadius = 16.dp, modifier = Modifier.padding(horizontal = 20.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Hollow 3D Depth", color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                String.format(Locale.US, "%.1f×", strength),
-                                color = Kinetic.Accent,
-                                fontFamily = Kinetic.Mono,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                        Slider(
-                            value = strength,
-                            onValueChange = { SpatialParallaxPref.setDepthStrength(context, it) },
-                            valueRange = 0.5f..2.4f,
-                            colors = SliderDefaults.colors(thumbColor = Kinetic.Accent, activeTrackColor = Kinetic.Accent),
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hollow 3D Depth", color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            String.format(Locale.US, "%.1f×", strength),
+                            color = Kinetic.Muted,
+                            fontFamily = Kinetic.Mono,
+                            fontSize = 11.sp,
                         )
                     }
+                    Slider(
+                        value = strength,
+                        onValueChange = { SpatialParallaxPref.setDepthStrength(context, it) },
+                        valueRange = 0.5f..2.4f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Kinetic.Ink,
+                            activeTrackColor = Kinetic.Ink,
+                            inactiveTrackColor = Kinetic.Hairline,
+                        ),
+                    )
+                    HorizontalDivider(color = Kinetic.Hairline, thickness = 0.5.dp)
                 }
             }
 
-            // 6. 3D CORRIDOR WIREFRAME + PARALLAX + LANDING PAGE + ARTIST LOGOS
             item(key = "kset:wireframe") {
                 KineticSettingRow(
                     icon = Icons.Rounded.GridOn,
                     title = "3D Wireframe Corridor",
-                    subtitle = "1-point perspective tunnel responding to scroll & eyes",
+                    subtitle = "1-point perspective tunnel reacting to scroll & eye tracking",
                     modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
                     KineticToggle(checked = KineticPref.corridorWireframe, onCheckedChange = { KineticPref.setCorridorWireframe(context, it) })
@@ -818,8 +787,8 @@ fun KineticSettingsScreen(navController: NavController) {
             item(key = "kset:landing") {
                 KineticSettingRow(
                     icon = Icons.Rounded.CropFree,
-                    title = "Interactive Landing Page",
-                    subtitle = "Show Viewfinder Top-Listened stack & START on launch",
+                    title = "Viewfinder Landing Page",
+                    subtitle = "Show pure-black Most Played mosaic & START on launch",
                     modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
                     KineticToggle(checked = KineticPref.landingOnLaunch, onCheckedChange = { KineticPref.setLandingOnLaunch(context, it) })
@@ -830,7 +799,7 @@ fun KineticSettingsScreen(navController: NavController) {
                 KineticSettingRow(
                     icon = Icons.Rounded.Layers,
                     title = "3D Spatial Parallax",
-                    subtitle = "Tilt & eye-tracked depth across cards, player, and dock",
+                    subtitle = "Tilt & eye-tracked depth across gallery, player, and dock",
                     modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
                     KineticToggle(checked = KineticPref.parallax3d, onCheckedChange = { KineticPref.setParallax3d(context, it) })
@@ -841,14 +810,13 @@ fun KineticSettingsScreen(navController: NavController) {
                 KineticSettingRow(
                     icon = Icons.Rounded.AutoAwesome,
                     title = "Official Artist & Album Logos",
-                    subtitle = "Show official band/artist emblems when available",
+                    subtitle = "Display official emblems on artist & album pages",
                     modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
                     KineticToggle(checked = EntityLogoPref.enabled, onCheckedChange = { EntityLogoPref.set(context, it) })
                 }
             }
 
-            // 7. DOLBY ATMOS, KARAOKE, BIT-PERFECT USB & EQ
             item(key = "kset:eq") {
                 val eqSub = buildList {
                     if (EqualizerPref.dolbyAtmos) add("Dolby Atmos: ${EqualizerPref.dolbyAtmosMode.label}")
@@ -862,11 +830,10 @@ fun KineticSettingsScreen(navController: NavController) {
                     modifier = Modifier.padding(horizontal = 20.dp),
                     onClick = { navController.navigate(Routes.Equalizer.route) },
                 ) {
-                    KineticPill(text = "OPEN", selected = false) { navController.navigate(Routes.Equalizer.route) }
+                    KineticPill(text = "Open", selected = false) { navController.navigate(Routes.Equalizer.route) }
                 }
             }
 
-            // 8. DISCORD RPC & SCROBBLING
             item(key = "kset:social") {
                 KineticSettingRow(
                     icon = Icons.Rounded.Groups,
@@ -875,11 +842,10 @@ fun KineticSettingsScreen(navController: NavController) {
                     modifier = Modifier.padding(horizontal = 20.dp),
                     onClick = { showSocialSheet = true },
                 ) {
-                    KineticPill(text = "OPEN", selected = false) { showSocialSheet = true }
+                    KineticPill(text = "Open", selected = false) { showSocialSheet = true }
                 }
             }
 
-            // 9. LOBO JAM & LOBO BAND (kept neatly accessible without cluttering bottom nav!)
             item(key = "kset:jam") {
                 KineticSettingRow(
                     icon = Icons.Rounded.Groups,
@@ -888,7 +854,7 @@ fun KineticSettingsScreen(navController: NavController) {
                     modifier = Modifier.padding(horizontal = 20.dp),
                     onClick = { LoboJamManager.openSheet() },
                 ) {
-                    KineticPill(text = "OPEN", selected = false) { LoboJamManager.openSheet() }
+                    KineticPill(text = "Open", selected = false) { LoboJamManager.openSheet() }
                 }
             }
 
@@ -900,11 +866,10 @@ fun KineticSettingsScreen(navController: NavController) {
                     modifier = Modifier.padding(horizontal = 20.dp),
                     onClick = { navController.navigate(Routes.Band.route) },
                 ) {
-                    KineticPill(text = "OPEN", selected = false) { navController.navigate(Routes.Band.route) }
+                    KineticPill(text = "Open", selected = false) { navController.navigate(Routes.Band.route) }
                 }
             }
 
-            // 10. ALL ADVANCED SETTINGS (Audio Quality, Extensions, Downloads, Updates, About)
             item(key = "kset:all") {
                 KineticSettingRow(
                     icon = Icons.Rounded.Tune,
@@ -913,7 +878,7 @@ fun KineticSettingsScreen(navController: NavController) {
                     modifier = Modifier.padding(horizontal = 20.dp),
                     onClick = { showFullSettings = true },
                 ) {
-                    KineticPill(text = "OPEN", selected = true) { showFullSettings = true }
+                    KineticPill(text = "Open", selected = true) { showFullSettings = true }
                 }
             }
         }
@@ -933,62 +898,64 @@ private fun <T> KineticDropdownRow(
     modifier: Modifier = Modifier,
 ) {
     val rot by animateFloatAsState(if (expanded) 180f else 0f, Kinetic.spatialSpring(), label = "kdropRot")
-    KineticCard(containerColor = Kinetic.SurfaceGlass, cornerRadius = 16.dp, modifier = modifier) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { Haptics.click(); onToggle() }
+                .padding(vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                Icon(icon, contentDescription = null, tint = Kinetic.Muted, modifier = Modifier.size(19.dp))
+                Text(title, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth().clickable { Haptics.click(); onToggle() },
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .border(Kinetic.BorderWidth, Kinetic.StrongBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-                    Icon(icon, contentDescription = null, tint = Kinetic.Accent, modifier = Modifier.size(20.dp))
-                    Text(title, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Kinetic.SurfaceRaised)
-                        .border(Kinetic.BorderWidth, Kinetic.StrongBorder, RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(selectedLabel, color = Kinetic.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = Kinetic.Muted, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = rot })
-                }
+                Text(selectedLabel, color = Kinetic.Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = Kinetic.Muted, modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = rot })
             }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(Kinetic.morphSpring()) + fadeIn(tween(180)),
-                exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    options.forEach { opt ->
-                        val sel = opt.value == selectedValue
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (sel) Kinetic.PillActiveBg else Kinetic.SurfaceRaised)
-                                .clickable { Haptics.click(); onSelect(opt.value) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(opt.title, color = if (sel) Kinetic.PillActiveFg else Kinetic.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                if (opt.subtitle.isNotBlank()) {
-                                    Text(opt.subtitle, color = if (sel) Kinetic.PillActiveFg.copy(alpha = 0.72f) else Kinetic.Muted, fontSize = 11.sp)
-                                }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(Kinetic.morphSpring()) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                options.forEach { opt ->
+                    val sel = opt.value == selectedValue
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (sel) Kinetic.PillActiveBg else Kinetic.Surface)
+                            .border(Kinetic.BorderWidth, if (sel) Color.Transparent else Kinetic.Hairline, RoundedCornerShape(10.dp))
+                            .clickable { Haptics.click(); onSelect(opt.value) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(opt.title, color = if (sel) Kinetic.PillActiveFg else Kinetic.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            if (opt.subtitle.isNotBlank()) {
+                                Text(opt.subtitle, color = if (sel) Kinetic.PillActiveFg.copy(alpha = 0.72f) else Kinetic.Muted, fontSize = 11.sp)
                             }
-                            if (sel) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Kinetic.Accent, modifier = Modifier.size(18.dp))
-                            }
+                        }
+                        if (sel) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, tint = Kinetic.PillActiveFg, modifier = Modifier.size(17.dp))
                         }
                     }
                 }
             }
         }
+        HorizontalDivider(color = Kinetic.Hairline, thickness = 0.5.dp)
     }
 }
 
@@ -1001,26 +968,30 @@ private fun KineticSettingRow(
     onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit,
 ) {
-    KineticCard(containerColor = Kinetic.SurfaceGlass, cornerRadius = 16.dp, modifier = modifier, onClick = onClick) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable { Haptics.click(); onClick() } else Modifier)
+                .padding(vertical = 13.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Icon(icon, contentDescription = null, tint = Kinetic.Accent, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = Kinetic.Muted, modifier = Modifier.size(19.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, color = Kinetic.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitle, color = Kinetic.Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.width(10.dp))
             trailing()
         }
+        HorizontalDivider(color = Kinetic.Hairline, thickness = 0.5.dp)
     }
 }
 
@@ -1030,9 +1001,9 @@ private fun KineticEntityLogo(logo: File?, name: String, verified: Boolean) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF0A0A0D))
-                .border(Kinetic.BorderWidth, Kinetic.StrongBorder, RoundedCornerShape(16.dp))
+                .border(Kinetic.BorderWidth, Kinetic.Hairline, RoundedCornerShape(12.dp))
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         ) {
             PageArtworkTitle(
@@ -1041,10 +1012,10 @@ private fun KineticEntityLogo(logo: File?, name: String, verified: Boolean) {
                 alignment = Alignment.CenterHorizontally,
                 maxLogoHeight = 56.dp,
                 maxLogoWidth = 230.dp,
-                subtitleColor = Kinetic.ElectricMint,
+                subtitleColor = Color.White.copy(alpha = 0.75f),
                 showNameCaption = true,
                 fallback = {
-                    Text(name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                 },
             )
         }
@@ -1054,8 +1025,8 @@ private fun KineticEntityLogo(logo: File?, name: String, verified: Boolean) {
                 text = name,
                 color = Kinetic.Ink,
                 fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.5).sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.6).sp,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -1063,24 +1034,11 @@ private fun KineticEntityLogo(logo: File?, name: String, verified: Boolean) {
             if (verified) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(20.dp).clip(CircleShape).background(Kinetic.Accent),
+                    modifier = Modifier.size(18.dp).clip(CircleShape).background(Kinetic.PillActiveBg),
                 ) {
-                    Icon(Icons.Rounded.Check, contentDescription = "Verified", tint = Color.Black, modifier = Modifier.size(13.dp))
+                    Icon(Icons.Rounded.Check, contentDescription = "Verified", tint = Kinetic.PillActiveFg, modifier = Modifier.size(12.dp))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun KineticStatTile(value: String, label: String, modifier: Modifier = Modifier) {
-    KineticCard(containerColor = Kinetic.SurfaceGlass, cornerRadius = 14.dp, modifier = modifier) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp),
-        ) {
-            Text(value, color = Kinetic.Ink, fontFamily = Kinetic.Mono, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(label, color = Kinetic.Muted, fontFamily = Kinetic.Mono, fontSize = 9.sp, letterSpacing = 0.8.sp, maxLines = 1)
         }
     }
 }
