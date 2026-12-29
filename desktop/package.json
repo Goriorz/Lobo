@@ -1,7 +1,7 @@
 {
   "name": "lobo-desktop",
   "productName": "Lobo",
-  "version": "1.0.0-beta.13",
+  "version": "1.0.0-beta.14",
   "description": "Lobo Desktop Music Player for Windows and macOS — Spotify, Official Artist Logos, Lobo Jam & Live BS-01 BANDSYNC",
   "license": "GPL-3.0-only",
   "main": "main.js",
@@ -71,6 +71,9 @@
       "identity": null,
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "Lobo uses your camera locally for optional 3D Off-Axis Eye & Face Parallax. No video is ever recorded or uploaded."
+      },
       "target": [
         {
           "target": "dmg",

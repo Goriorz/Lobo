@@ -112,6 +112,7 @@ jobs:
         run: |
           node --check main.js
           node --check preload.js
+          node --check renderer/spatial-parallax.js
           node --check renderer/app.js
           npm install --no-audit --no-fund
           npx electron-builder --win nsis portable --x64
@@ -129,7 +130,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-14
             arch: arm64
           - runner: macos-15-intel
             arch: x64

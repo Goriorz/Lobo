@@ -238,11 +238,17 @@ fun ImmersiveBottomChrome(
                 .padding(bottom = 2.dp)
                 .then(
                     if (spatial.active) {
+                        // Floating FOREGROUND_WIDGET (Z = +76dp) off-axis offset without wrapping Liquid Glass in a graphicsLayer
                         Modifier.offset {
-                            androidx.compose.ui.unit.IntOffset(
-                                (spatial.x * 8.dp.toPx()).roundToInt(),
-                                (spatial.y * 5.dp.toPx()).roundToInt(),
-                            )
+                            val strength = (spatial.depthStrength * 0.42f).coerceIn(0.3f, 1.6f)
+                            val eyeZ = (com.music.spotui.ui.look.ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
+                                spatial.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                            val zVal = com.music.spotui.ui.look.SpatialZLayer.FOREGROUND_WIDGET.zDp.value * strength
+                            val projRatio = -zVal / (eyeZ - zVal).coerceAtLeast(135f)
+                            val maxPx = 12.dp.toPx()
+                            val tx = (projRatio * spatial.headX * com.music.spotui.ui.look.ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx().coerceIn(-maxPx, maxPx)
+                            val ty = (projRatio * spatial.headY * com.music.spotui.ui.look.ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.65f).dp.toPx().coerceIn(-8.dp.toPx(), 8.dp.toPx())
+                            androidx.compose.ui.unit.IntOffset(tx.roundToInt(), ty.roundToInt())
                         }
                     } else Modifier,
                 ),

@@ -70,11 +70,11 @@ fun ImmersiveCover(
         modifier = modifier
             .graphicsLayer {
                 if (spatial.active && size.width >= 96.dp.toPx()) {
-                    rotationY = spatial.x * 6.5f
-                    rotationX = -spatial.y * 5.5f
-                    translationX = spatial.x * 3.5.dp.toPx()
-                    translationY = spatial.y * 2.8.dp.toPx()
-                    cameraDistance = 13f * density
+                    // Midground focal plane (Z = 0dp): stays anchored in grid while tilting in 3D frustum
+                    val closeness = (1f / spatial.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                    rotationY = -spatial.headX * 5.2f * closeness
+                    rotationX = spatial.headY * 4.4f * closeness
+                    cameraDistance = (12.5f * spatial.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
                 }
             }
             .clip(shape)

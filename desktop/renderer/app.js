@@ -8,6 +8,21 @@
       liked_songs: 'Liked Songs', now_playing: 'Now Playing', lyrics: 'Lyrics', queue: 'Queue',
       settings: 'Settings', setting_look: 'Desktop Look', setting_lang: 'Language',
       setting_logos: 'Official Artist & Album Logos',
+      setting_spatial_3d: 'Off-Axis 3D Spatial Parallax',
+      setting_face_track: '3D Webcam Eye & Face Tracker',
+      setting_depth_strength: '3D Depth Strength',
+      setting_recenter_hint: 'Auto-calibrates resting posture',
+      btn_recenter: 'Re-Center',
+      btn_recenter_short: 'Center',
+      status_face_off: 'Off',
+      status_face_mouse: 'Cursor tilt fallback',
+      status_face_starting: 'Starting webcam…',
+      status_face_calibrating: 'Calibrating neutral pose…',
+      status_face_ipd: 'Eye & IPD locked',
+      status_face_locked: 'Face locked (live)',
+      status_face_lowlight: 'Low light — centering',
+      status_face_denied: 'Webcam permission denied',
+      status_face_unavail: 'No webcam detected',
       band_live_sub: 'Live from band.keroyokan.com · Auto-updates', band_import: '+ Import WAV (4-Stem)',
       band_local_list: 'Lobo Songs',
       connect_title: 'Connect your Spotify account',
@@ -30,6 +45,21 @@
       liked_songs: 'Lagu Disukai', now_playing: 'Sedang Diputar', lyrics: 'Lirik', queue: 'Antrean',
       settings: 'Pengaturan', setting_look: 'Tampilan Desktop', setting_lang: 'Bahasa',
       setting_logos: 'Logo Artis & Album Resmi',
+      setting_spatial_3d: 'Paralaks 3D Off-Axis',
+      setting_face_track: 'Webcam Eye & Face Tracker 3D',
+      setting_depth_strength: 'Kedalaman 3D',
+      setting_recenter_hint: 'Auto-kalibrasi posisi duduk santai',
+      btn_recenter: 'Pusatkan',
+      btn_recenter_short: 'Pusat',
+      status_face_off: 'Mati',
+      status_face_mouse: 'Mode kursor halus',
+      status_face_starting: 'Membuka webcam…',
+      status_face_calibrating: 'Mengkalibrasi posisi netral…',
+      status_face_ipd: 'Mata & IPD terkunci',
+      status_face_locked: 'Wajah terkunci (live)',
+      status_face_lowlight: 'Minim cahaya — kembali netral',
+      status_face_denied: 'Izin webcam ditolak',
+      status_face_unavail: 'Webcam tidak ditemukan',
       band_live_sub: 'Live dari band.keroyokan.com · Selalu update', band_import: '+ Impor WAV (4-Stem)',
       band_local_list: 'Lagu Lobo',
       connect_title: 'Hubungkan akun Spotify kamu',
@@ -1755,6 +1785,7 @@
       applyLookAndI18n(true);
       updateAuthUi();
       renderSidebarLibrary();
+      if (typeof renderSpatialStatus === 'function') renderSpatialStatus();
     };
     $('toggle-logos').onchange = (e) => {
       state.logosEnabled = !!e.target.checked;
@@ -1874,16 +1905,58 @@
       if (state.fsPanel === 'queue') renderFsQueue();
     };
 
-    // Subtle 3D Mouse Spatial Parallax for iPad Immersive Look & Full-Screen Cover
-    window.addEventListener('mousemove', (e) => {
-      if (state.look !== 'immersive' && !state.fsOpen) return;
-      const px = ((e.clientX / Math.max(window.innerWidth, 1)) - 0.5) * 2;
-      const py = ((e.clientY / Math.max(window.innerHeight, 1)) - 0.5) * 2;
-      document.documentElement.style.setProperty('--px', px.toFixed(3));
-      document.documentElement.style.setProperty('--py', py.toFixed(3));
-    }, { passive: true });
+    // Off-Axis 3D Spatial Parallax + Webcam Eye/Face Tracker Controls
+    const sp = window.LoboSpatialParallax;
+    const renderSpatialStatus = () => {
+      if (!sp) return;
+      const st = sp.getState();
+      if ($('toggle-spatial')) $('toggle-spatial').checked = st.enabled;
+      if ($('toggle-face-track')) $('toggle-face-track').checked = st.faceTracking;
+      if ($('range-depth')) $('range-depth').value = String(st.depthStrength);
+      if ($('depth-val-label')) $('depth-val-label').textContent = `${st.depthStrength.toFixed(1)}×`;
+      const badge = $('face-track-status');
+      if (badge) {
+        const map = {
+          off: ['status_face_off', true],
+          mouse: ['status_face_mouse', true],
+          starting: ['status_face_starting', false],
+          calibrating: ['status_face_calibrating', false],
+          'locked-ipd': ['status_face_ipd', false],
+          'locked-face': ['status_face_locked', false],
+          'low-light': ['status_face_lowlight', true],
+          denied: ['status_face_denied', true],
+          unavailable: ['status_face_unavail', true],
+        };
+        const [key, muted] = map[st.status] || ['status_face_off', true];
+        badge.textContent = t(key);
+        badge.classList.toggle('muted', muted);
+      }
+    };
+    if (sp) {
+      sp.onStatus(() => renderSpatialStatus());
+      $('toggle-spatial').onchange = (e) => {
+        sp.setEnabled(!!e.target.checked);
+        renderSpatialStatus();
+      };
+      $('toggle-face-track').onchange = async (e) => {
+        await sp.setFaceTracking(!!e.target.checked);
+        renderSpatialStatus();
+      };
+      $('range-depth').oninput = (e) => {
+        sp.setDepthStrength(Number(e.target.value));
+        renderSpatialStatus();
+      };
+      const doRecenter = () => {
+        sp.recenter();
+        renderSpatialStatus();
+      };
+      $('btn-recenter-3d').onclick = doRecenter;
+      $('btn-fs-recenter').onclick = doRecenter;
+      sp.init();
+      renderSpatialStatus();
+    }
 
-    // Global Desktop Keyboard Shortcuts (Space = Play/Pause, Esc = Close overlays, Ctrl/Cmd+K = Search)
+    // Global Desktop Keyboard Shortcuts (Space = Play/Pause, Esc = Close overlays, Ctrl/Cmd+K = Search, Ctrl/Cmd+Shift+R = Re-Center 3D)
     window.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) || '';
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
@@ -1891,6 +1964,11 @@
         closeFullScreen();
         togglePopover(true);
         $('modal-band-import').classList.add('hidden');
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        window.LoboSpatialParallax?.recenter();
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {

@@ -30,6 +30,32 @@
   --m4: 158, 74, 58;
   --px: 0;
   --py: 0;
+  --sp-persp: 920px;
+  --bg-tx: 0px;
+  --bg-ty: 0px;
+  --bg-scale: 1;
+  --bg-rx: 0deg;
+  --bg-ry: 0deg;
+  --dbg-tx: 0px;
+  --dbg-ty: 0px;
+  --dbg-scale: 1.24;
+  --mid-rx: 0deg;
+  --mid-ry: 0deg;
+  --fg-tx: 0px;
+  --fg-ty: 0px;
+  --fg-scale: 1;
+  --fg-rx: 0deg;
+  --fg-ry: 0deg;
+  --fg-shx: 0px;
+  --fg-shy: 24px;
+  --wid-tx: 0px;
+  --wid-ty: 0px;
+  --wid-rx: 0deg;
+  --wid-ry: 0deg;
+  --wid-shx: 0px;
+  --wid-shy: 14px;
+  --sheen-x: 0px;
+  --sheen-y: 0px;
 }
 
 /* iPadOS Apple Music Liquid Glass Tokens */
@@ -85,24 +111,27 @@ html[data-look="immersive"] .classic-only-grid { display: none !important; }
   opacity: 0;
   transition: opacity 0.6s ease;
   overflow: hidden;
+  will-change: transform;
 }
 html[data-look="immersive"] .ambient-bg { opacity: 1; }
+/* Off-Axis Background Layer (Z = -100px): slowest movement + 1.18x overscan prevents edge clipping */
+html.spatial-3d-on .ambient-bg {
+  transform: perspective(var(--sp-persp)) translate3d(var(--bg-tx), var(--bg-ty), 0) rotateY(var(--bg-ry)) rotateX(var(--bg-rx)) scale(var(--bg-scale));
+}
 .ambient-blob {
   position: absolute;
   border-radius: 50%;
   filter: blur(110px);
   opacity: 0.24;
-  transition: background 1.2s ease, transform 0.35s ease-out;
+  transition: background 1.2s ease;
 }
 .ambient-blob.blob-1 {
   width: 58vw; height: 58vw; top: -24vw; left: 10vw;
   background: rgb(var(--m1));
-  transform: translate3d(calc(var(--px) * -22px), calc(var(--py) * -18px), 0);
 }
 .ambient-blob.blob-2 {
   width: 48vw; height: 48vw; bottom: -22vw; right: -10vw;
   background: rgb(var(--m2));
-  transform: translate3d(calc(var(--px) * 18px), calc(var(--py) * 16px), 0);
 }
 .ambient-blob.blob-3 {
   width: 36vw; height: 36vw; top: 30vh; left: -12vw;
@@ -593,6 +622,10 @@ html[data-look="immersive"] .lib-item-sub { display: none; }
   z-index: 0;
   background: linear-gradient(180deg, rgba(var(--hero-rgb), 0.34) 0%, rgba(18, 18, 18, 0) 100%);
   transition: background 0.55s ease;
+  will-change: transform;
+}
+html.spatial-3d-on .stage-ambient-wash {
+  transform: translate3d(var(--bg-tx), var(--bg-ty), 0) scale(var(--bg-scale));
 }
 html[data-look="immersive"] .stage-ambient-wash { display: none; }
 
@@ -723,8 +756,11 @@ html[data-look="immersive"] .shelf-title {
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
 }
 .ipad-feat-card:hover {
-  transform: perspective(1000px) translateY(-4px) scale(1.015) rotateY(calc(var(--px) * 4deg)) rotateX(calc(var(--py) * -3deg));
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58);
+  transform: perspective(var(--sp-persp)) translateY(-4px) scale(1.015) rotateY(var(--mid-ry)) rotateX(var(--mid-rx));
+  box-shadow: var(--fg-shx) var(--fg-shy) 48px rgba(0, 0, 0, 0.58);
+}
+html.spatial-3d-on .ipad-feat-card:not(:hover) {
+  transform: perspective(var(--sp-persp)) rotateY(calc(var(--mid-ry) * 0.65)) rotateX(calc(var(--mid-rx) * 0.65));
 }
 .ipad-feat-card img {
   width: 100%; height: 100%; object-fit: cover; display: block;
@@ -986,11 +1022,17 @@ html[data-look="immersive"] .entity-hero.artist-hero .logo-title-block { align-i
   border-radius: 4px;
   object-fit: cover; flex-shrink: 0;
   box-shadow: 0 12px 44px rgba(0, 0, 0, 0.55);
+  will-change: transform, box-shadow;
 }
 html[data-look="immersive"] .hero-cover {
   width: 230px; height: 230px;
   border-radius: 12px;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.56);
+}
+/* Off-Axis Foreground Card (Z = +52px) + opposite-direction dynamic drop shadow */
+html.spatial-3d-on .hero-cover {
+  transform: perspective(var(--sp-persp)) translate3d(calc(var(--fg-tx) * 0.65), calc(var(--fg-ty) * 0.65), 0) rotateY(calc(var(--fg-ry) * 0.72)) rotateX(calc(var(--fg-rx) * 0.72)) scale(var(--fg-scale));
+  box-shadow: var(--fg-shx) var(--fg-shy) 48px rgba(0, 0, 0, 0.62), 0 8px 22px rgba(0, 0, 0, 0.36);
 }
 .hero-cover.liked-grad {
   background: linear-gradient(135deg, #450af5, #8e8ee5 62%, #c4efd9);
@@ -1231,6 +1273,11 @@ html[data-look="immersive"] .right-panel {
   border-radius: 8px; object-fit: cover;
   box-shadow: 0 12px 32px rgba(0,0,0,0.45);
   margin-bottom: 14px; cursor: pointer;
+  will-change: transform, box-shadow;
+}
+html.spatial-3d-on .np-panel-art {
+  transform: perspective(var(--sp-persp)) translate3d(calc(var(--fg-tx) * 0.42), calc(var(--fg-ty) * 0.42), 0) rotateY(calc(var(--fg-ry) * 0.65)) rotateX(calc(var(--fg-rx) * 0.65)) scale(var(--fg-scale));
+  box-shadow: calc(var(--fg-shx) * 0.7) calc(var(--fg-shy) * 0.7) 34px rgba(0, 0, 0, 0.58);
 }
 .np-panel-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .np-panel-title { font-size: 20px; font-weight: 800; color: #ffffff; line-height: 1.2; }
@@ -1279,7 +1326,7 @@ html[data-look="immersive"] .np-next-card { background: rgba(255,255,255,0.07); 
   background: #000000;
 }
 
-/* Floating iPadOS Liquid Glass Capsule! */
+/* Floating iPadOS Liquid Glass Capsule! (Off-Axis FOREGROUND_WIDGET Z = +76px) */
 html[data-look="immersive"] .player-bar {
   position: fixed;
   bottom: 16px;
@@ -1297,6 +1344,11 @@ html[data-look="immersive"] .player-bar {
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 20px 54px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   overflow: hidden;
+  will-change: transform, box-shadow;
+}
+html[data-look="immersive"].spatial-3d-on .player-bar {
+  transform: translateX(-50%) perspective(var(--sp-persp)) translate3d(var(--wid-tx), var(--wid-ty), 0) rotateY(var(--wid-ry)) rotateX(var(--wid-rx));
+  box-shadow: var(--wid-shx) var(--wid-shy) 54px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 /* Ref 1 Optical Micro-Dot RGB Shimmer Wave across the iPad Liquid Glass Capsule */
@@ -1467,8 +1519,13 @@ html[data-look="immersive"] .vol-track { flex: 0 0 64px; }
   position: absolute; inset: -15%;
   background-size: cover; background-position: center;
   filter: blur(90px) saturate(1.85) brightness(0.42);
-  transform: scale(1.2);
+  transform: scale(1.24);
   transition: background-image 0.9s ease;
+  will-change: transform;
+}
+/* Off-Axis Deep Background (Z = -150px): slowest anchored movement + overscan prevents edge clipping */
+html.spatial-3d-on .fs-art-blur {
+  transform: translate3d(var(--dbg-tx), var(--dbg-ty), 0) scale(var(--dbg-scale));
 }
 .fs-blob {
   position: absolute; border-radius: 50%;
@@ -1505,15 +1562,29 @@ html[data-look="immersive"] .vol-track { flex: 0 0 64px; }
   font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
   text-transform: uppercase; color: rgba(255,255,255,0.62);
 }
+.fs-topbar-actions {
+  display: flex; align-items: center; gap: 10px;
+  margin-right: 120px;
+}
+body.platform-darwin .fs-topbar-actions { margin-right: 0; }
+.fs-recenter-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+  background: rgba(255,255,255,0.10); color: rgba(255,255,255,0.86);
+  backdrop-filter: blur(20px);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background 0.15s, transform 0.15s, opacity 0.2s;
+}
+html:not(.spatial-3d-on) .fs-recenter-btn { display: none; }
+.fs-recenter-btn:hover { background: rgba(255,255,255,0.20); color: #ffffff; }
+.fs-recenter-btn:active { transform: scale(0.95); }
 .fs-close-btn {
   width: 36px; height: 36px; border-radius: 50%; border: 0;
   background: rgba(255,255,255,0.12); color: #ffffff;
   backdrop-filter: blur(20px);
   display: grid; place-items: center; cursor: pointer;
-  margin-right: 120px;
   transition: background 0.15s, transform 0.15s;
 }
-body.platform-darwin .fs-close-btn { margin-right: 0; }
 .fs-close-btn:hover { background: rgba(255,255,255,0.22); transform: scale(1.06); }
 
 /* iPad Landscape Split Stage */
@@ -1535,20 +1606,30 @@ body.platform-darwin .fs-close-btn { margin-right: 0; }
   border-radius: 14px; overflow: hidden;
   box-shadow: 0 28px 72px rgba(0, 0, 0, 0.56);
   margin-bottom: 24px;
-  transform: perspective(1100px) rotateY(calc(var(--px) * 7deg)) rotateX(calc(var(--py) * -6deg)) scale(1);
-  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.42s ease;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.36s ease;
+  will-change: transform, box-shadow;
+}
+/* Off-Axis Foreground Card (Z = +52px): driven at 60–240Hz by One-Euro + Critically Damped Spring (no CSS lag!) */
+html.spatial-3d-on .fs-art-wrap {
+  transition: none;
+  transform: perspective(var(--sp-persp)) translate3d(var(--fg-tx), var(--fg-ty), 0) rotateY(var(--fg-ry)) rotateX(var(--fg-rx)) scale(var(--fg-scale));
+  box-shadow: var(--fg-shx) var(--fg-shy) 72px rgba(0, 0, 0, 0.66), 0 12px 30px rgba(0, 0, 0, 0.42);
 }
 /* Apple Music signature pause step-back */
 .fs-art-wrap.paused {
   transform: perspective(1100px) scale(0.86);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
 }
+html.spatial-3d-on .fs-art-wrap.paused {
+  transform: perspective(var(--sp-persp)) translate3d(calc(var(--fg-tx) * 0.55), calc(var(--fg-ty) * 0.55), 0) rotateY(calc(var(--fg-ry) * 0.6)) rotateX(calc(var(--fg-rx) * 0.6)) scale(calc(var(--fg-scale) * 0.86));
+  box-shadow: calc(var(--fg-shx) * 0.5) calc(var(--fg-shy) * 0.5) 42px rgba(0, 0, 0, 0.48);
+}
 .fs-cover { width: 100%; height: 100%; object-fit: cover; display: block; background: #1c1c20; }
 .fs-art-sheen {
-  position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(125deg, rgba(255,255,255,0.16) 0%, transparent 45%, rgba(255,255,255,0.05) 100%);
-  transform: translateX(calc(var(--px) * -18px));
-  transition: transform 0.2s ease-out;
+  position: absolute; inset: -12%; pointer-events: none;
+  background: radial-gradient(circle at 50% 35%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 36%, transparent 72%);
+  transform: translate3d(var(--sheen-x), var(--sheen-y), 0);
+  will-change: transform;
 }
 .fs-rgb-wave {
   position: absolute; inset: 0; pointer-events: none; opacity: 0;
@@ -1630,13 +1711,17 @@ body.platform-darwin .fs-close-btn { margin-right: 0; }
 .fs-mode-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.12); }
 .fs-mode-btn.active { background: rgba(255, 255, 255, 0.24); color: #ffffff; }
 
-/* Right Column: Giant Blurred Apple Music iPad Synced Lyrics & Playing Next Queue */
+/* Right Column: Giant Blurred Apple Music iPad Synced Lyrics & Playing Next Queue (MIDGROUND Z = 0px) */
 .fs-right {
   flex: 1;
   max-width: 600px;
   height: min(74vh, 660px);
   display: flex;
   flex-direction: column;
+  will-change: transform;
+}
+html.spatial-3d-on .fs-right {
+  transform: perspective(var(--sp-persp)) rotateY(var(--mid-ry)) rotateX(var(--mid-rx));
 }
 .fs-stage:not(.split-open) .fs-right { display: none; }
 
@@ -1719,6 +1804,22 @@ html[data-look="immersive"] .settings-popover {
   font-size: 13px; color: #ffffff;
 }
 .pop-row.clickable { cursor: pointer; }
+.pop-row-stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pop-sub-status { font-size: 11px; color: var(--accent); font-weight: 600; }
+.pop-sub-status.muted { color: var(--text-sub); font-weight: 500; }
+.pop-sub-hint { font-size: 11px; color: var(--text-sub); }
+.pop-slider-row { display: flex; flex-direction: column; gap: 6px; }
+.pop-slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-sub); }
+.pop-range {
+  width: 100%; height: 4px; appearance: none; -webkit-appearance: none;
+  border-radius: 999px; background: rgba(255,255,255,0.20); outline: 0; cursor: pointer;
+}
+.pop-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+}
+.action-pill.compact { padding: 5px 11px; font-size: 11px; }
 .pop-select {
   background: rgba(255, 255, 255, 0.10);
   color: #ffffff;

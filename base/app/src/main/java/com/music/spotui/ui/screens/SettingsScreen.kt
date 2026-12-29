@@ -556,13 +556,34 @@ fun SettingsScreen(navController: NavController, onBack: (() -> Unit)? = null) {
             )
             OptionRow(
                 label = if (com.music.spotui.ui.look.SpatialParallaxPref.faceLocked) "3D Eye & Face Tracker · Locked" else "3D Eye & Face Tracker",
-                detail = "Zero-lag front camera eye/face tracking + 200Hz gyro fusion for real hollow-window 3D depth in Immersive & Kinetic 3D.",
+                detail = "Off-axis IPD eye/face tracking + One-Euro & 120Hz spring smoothing for true window-box 3D depth.",
                 checked = com.music.spotui.ui.look.SpatialParallaxPref.faceTracking,
                 onChecked = { want ->
                     if (want) com.music.spotui.ui.look.SpatialParallaxPref.setImmersiveParallax(ctx, true)
                     onFaceToggle(want)
                 },
             )
+            if (com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax || com.music.spotui.ui.look.SpatialParallaxPref.faceTracking) {
+                val calibrated = com.music.spotui.ui.look.SpatialParallaxPref.calibrated
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            com.music.spotui.di.Haptics.click()
+                            com.music.spotui.ui.look.SpatialParallaxPref.recenter()
+                            android.widget.Toast.makeText(ctx, "Re-centering neutral 3D head pose…", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                ) {
+                    Text("Re-Center Neutral Head Pose", color = AppText, fontSize = 16.sp)
+                    Text(
+                        if (calibrated) "Calibrated to your resting posture — tap to re-center."
+                        else "Hold steady briefly to calibrate your resting center.",
+                        color = AppMuted,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
             OptionRow(
                 label = stringResource(R.string.settings_amoled_theme),
                 detail = stringResource(R.string.settings_amoled_theme_subtitle),

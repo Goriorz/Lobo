@@ -144,7 +144,11 @@ import com.music.spotui.ui.immersive.lyrics.ImmersiveQueuePanel
 import com.music.spotui.ui.look.LocalSpatialParallax
 import com.music.spotui.ui.look.MeshGradientBackground
 import com.music.spotui.ui.look.MeshPalette
+import com.music.spotui.ui.look.ParallaxTuning
+import com.music.spotui.ui.look.SpatialZLayer
 import com.music.spotui.ui.look.lerp
+import com.music.spotui.ui.look.offAxisDynamicShadow
+import com.music.spotui.ui.look.offAxisParallaxLayer
 import com.music.spotui.ui.look.spatialDepthLayer
 import com.music.spotui.ui.look.spatialSpecularSheen
 import com.music.spotui.ui.components.SongBlend
@@ -802,21 +806,36 @@ fun ImmersivePlayer(
                                 layout(w, h) { placeable.place(0, 0) }
                             }
                             .onSizeChanged { if (panel == Panel.NONE && it.width > 0) coverSwipe.spanPx = it.width + activeGapPx }
+                            .offAxisDynamicShadow(
+                                zDp = SpatialZLayer.FOREGROUND_CARD.zDp,
+                                cornerRadius = 10.dp,
+                                depthMultiplier = coverDepth * (if (heroMode) 0.45f else 1f),
+                                shadowAlpha = if (heroMode) 0.14f else 0.36f,
+                                enabled = spatial.active && coverDepth > 0.02f,
+                            )
                             .graphicsLayer {
                                 val corner = 8.dp * (1f - coverSize * (1f - p()))
                                 shape = RoundedCornerShape(corner)
                                 clip = true
-                                    if (spatial.active && coverDepth > 0.02f) {
-                                        val mult = if (heroMode) 0.45f else 1f
-                                        translationX = spatial.x * 19.dp.toPx() * coverDepth * mult
-                                        translationY = spatial.y * 15.dp.toPx() * coverDepth * mult
-                                        rotationY = spatial.x * 14.5f * coverDepth * mult
-                                        rotationX = -spatial.y * 12.0f * coverDepth * mult
-                                        cameraDistance = 10.5f * this.density
-                                        val zScale = 1f + spatial.z * 0.09f * coverDepth * mult
-                                        scaleX = zScale
-                                        scaleY = zScale
-                                    }
+                                if (spatial.active && coverDepth > 0.02f) {
+                                    val mult = if (heroMode) 0.45f else 1f
+                                    val strength = (spatial.depthStrength * mult).coerceIn(0.35f, 2.4f)
+                                    val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
+                                        spatial.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                                    val zVal = SpatialZLayer.FOREGROUND_CARD.zDp.value * strength.coerceIn(0.65f, 1.75f)
+                                    val denom = (eyeZ - zVal).coerceAtLeast(135f)
+                                    val projRatio = -zVal / denom
+                                    val closeness = (1f / spatial.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                                    // Head LEFT (headX < 0) => projRatio < 0 => positive translationX (shifts RIGHT!)
+                                    translationX = (projRatio * spatial.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP * coverDepth).dp.toPx()
+                                    translationY = (projRatio * spatial.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f * coverDepth).dp.toPx()
+                                    rotationY = -spatial.headX * SpatialZLayer.FOREGROUND_CARD.maxTiltDeg * closeness * coverDepth * mult
+                                    rotationX = spatial.headY * (SpatialZLayer.FOREGROUND_CARD.maxTiltDeg * 0.85f) * closeness * coverDepth * mult
+                                    cameraDistance = (11.0f * spatial.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
+                                    val zScale = (1f + (zVal / denom) * spatial.z * 0.56f * coverDepth).coerceIn(0.92f, 1.15f)
+                                    scaleX = zScale
+                                    scaleY = zScale
+                                }
                                 compositingStrategy = if (heroMode && p() < 0.995f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                             }
                             .drawWithContent {
@@ -1111,15 +1130,7 @@ private fun PlayerBackdrop(
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                if (spatial.active) {
-                    val s = 1.24f + spatial.z * 0.07f
-                    scaleX = s
-                    scaleY = s
-                    translationX = -spatial.x * 38.dp.toPx()
-                    translationY = -spatial.y * 32.dp.toPx()
-                }
-            },
+            .offAxisParallaxLayer(SpatialZLayer.BACKGROUND),
     ) {
         MeshGradientBackground(
             palette = if (blend == null) palette else lerp(outgoing, palette, blend.progress()),
@@ -1135,12 +1146,19 @@ private fun PlayerBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val s = 1.50f + spatial.z * 0.09f
+                    val s = 1.48f * (1f + spatial.z * 0.05f).coerceIn(0.98f, 1.09f)
                     scaleX = s
                     scaleY = -s
                     if (spatial.active) {
-                        translationX = -spatial.x * 58.dp.toPx()
-                        translationY = -spatial.y * 48.dp.toPx()
+                        val strength = spatial.depthStrength.coerceIn(0.4f, 2.4f)
+                        val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
+                            spatial.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                        val zVal = SpatialZLayer.DEEP_BACKGROUND.zDp.value * strength.coerceIn(0.65f, 1.75f)
+                        val projRatio = (-zVal / (eyeZ - zVal).coerceAtLeast(135f)) * ParallaxTuning.BACKGROUND_PARALLAX_DAMPING
+                        val maxSafeX = (size.width * (s - 1f) * 0.38f).coerceAtLeast(4f)
+                        val maxSafeY = (size.height * (s - 1f) * 0.38f).coerceAtLeast(4f)
+                        translationX = (projRatio * spatial.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx().coerceIn(-maxSafeX, maxSafeX)
+                        translationY = (projRatio * spatial.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f).dp.toPx().coerceIn(-maxSafeY, maxSafeY)
                     }
                     alpha = 0.44f
                 },
@@ -1506,22 +1524,41 @@ private fun LandscapePlayer(
                                 Box(
                                     Modifier
                                         .fillMaxSize()
+                                        .offAxisDynamicShadow(
+                                            zDp = SpatialZLayer.FOREGROUND_CARD.zDp,
+                                            cornerRadius = 12.dp,
+                                            depthMultiplier = 0.88f,
+                                            shadowAlpha = 0.34f,
+                                            enabled = landSpatial.active,
+                                        )
                                         .spatialSpecularSheen(intensity = 0.22f, enabled = landSpatial.active)
                                         .graphicsLayer {
                                             val beat = 1f + MIX_BEAT_GROW * (state.mixPulse?.level() ?: 0f)
                                             val dx = coverSwipe.offsetX.value
                                             val span = (size.width + TRACK_SWIPE_CARD_GAP.toPx()).coerceAtLeast(1f)
                                             val dragFrac = (abs(dx) / span).coerceIn(0f, 1f)
-                                            val zScale = if (landSpatial.active) 1f + landSpatial.z * 0.06f else 1f
-                                            val s = pauseScale.value * beat * (1f - 0.06f * dragFrac) * zScale
-                                            translationX = dx + if (landSpatial.active) landSpatial.x * 14.dp.toPx() else 0f
-                                            translationY = if (landSpatial.active) landSpatial.y * 11.dp.toPx() else 0f
-                                            rotationZ = (dx / span) * 4.5f
+                                            var parallaxTx = 0f
+                                            var parallaxTy = 0f
+                                            var zScale = 1f
                                             if (landSpatial.active) {
-                                                rotationY = landSpatial.x * 11.5f
-                                                rotationX = -landSpatial.y * 9.5f
-                                                cameraDistance = 12f * this.density
+                                                val strength = (landSpatial.depthStrength * 0.88f).coerceIn(0.35f, 2.4f)
+                                                val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
+                                                    landSpatial.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                                                val zVal = SpatialZLayer.FOREGROUND_CARD.zDp.value * strength.coerceIn(0.65f, 1.75f)
+                                                val denom = (eyeZ - zVal).coerceAtLeast(135f)
+                                                val projRatio = -zVal / denom
+                                                val closeness = (1f / landSpatial.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                                                parallaxTx = (projRatio * landSpatial.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx()
+                                                parallaxTy = (projRatio * landSpatial.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f).dp.toPx()
+                                                zScale = (1f + (zVal / denom) * landSpatial.z * 0.50f).coerceIn(0.92f, 1.14f)
+                                                rotationY = -landSpatial.headX * 10.5f * closeness
+                                                rotationX = landSpatial.headY * 9.0f * closeness
+                                                cameraDistance = (11.5f * landSpatial.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
                                             }
+                                            val s = pauseScale.value * beat * (1f - 0.06f * dragFrac) * zScale
+                                            translationX = dx + parallaxTx
+                                            translationY = parallaxTy
+                                            rotationZ = (dx / span) * 4.5f
                                             scaleX = s
                                             scaleY = s
                                             alpha = (1f - 0.20f * dragFrac) * coverSwipe.enterAlpha.value

@@ -1179,8 +1179,21 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                             if (want) com.music.spotui.ui.look.SpatialParallaxPref.setImmersiveParallax(ctx, true)
                             onFaceToggle(want)
                         },
-                        detail = if (faceLocked) "Zero-lag Eye + 200Hz Gyroscope locked — real hollow-window 3D depth active!"
-                        else "Ultra-low-latency hardware eye/face tracking + 200Hz gyro fusion for true hollow-screen 3D depth.",
+                        detail = if (faceLocked) "Off-axis IPD + One-Euro filter locked — true hollow-window 3D depth active!"
+                        else "Front-camera eye/IPD tracking + One-Euro & 120Hz spring smoothing for true window-box 3D depth.",
+                    )
+                }
+                if (com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax || com.music.spotui.ui.look.SpatialParallaxPref.faceTracking) row {
+                    val calibrated = com.music.spotui.ui.look.SpatialParallaxPref.calibrated
+                    ImmersiveGroupRow(
+                        title = "Re-Center Neutral Head Pose",
+                        detail = if (calibrated) "Calibrated to your current sitting or lying posture — tap to re-center."
+                        else "Hold steady for a moment to auto-calibrate your resting center.",
+                        onClick = {
+                            com.music.spotui.di.Haptics.click()
+                            com.music.spotui.ui.look.SpatialParallaxPref.recenter()
+                            android.widget.Toast.makeText(ctx, "Re-centering neutral 3D head pose…", android.widget.Toast.LENGTH_SHORT).show()
+                        },
                     )
                 }
                 if (com.music.spotui.ui.look.SpatialParallaxPref.immersiveParallax) row {

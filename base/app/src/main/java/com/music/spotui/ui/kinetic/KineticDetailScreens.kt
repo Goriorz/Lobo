@@ -106,7 +106,11 @@ import com.music.spotui.ui.components.PageArtworkTitle
 import com.music.spotui.ui.components.SongOptionsSheet
 import com.music.spotui.ui.components.rememberPageArtwork
 import com.music.spotui.ui.look.LocalSpatialParallax
+import com.music.spotui.ui.look.ParallaxTuning
 import com.music.spotui.ui.look.SpatialParallaxPref
+import com.music.spotui.ui.look.SpatialZLayer
+import com.music.spotui.ui.look.offAxisDynamicShadow
+import com.music.spotui.ui.look.offAxisParallaxLayer
 import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.navigation.albumRoute
 import com.music.spotui.ui.navigation.artistRoute
@@ -234,12 +238,6 @@ private fun KineticArtistContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(164.dp)
-                                .graphicsLayer {
-                                    if (KineticPref.parallax3d && pose.active) {
-                                        translationX = -pose.x * 10.dp.toPx()
-                                        translationY = -pose.y * 8.dp.toPx()
-                                    }
-                                }
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Kinetic.Surface),
                         ) {
@@ -249,7 +247,13 @@ private fun KineticArtistContent(
                                 contentScale = ContentScale.Crop,
                                 failure = placeholder(R.drawable.placeholder),
                                 loading = placeholder(R.drawable.placeholder),
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .offAxisParallaxLayer(
+                                        layer = SpatialZLayer.BACKGROUND,
+                                        depthMultiplier = 0.65f,
+                                        enabled = KineticPref.parallax3d,
+                                    ),
                             )
                             Box(
                                 Modifier.fillMaxSize().background(
@@ -261,15 +265,13 @@ private fun KineticArtistContent(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .size(88.dp)
-                                .graphicsLayer {
-                                    if (KineticPref.parallax3d && pose.active) {
-                                        translationX = pose.x * 12.dp.toPx()
-                                        translationY = pose.y * 10.dp.toPx()
-                                        rotationY = pose.x * 10f
-                                        rotationX = -pose.y * 8f
-                                        cameraDistance = 11.5f * this.density
-                                    }
-                                }
+                                .offAxisParallaxLayer(
+                                    layer = SpatialZLayer.FOREGROUND_CARD,
+                                    cornerRadius = 44.dp,
+                                    depthMultiplier = 0.68f,
+                                    shadowAlpha = 0.36f,
+                                    enabled = KineticPref.parallax3d && pose.active,
+                                )
                                 .clip(CircleShape)
                                 .background(Kinetic.Surface)
                                 .border(1.5.dp, Kinetic.StrongBorder, CircleShape),
@@ -534,16 +536,30 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
                                 showDiscSpindle = isAlbum,
                                 modifier = Modifier
                                     .size(width = 232.dp, height = 210.dp)
+                                    .offAxisDynamicShadow(
+                                        zDp = SpatialZLayer.FOREGROUND_CARD.zDp,
+                                        cornerRadius = 10.dp,
+                                        depthMultiplier = 0.90f,
+                                        shadowAlpha = 0.38f,
+                                        enabled = KineticPref.parallax3d && pose.active,
+                                    )
                                     .graphicsLayer {
                                         if (KineticPref.parallax3d && pose.active) {
-                                            translationX = pose.x * 14.dp.toPx()
-                                            translationY = pose.y * 11.dp.toPx()
-                                            rotationY = -8f + pose.x * 14f
-                                            rotationX = 4f - pose.y * 11f
-                                            val s = 1f + pose.z * 0.07f
+                                            val strength = (pose.depthStrength * 0.90f).coerceIn(0.35f, 2.4f)
+                                            val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
+                                                pose.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                                            val zVal = SpatialZLayer.FOREGROUND_CARD.zDp.value * strength.coerceIn(0.65f, 1.75f)
+                                            val denom = (eyeZ - zVal).coerceAtLeast(135f)
+                                            val projRatio = -zVal / denom
+                                            val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                                            translationX = (projRatio * pose.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx()
+                                            translationY = (projRatio * pose.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f).dp.toPx()
+                                            rotationY = -8f - pose.headX * 12.5f * closeness
+                                            rotationX = 4f + pose.headY * 10.5f * closeness
+                                            val s = (1f + (zVal / denom) * pose.z * 0.50f).coerceIn(0.92f, 1.14f)
                                             scaleX = s
                                             scaleY = s
-                                            cameraDistance = 10.5f * this.density
+                                            cameraDistance = (10.5f * pose.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
                                         }
                                         shadowElevation = 20.dp.toPx()
                                     },
@@ -732,8 +748,8 @@ fun KineticSettingsScreen(navController: NavController) {
                 KineticSettingRow(
                     icon = Icons.Rounded.Visibility,
                     title = "3D Eye & Face Tracker",
-                    subtitle = if (locked) "Tracking live — hollow-screen 3D window active"
-                    else "Zero-lag eye/head tracking + 200Hz gyro fusion",
+                    subtitle = if (locked) "Off-axis IPD + One-Euro filter locked — hollow window active"
+                    else "Eye/IPD tracking + One-Euro & 120Hz spring smoothing",
                     modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
                     KineticToggle(
@@ -744,6 +760,28 @@ fun KineticSettingsScreen(navController: NavController) {
                         },
                         onLabel = if (locked) "LIVE" else "ON",
                     )
+                }
+            }
+
+            item(key = "kset:recenter") {
+                val calibrated = SpatialParallaxPref.calibrated
+                KineticSettingRow(
+                    icon = Icons.Rounded.CropFree,
+                    title = "Re-Center Neutral Pose",
+                    subtitle = if (calibrated) "Calibrated to current posture (sitting or lying down)"
+                    else "Hold steady briefly to auto-calibrate neutral center",
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    onClick = {
+                        Haptics.click()
+                        SpatialParallaxPref.recenter()
+                        android.widget.Toast.makeText(context, "Re-centering neutral 3D head pose…", android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                ) {
+                    KineticPill(text = "Center", selected = false) {
+                        Haptics.click()
+                        SpatialParallaxPref.recenter()
+                        android.widget.Toast.makeText(context, "Re-centering neutral 3D head pose…", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
 

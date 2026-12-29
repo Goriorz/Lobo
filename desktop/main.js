@@ -4,6 +4,9 @@ const fs = require('fs');
 const { spawn } = require('child_process');
 const { DiscordIpcClient } = require('./discord-rpc');
 
+// Enable Chromium's hardware-accelerated Shape Detection (FaceDetector) for webcam eye/IPD tracking on PC & Mac
+app.commandLine.appendSwitch('enable-experimental-web-platform-features');
+
 let mainWindow = null;
 let backendProcess = null;
 let backendPort = null;
@@ -246,6 +249,12 @@ ipcMain.handle('lobo:discord-rpc', (_ev, payload) => {
 
 app.whenReady().then(async () => {
   try {
+    // Allow webcam access solely when the user explicitly toggles 3D Eye & Face Tracker on Desktop
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+      callback(permission === 'media');
+    });
+
     const port = await startBackend();
     installBandSyncBridge(port);
     registerMediaKeys(port);

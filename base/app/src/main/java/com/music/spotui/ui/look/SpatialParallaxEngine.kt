@@ -25,14 +25,19 @@ import android.util.Size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -46,11 +51,89 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.myspoti.host.android.AppLog
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.tanh
+
+// ============================================================================
+// TUNING CONSTANTS — Adjust depth intensity, filter smoothness & calibration
+// ============================================================================
 
 /**
- * Shared preferences & live status for Lobo's **Ultra-Low-Latency 3D Eye/Face-Tracking & Spatial
- * Hollow-Window Parallax Engine**, powering both **Immersive** and **Kinetic 3D**.
+ * Central tuning parameters for Lobo's **Off-Axis Window-Box 3D Projection Engine**.
+ *
+ * Quick tuning guide:
+ * - **Steadier when head is still** → decrease [ONE_EURO_MIN_CUTOFF_HZ] (e.g. `0.6f`).
+ * - **Snappier on rapid head turns** → increase [ONE_EURO_BETA] (e.g. `0.75f`) or [SPRING_OMEGA] (`22f`).
+ * - **Deeper "portal / hollow box" feel** → decrease [EYE_DISTANCE_NEUTRAL_DP] (e.g. `360f`) or
+ *   increase [MAX_HEAD_TRAVEL_DP] (`175f`).
+ * - **Subtler telephoto feel** → increase [EYE_DISTANCE_NEUTRAL_DP] (`560f`).
+ */
+object ParallaxTuning {
+    /** One-Euro Filter base cutoff frequency (Hz) when head is nearly motionless. Lower = zero micro-jitter. */
+    const val ONE_EURO_MIN_CUTOFF_HZ = 0.85f
+    /** One-Euro Filter velocity sensitivity. Higher = lower lag during fast head movements. */
+    const val ONE_EURO_BETA = 0.55f
+    /** One-Euro Filter cutoff frequency (Hz) for smoothing the velocity derivative itself. */
+    const val ONE_EURO_D_CUTOFF_HZ = 1.0f
+
+    /** Critically damped spring angular frequency (rad/s, ζ = 1.0). Controls 120Hz display interpolation speed. */
+    const val SPRING_OMEGA = 17.5f
+    /** Slower critically damped spring frequency used when smoothly returning to center on face-tracking loss. */
+    const val LOST_RETURN_OMEGA = 5.2f
+
+    /** Soft asymptotic clamp ceiling applied via `limit * tanh(v / limit)` so UI never hits a harsh stop. */
+    const val SOFT_CLAMP_XY = 1.15f
+    const val SOFT_CLAMP_Z = 0.58f
+
+    /** Virtual resting eye-to-screen distance in dp (sets virtual camera FOV / frustum depth). */
+    const val EYE_DISTANCE_NEUTRAL_DP = 360f
+    /** Maximum lateral head travel mapped at `headX = ±1.0` in virtual screen-space dp. */
+    const val MAX_HEAD_TRAVEL_DP = 132f
+    /** Far-wall perspective compression factor so background layers (`Z < 0`) move slower than foreground (`Z > 0`). */
+    const val BACKGROUND_PARALLAX_DAMPING = 0.42f
+
+    /** Number of initial valid face frames averaged to auto-calibrate neutral resting posture (sitting/lying down). */
+    const val CALIBRATION_FRAMES = 10
+    /** If no face is detected for longer than this (e.g., low light), smoothly spring back to neutral `(0, 0, 0)`. */
+    const val TRACKING_LOSS_TIMEOUT_MS = 550L
+    /** Ultra-slow baseline drift adaptation when head stays nearly still so gradual slouching self-centers. */
+    const val IDLE_DRIFT_ALPHA = 0.0007f
+}
+
+/**
+ * Standard physical Z-space UI depth tiers (in dp relative to the phone glass focal plane `Z = 0dp`):
+ * - Negative Z = recessed **behind** the glass (deep background wall; scaled up `1.16×` to prevent edge clipping).
+ * - Zero Z = anchored **on** the focal plane (midground cards/content).
+ * - Positive Z = floating **in front of** the glass (elevated artwork, foreground widgets & dynamic drop shadows).
+ */
+enum class SpatialZLayer(
+    val zDp: Dp,
+    val baseScale: Float,
+    val maxTiltDeg: Float,
+    val castDynamicShadow: Boolean,
+) {
+    /** Background layer (`Z = -100dp`): slowest anchored movement, `1.18×` overscan prevents edge clipping. */
+    BACKGROUND(zDp = (-100).dp, baseScale = 1.18f, maxTiltDeg = 2.2f, castDynamicShadow = false),
+    /** Deep atmospheric bloom (`Z = -150dp`): deeper parallax background with `1.30×` overscan. */
+    DEEP_BACKGROUND(zDp = (-150).dp, baseScale = 1.30f, maxTiltDeg = 1.6f, castDynamicShadow = false),
+    /** Midground UI cards & content (`Z = 0dp`): neutral focal plane with subtle perspective slant. */
+    MIDGROUND(zDp = 0.dp, baseScale = 1.00f, maxTiltDeg = 4.2f, castDynamicShadow = false),
+    /** Elevated hero card / album sleeve (`Z = +52dp`): pronounced opposite-to-head shift, tilt & dynamic shadow. */
+    FOREGROUND_CARD(zDp = 52.dp, baseScale = 1.00f, maxTiltDeg = 11.5f, castDynamicShadow = true),
+    /** Floating foreground widget / dock / badge (`Z = +76dp`): fastest shift, highest elevation & directional shadow. */
+    FOREGROUND_WIDGET(zDp = 76.dp, baseScale = 1.00f, maxTiltDeg = 13.5f, castDynamicShadow = true),
+}
+
+// ============================================================================
+// PREFERENCES & LIVE CALIBRATION CONTROLLER
+// ============================================================================
+
+/**
+ * Shared preferences & live status for Lobo's **Off-Axis 3D Eye/Face-Tracking Parallax Engine**,
+ * powering both **Immersive** and **Kinetic 3D**.
  */
 object SpatialParallaxPref {
     private const val PREFS = "lobo_spatial_parallax"
@@ -63,8 +146,8 @@ object SpatialParallaxPref {
         private set
     var faceTracking by mutableStateOf(false)
         private set
-    /** Depth multiplier (`0.5f` subtle .. `2.4f` extreme hollow-box 3D depth). Default `1.5f`! */
-    var depthStrength by mutableFloatStateOf(1.5f)
+    /** Depth multiplier (`0.5f` subtle .. `2.4f` deep portal window). Default `1.35f`. */
+    var depthStrength by mutableFloatStateOf(1.35f)
         private set
     /** Optical RGB dot-matrix shimmer wave on Immersive state transitions (Ref 1). */
     var opticalRgbWave by mutableStateOf(true)
@@ -74,6 +157,14 @@ object SpatialParallaxPref {
     var faceLocked by mutableStateOf(false)
         internal set
 
+    /** True once resting neutral posture has finished auto-calibrating. */
+    var calibrated by mutableStateOf(false)
+        internal set
+
+    /** Monotonic trigger incremented by [recenter] to immediately re-calibrate the neutral head center. */
+    var recenterToken by mutableIntStateOf(0)
+        private set
+
     @Volatile private var loaded = false
 
     fun ensureLoaded(context: Context) {
@@ -82,7 +173,7 @@ object SpatialParallaxPref {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         immersiveParallax = p.getBoolean(KEY_IMMERSIVE_PARALLAX, true)
         faceTracking = p.getBoolean(KEY_FACE_TRACKING, false)
-        depthStrength = p.getFloat(KEY_DEPTH_STRENGTH, 1.5f).coerceIn(0.5f, 2.4f)
+        depthStrength = p.getFloat(KEY_DEPTH_STRENGTH, 1.35f).coerceIn(0.5f, 2.4f)
         opticalRgbWave = p.getBoolean(KEY_OPTICAL_RGB_WAVE, true)
     }
 
@@ -96,7 +187,10 @@ object SpatialParallaxPref {
     fun setFaceTracking(context: Context, enabled: Boolean) {
         ensureLoaded(context)
         faceTracking = enabled
-        if (!enabled) faceLocked = false
+        if (!enabled) {
+            faceLocked = false
+            calibrated = false
+        }
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_FACE_TRACKING, enabled).apply()
     }
@@ -116,32 +210,298 @@ object SpatialParallaxPref {
             .edit().putBoolean(KEY_OPTICAL_RGB_WAVE, enabled).apply()
     }
 
+    /**
+     * Re-calibrates the user's current sitting or lying-down head posture as the neutral `(0, 0, 0)` center.
+     * Call from Settings or any subtle UI re-center gesture.
+     */
+    fun recenter() {
+        calibrated = false
+        recenterToken++
+    }
+
     fun hasCameraPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 }
 
+// ============================================================================
+// SMOOTHING FILTERS — True One-Euro (1€) Filter + Critically Damped Spring
+// ============================================================================
+
 /**
- * Normalized 3D off-axis viewer eye/head pose (`-1.4f..+1.4f` on X/Y, `-0.65f..+0.65f` depth Z)
- * driven by **Ultra-Low-Latency Front-Camera Hardware Eye/Face Tracking + 200Hz Gyro Micro-Fusion**
- * so the screen feels like a genuine hollow 3D window!
+ * Exact **One-Euro Filter (1€ Filter)** (Casiez, Roussel & Vogel, CHI 2012):
+ * - At rest (low velocity), cutoff stays near [minCutoffHz] → completely eliminates face-landmark micro-jitter.
+ * - During rapid head turns (high velocity), cutoff rises dynamically via [beta] → near-zero perceived lag.
+ */
+internal class OneEuroFilter1D(
+    private val minCutoffHz: Float = ParallaxTuning.ONE_EURO_MIN_CUTOFF_HZ,
+    private val beta: Float = ParallaxTuning.ONE_EURO_BETA,
+    private val dCutoffHz: Float = ParallaxTuning.ONE_EURO_D_CUTOFF_HZ,
+) {
+    private var hasPrev = false
+    private var xPrev = 0f
+    private var dxPrev = 0f
+
+    private fun smoothingAlpha(dtSec: Float, cutoffHz: Float): Float {
+        val tau = 1f / (2f * PI.toFloat() * cutoffHz.coerceAtLeast(0.01f))
+        return 1f / (1f + tau / dtSec.coerceAtLeast(1e-4f))
+    }
+
+    fun filter(value: Float, dtSec: Float): Float {
+        val dt = dtSec.coerceIn(0.002f, 0.25f)
+        if (!hasPrev) {
+            hasPrev = true
+            xPrev = value
+            dxPrev = 0f
+            return value
+        }
+        // 1. Estimate and low-pass filter velocity derivative
+        val rawDx = (value - xPrev) / dt
+        val aD = smoothingAlpha(dt, dCutoffHz)
+        val dxHat = dxPrev + aD * (rawDx - dxPrev)
+        dxPrev = dxHat
+
+        // 2. Compute velocity-adaptive cutoff frequency and smooth value
+        val cutoff = minCutoffHz + beta * abs(dxHat)
+        val aX = smoothingAlpha(dt, cutoff)
+        val xHat = xPrev + aX * (value - xPrev)
+        xPrev = xHat
+        return xHat
+    }
+
+    fun reset(initial: Float = 0f) {
+        hasPrev = false
+        xPrev = initial
+        dxPrev = 0f
+    }
+}
+
+/**
+ * Analytical **Critically Damped Spring (`ζ = 1.0`)**:
+ * Unconditionally stable at any display refresh rate (60Hz–144Hz), eliminates 30Hz camera stair-stepping,
+ * and glides smoothly back to neutral center `(0, 0)` with zero overshoot or bounce when tracking is lost.
+ */
+internal class CriticallyDampedSpring1D(initial: Float = 0f) {
+    var position: Float = initial
+        private set
+    var velocity: Float = 0f
+        private set
+
+    fun step(target: Float, dtSec: Float, omega: Float = ParallaxTuning.SPRING_OMEGA): Float {
+        val dt = dtSec.coerceIn(0.0005f, 0.05f)
+        val delta = position - target
+        val decay = exp((-omega * dt).toDouble()).toFloat()
+        val newPos = target + (delta + (velocity + omega * delta) * dt) * decay
+        val newVel = (velocity - (velocity + omega * delta) * omega * dt) * decay
+        position = newPos
+        velocity = newVel
+        return newPos
+    }
+
+    fun snap(value: Float) {
+        position = value
+        velocity = 0f
+    }
+}
+
+/** Smooth hyperbolic tangent ease-out clamp: 1:1 linear near center, asymptotically capped at `±limit`. */
+internal fun softClamp(value: Float, limit: Float): Float {
+    if (limit <= 0f) return 0f
+    return limit * tanh((value / limit).toDouble()).toFloat()
+}
+
+// ============================================================================
+// OFF-AXIS POSE STATE & MULTI-LAYER Z-SPACE TRANSFORM WRAPPERS
+// ============================================================================
+
+/**
+ * Calibrated, jitter-free 3D off-axis viewer eye/head pose:
+ * - [headX]: viewer head lateral displacement (`-1` = viewer moved LEFT, `+1` = viewer moved RIGHT).
+ * - [headY]: viewer head vertical displacement (`-1` = viewer moved UP, `+1` = viewer moved DOWN).
+ * - [eyeDistanceNorm]: relative distance from screen computed via IPD / face width
+ *   (`1.0` = neutral, `< 1.0` = leaning CLOSER → wider FOV / deeper perspective, `> 1.0` = leaning BACK).
+ * - [x], [y]: camera-inverted foreground parallax axes (`x = -headX`, `y = -headY`), so when the
+ *   user's head moves LEFT (`headX < 0`), `x > 0` pushes foreground layers RIGHT relative to the frame!
+ * - [z]: proximity delta (`1f - eyeDistanceNorm`, positive when leaning closer to the phone).
  */
 @Immutable
 data class SpatialParallaxPose(
-    val x: Float = 0f,
-    val y: Float = 0f,
-    val z: Float = 0f,
+    val headX: Float = 0f,
+    val headY: Float = 0f,
+    val eyeDistanceNorm: Float = 1f,
+    val depthStrength: Float = 1.35f,
     val faceTracked: Boolean = false,
 ) {
-    val active: Boolean get() = abs(x) > 0.001f || abs(y) > 0.001f || abs(z) > 0.001f
+    /** Camera-inverted lateral axis (`+` when head moves LEFT) for foreground parallax shift. */
+    val x: Float get() = -headX
+    /** Camera-inverted vertical axis (`+` when head moves UP) for foreground parallax shift. */
+    val y: Float get() = -headY
+    /** Normalized proximity delta (`> 0` leaning closer, `< 0` leaning farther). */
+    val z: Float get() = (1f - eyeDistanceNorm).coerceIn(-0.55f, 0.65f)
+
+    val active: Boolean
+        get() = abs(headX) > 0.0015f || abs(headY) > 0.0015f || abs(eyeDistanceNorm - 1f) > 0.002f
 }
 
 val LocalSpatialParallax = compositionLocalOf { SpatialParallaxPose() }
 
 /**
- * Applies multi-layer off-axis 3D hollow-window depth parallax to any composable:
- * - Negative [shiftX]/[shiftY] pushes a layer **deep inside the hollow phone box** behind the glass.
- * - Positive [shiftX]/[shiftY] + [tiltDeg] floats a layer **near/above the glass plane**.
- * - [depthZoom] scales gently as the viewer leans closer (`pose.z`) in Eye/Face-Tracking mode.
+ * **True Off-Axis Frustum Projection UI Layer Wrapper** (supports full Z-space hierarchy + dynamic
+ * directional elevation drop shadows):
+ *
+ * Physics:
+ * - Ray from viewer eye `E = (headX * travel, headY * travel, eyeZ)` through layer depth `zLayer`:
+ *   - Screen projection shift: `dx = (-zLayer / (eyeZ - zLayer)) * E_x`
+ *     - Head moves **LEFT (`headX < 0`)** → **Foreground (`zLayer > 0`) shifts RIGHT (`+dx`)**;
+ *       **Background (`zLayer < 0`) stays anchored / shifts minimally LEFT (`-dx`)**!
+ *   - FOV / Depth Zoom: `scale = baseScale * (eyeZ / (eyeZ - zLayer))` — leaning closer shrinks `eyeZ`
+ *     and organically magnifies elevated foreground layers while expanding FOV!
+ *   - 3D Perspective Tilt: applies `rotationY` & `rotationX` proportional to head angle and depth tier,
+ *     with dynamic `cameraDistance` tied to [SpatialParallaxPose.eyeDistanceNorm].
+ *   - **Dynamic Drop Shadow**: for floating layers (`zDp > 0` with [castDynamicShadow] = true), renders a
+ *     soft physical shadow behind the card shifting **opposite the head tilt** to anchor physical elevation.
+ */
+@Composable
+fun Modifier.offAxisParallaxLayer(
+    layer: SpatialZLayer,
+    cornerRadius: Dp = 14.dp,
+    depthMultiplier: Float = 1f,
+    shadowAlpha: Float = 0.34f,
+    enabled: Boolean = true,
+): Modifier = offAxisParallaxLayer(
+    zDp = layer.zDp,
+    baseScale = layer.baseScale,
+    maxTiltDeg = layer.maxTiltDeg,
+    castDynamicShadow = layer.castDynamicShadow,
+    cornerRadius = cornerRadius,
+    depthMultiplier = depthMultiplier,
+    shadowAlpha = shadowAlpha,
+    enabled = enabled,
+)
+
+/**
+ * Reusable directional elevation drop shadow that shifts **opposite** the floating card's parallax
+ * offset (`+headX`, `+headY`) to reinforce physical Z elevation above the background.
+ * Safe to combine with custom swipe/rotation `graphicsLayer` blocks!
+ */
+@Composable
+fun Modifier.offAxisDynamicShadow(
+    zDp: Dp = SpatialZLayer.FOREGROUND_CARD.zDp,
+    cornerRadius: Dp = 14.dp,
+    depthMultiplier: Float = 1f,
+    shadowAlpha: Float = 0.34f,
+    enabled: Boolean = true,
+): Modifier {
+    if (!enabled || zDp <= 0.dp || shadowAlpha <= 0.01f) return this
+    val pose = LocalSpatialParallax.current
+    return this.drawBehind {
+        val zNorm = (zDp.value / 76f).coerceIn(0.25f, 1.4f)
+        val spreadPx = (10f + 14f * zNorm).dp.toPx()
+        // Shadow shifts OPPOSITE the floating card's foreground offset (reinforcing physical height!)
+        val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+        val offX = (pose.headX * 16f * zNorm * depthMultiplier * closeness).dp.toPx()
+        val offY = (8f * zNorm + pose.headY * 14f * zNorm * depthMultiplier * closeness).dp.toPx()
+        val cr = CornerRadius((cornerRadius.toPx() + spreadPx * 0.4f), (cornerRadius.toPx() + spreadPx * 0.4f))
+        // Two-pass soft penumbra + umbra shadow (works cleanly on all Android API levels)
+        drawRoundRect(
+            color = Color.Black.copy(alpha = shadowAlpha * 0.42f),
+            topLeft = Offset(offX - spreadPx * 0.55f, offY - spreadPx * 0.35f),
+            size = androidx.compose.ui.geometry.Size(
+                size.width + spreadPx * 1.10f,
+                size.height + spreadPx * 1.10f,
+            ),
+            cornerRadius = cr,
+        )
+        drawRoundRect(
+            color = Color.Black.copy(alpha = shadowAlpha * 0.72f),
+            topLeft = Offset(offX - spreadPx * 0.22f, offY - spreadPx * 0.12f),
+            size = androidx.compose.ui.geometry.Size(
+                size.width + spreadPx * 0.44f,
+                size.height + spreadPx * 0.44f,
+            ),
+            cornerRadius = CornerRadius(cornerRadius.toPx() + 4.dp.toPx(), cornerRadius.toPx() + 4.dp.toPx()),
+        )
+    }
+}
+
+@Composable
+fun Modifier.offAxisParallaxLayer(
+    zDp: Dp,
+    baseScale: Float = if (zDp < 0.dp) 1.18f else 1f,
+    maxTiltDeg: Float = if (zDp > 0.dp) 10f else if (zDp < 0.dp) 2.2f else 4f,
+    castDynamicShadow: Boolean = zDp > 12.dp,
+    cornerRadius: Dp = 14.dp,
+    depthMultiplier: Float = 1f,
+    shadowAlpha: Float = 0.34f,
+    enabled: Boolean = true,
+): Modifier {
+    if (!enabled) return this
+    val pose = LocalSpatialParallax.current
+    if (!pose.active && baseScale == 1f) return this
+
+    val shadowMod = if (castDynamicShadow && zDp > 0.dp && shadowAlpha > 0.01f) {
+        Modifier.offAxisDynamicShadow(
+            zDp = zDp,
+            cornerRadius = cornerRadius,
+            depthMultiplier = depthMultiplier,
+            shadowAlpha = shadowAlpha,
+            enabled = true,
+        )
+    } else Modifier
+
+    return this
+        .then(shadowMod)
+        .graphicsLayer {
+            val strength = (pose.depthStrength * depthMultiplier).coerceIn(0.3f, 2.5f)
+            val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
+                pose.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+            val zVal = zDp.value * strength.coerceIn(0.65f, 1.75f)
+            val denom = (eyeZ - zVal).coerceAtLeast(135f)
+
+            // True off-axis frustum projection:
+            // - Foreground (zVal > 0): headX < 0 (head LEFT) => projRatio < 0 => txDp > 0 (shifts RIGHT, fastest!)
+            // - Midground (zVal == 0): neutral focal plane (0dp translation, subtle tilt)
+            // - Background (zVal < 0): damped far-wall motion (slowest!) + strict overscan edge guard!
+            val rawProj = -zVal / denom
+            val projRatio = if (zVal < 0f) rawProj * ParallaxTuning.BACKGROUND_PARALLAX_DAMPING else rawProj
+            var txPx = (projRatio * pose.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx()
+            var tyPx = (projRatio * pose.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f).dp.toPx()
+
+            // Dynamic perspective magnification from IPD viewing distance (FOV expansion when leaning in)
+            val relativePerspectiveScale = if (zVal >= 0f) {
+                (1f + (zVal / denom) * pose.z * 0.56f).coerceIn(0.92f, 1.15f)
+            } else {
+                // Background keeps overscan baseScale (>=1.18x) and gently breathes with FOV
+                (1f + pose.z * 0.05f).coerceIn(0.98f, 1.09f)
+            }
+            val sc = baseScale * relativePerspectiveScale
+            scaleX = sc
+            scaleY = sc
+
+            // Mathematical edge-clipping guard for overscanned background layers:
+            // never translate beyond 82% of the available overscan margin so blank edges NEVER appear!
+            if (zVal < 0f && sc > 1.01f && size.width > 1f && size.height > 1f) {
+                val maxSafeX = (size.width * (sc - 1f) * 0.41f).coerceAtLeast(4f)
+                val maxSafeY = (size.height * (sc - 1f) * 0.41f).coerceAtLeast(4f)
+                txPx = softClamp(txPx, maxSafeX)
+                tyPx = softClamp(tyPx, maxSafeY)
+            }
+
+            translationX = txPx
+            translationY = tyPx
+
+            // 3D Frustum Perspective Tilt (stronger when leaning closer!)
+            if (maxTiltDeg != 0f) {
+                val closenessBoost = (1f / pose.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                rotationY = -pose.headX * maxTiltDeg * closenessBoost * depthMultiplier
+                rotationX = pose.headY * maxTiltDeg * 0.85f * closenessBoost * depthMultiplier
+                cameraDistance = (11.5f * pose.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
+            }
+        }
+}
+
+/**
+ * Backward-compatible depth modifier upgraded internally to use true camera-inverted off-axis math
+ * and IPD dynamic perspective zoom.
  */
 @Composable
 fun Modifier.spatialDepthLayer(
@@ -156,14 +516,16 @@ fun Modifier.spatialDepthLayer(
     val pose = LocalSpatialParallax.current
     if (!pose.active && baseScale == 1f) return this
     return this.graphicsLayer {
-        val sx = shiftX.toPx()
-        val sy = shiftY.toPx()
+        val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.70f, 1.40f))
+        val sx = shiftX.toPx() * closeness
+        val sy = shiftY.toPx() * closeness
+        // pose.x = -headX => positive shiftX moves foreground RIGHT when head moves LEFT!
         translationX = pose.x * sx
         translationY = pose.y * sy
         if (tiltDeg != 0f) {
-            rotationY = pose.x * tiltDeg
-            rotationX = -pose.y * tiltDeg * 0.85f
-            cameraDistance = 11.5f * this.density
+            rotationY = pose.x * tiltDeg * closeness
+            rotationX = -pose.y * tiltDeg * 0.85f * closeness
+            cameraDistance = (11.5f * pose.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
         }
         val sc = baseScale * (1f + pose.z * depthZoom)
         if (sc != 1f) {
@@ -174,8 +536,7 @@ fun Modifier.spatialDepthLayer(
 }
 
 /**
- * Dynamic specular glass sheen sweeping across a floating surface (album art, CD jewel case)
- * in response to live 3D eye/head angle.
+ * Dynamic specular glass reflection sweeping smoothly across floating cards/covers opposite head angle.
  */
 @Composable
 fun Modifier.spatialSpecularSheen(
@@ -186,15 +547,15 @@ fun Modifier.spatialSpecularSheen(
     val pose = LocalSpatialParallax.current
     return this.drawWithContent {
         drawContent()
-        val cx = size.width * (0.5f - pose.x * 0.65f)
-        val cy = size.height * (0.35f - pose.y * 0.55f)
+        val cx = size.width * (0.5f + pose.headX * 0.65f)
+        val cy = size.height * (0.35f + pose.headY * 0.55f)
         val radius = maxOf(size.width, size.height) * 0.92f
-        val glow = (intensity * (0.65f + 0.5f * (abs(pose.x) + abs(pose.y)).coerceAtMost(1.3f))).coerceIn(0f, 0.36f)
+        val glow = (intensity * (0.62f + 0.48f * (abs(pose.headX) + abs(pose.headY)).coerceAtMost(1.3f))).coerceIn(0f, 0.34f)
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
                     Color.White.copy(alpha = glow),
-                    Color.White.copy(alpha = glow * 0.25f),
+                    Color.White.copy(alpha = glow * 0.24f),
                     Color.Transparent,
                 ),
                 center = Offset(cx, cy),
@@ -204,16 +565,20 @@ fun Modifier.spatialSpecularSheen(
     }
 }
 
+// ============================================================================
+// 120Hz INTEGRATED TRACKING + AUTO-CALIBRATION + GRACEFUL LOSS PIPELINE
+// ============================================================================
+
 /**
- * Runs Lobo's **Ultra-Low-Latency 120Hz Eye/Face-Tracking + Gyroscope Micro-Fusion** pipeline:
- * - Uses Android native ISP `STATISTICS_FACE_DETECT_MODE_FULL` (actual **eye landmark midpoint**
- *   when supported by device ISP, seamlessly falling back to face bounds on `SIMPLE` sensors).
- * - Requests maximum front-camera FPS & disables EIS/OIS pipeline buffering to slash latency.
- * - Uses an **adaptive velocity-responsive One-Euro filter + predictive lead** (`~22 ms` lead) so
- *   head motion feels instantaneous (zero rubbery lag) while staying rock-solid when still!
- * - Fuses 200Hz `Sensor.TYPE_GYROSCOPE` between camera frames for continuous 120Hz hollow-box depth.
- * - Front camera opens ONLY when [enabled] AND `SpatialParallaxPref.faceTracking` AND `CAMERA`
- *   permission is granted AND the Activity is `RESUMED` — closes immediately on `ON_PAUSE`.
+ * Runs Lobo's **Off-Axis 3D Window-Box Parallax Pipeline**:
+ * 1. **Front-Camera Hardware Eye/Face Tracking** (`STATISTICS_FACE_DETECT_MODE_FULL` eye midpoint +
+ *    real **Inter-Pupillary Distance (IPD)** Z-depth, with automatic `SIMPLE` bounds fallback).
+ * 2. **Auto-Calibration** of neutral resting head posture `(neutralX, neutralY, neutralIpd)` on launch,
+ *    resume, or whenever [SpatialParallaxPref.recenter] is triggered (works sitting or lying down!).
+ * 3. **Casiez One-Euro Filter (1€)** on raw camera/sensor coordinates → zero micro-jitter at rest,
+ *    zero sluggishness on fast movement, plus smooth `tanh` soft-clamping near max angle.
+ * 4. **120Hz `withFrameNanos` Critically Damped Spring (`ζ = 1.0`)** interpolating between camera frames
+ *    and gracefully returning the UI to `(0, 0, 1.0)` neutral center if face tracking is lost in low light.
  */
 @Composable
 fun rememberSpatialParallax(enabled: Boolean): SpatialParallaxPose {
@@ -224,6 +589,7 @@ fun rememberSpatialParallax(enabled: Boolean): SpatialParallaxPose {
 
     val wantFace = SpatialParallaxPref.faceTracking
     val strength = SpatialParallaxPref.depthStrength
+    val recenterToken = SpatialParallaxPref.recenterToken
     var resumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
 
     DisposableEffect(lifecycleOwner) {
@@ -240,159 +606,208 @@ fun rememberSpatialParallax(enabled: Boolean): SpatialParallaxPose {
 
     val active = enabled && !reduce && resumed
     val faceActive = active && wantFace && SpatialParallaxPref.hasCameraPermission(context)
-    var pose by remember { mutableStateOf(SpatialParallaxPose()) }
 
+    // Thread-safe shared target state fed by Camera2 + Sensors, consumed at 120Hz by the Compose frame loop
+    val targetState = remember {
+        object {
+            val lock = Any()
+            var targetHeadX = 0f
+            var targetHeadY = 0f
+            var targetDistNorm = 1f
+            var lastFaceMs = 0L
+            var hasFaceLock = false
+            var requestRecalibrate = true
+        }
+    }
+
+    // Trigger clean re-calibration whenever user taps Re-Center or returns from background
+    LaunchedEffect(recenterToken, resumed) {
+        synchronized(targetState.lock) {
+            targetState.requestRecalibrate = true
+        }
+    }
+
+    var pose by remember { mutableStateOf(SpatialParallaxPose(depthStrength = strength)) }
+
+    // 1) Camera2 Eye/Face Tracker + 200Hz Gyro/Gravity sensor producer
     DisposableEffect(context, active, faceActive, strength) {
         if (!active) {
             SpatialParallaxPref.faceLocked = false
-            pose = SpatialParallaxPose()
+            SpatialParallaxPref.calibrated = false
+            pose = SpatialParallaxPose(depthStrength = strength)
             return@DisposableEffect onDispose { }
         }
 
-        val mainHandler = Handler(Looper.getMainLooper())
         val disposed = AtomicBoolean(false)
-        val stateLock = Any()
+        val filterX = OneEuroFilter1D()
+        val filterY = OneEuroFilter1D()
+        val filterDist = OneEuroFilter1D(minCutoffHz = 0.65f, beta = 0.25f)
 
-        var smoothX = 0f
-        var smoothY = 0f
-        var smoothZ = 0f
-        var prevRawX = 0f
-        var prevRawY = 0f
-        var lastFaceMs = 0L
-        var lastFaceSampleMs = 0L
-        var targetFaceX = 0f
-        var targetFaceY = 0f
-        var targetFaceZ = 0f
-        var gyroBoostX = 0f
-        var gyroBoostY = 0f
+        var lastFaceTsMs = 0L
+        var gyroMicroX = 0f
+        var gyroMicroY = 0f
         var lastGyroNs = 0L
-        var lastEmitMs = 0L
 
-        fun emit(rawX: Float, rawY: Float, rawZ: Float, fromFace: Boolean) {
-            if (disposed.get()) return
-            val out: SpatialParallaxPose
-            synchronized(stateLock) {
-                val now = SystemClock.uptimeMillis()
-                if (now - lastEmitMs < 7L) return // up to ~120 Hz
-                lastEmitMs = now
+        // Neutral baseline calibration state for Gravity fallback
+        var gravInit = false
+        var gravBaseX = 0f
+        var gravBaseY = 0f
+        var lastSensorTsMs = 0L
 
-                val tx = (rawX * strength).coerceIn(-1.45f, 1.45f)
-                val ty = (rawY * strength).coerceIn(-1.45f, 1.45f)
-                val tz = (rawZ * strength).coerceIn(-0.65f, 0.65f)
-
-                // Adaptive One-Euro style alpha: fast velocity -> instant snap (0.85), still -> silky (0.24)
-                val deltaMag = abs(tx - smoothX) + abs(ty - smoothY)
-                val alpha = if (fromFace) {
-                    (0.32f + deltaMag * 2.6f).coerceIn(0.32f, 0.88f)
-                } else {
-                    (0.22f + deltaMag * 1.8f).coerceIn(0.22f, 0.72f)
-                }
-                val zAlpha = (0.24f + abs(tz - smoothZ) * 2.0f).coerceIn(0.24f, 0.75f)
-
-                smoothX += (tx - smoothX) * alpha
-                smoothY += (ty - smoothY) * alpha
-                smoothZ += (tz - smoothZ) * zAlpha
-
-                out = SpatialParallaxPose(
-                    x = smoothX.coerceIn(-1.45f, 1.45f),
-                    y = smoothY.coerceIn(-1.45f, 1.45f),
-                    z = smoothZ.coerceIn(-0.65f, 0.65f),
-                    faceTracked = fromFace,
-                )
-            }
-            mainHandler.post {
-                if (!disposed.get()) {
-                    pose = out
-                    if (SpatialParallaxPref.faceLocked != fromFace) {
-                        SpatialParallaxPref.faceLocked = fromFace
-                    }
-                }
-            }
-        }
-
-        // 1) Gravity / Accelerometer baseline + 200Hz Gyroscope instant micro-fusion
         val sm = runCatching { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }.getOrNull()
         val gravSensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val gyroSensor = sm?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-        var baseInit = false
-        var baseX = 0f
-        var baseY = 0f
 
         val sensorListener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
+                if (disposed.get()) return
                 val now = SystemClock.uptimeMillis()
+
                 if (event.sensor.type == Sensor.TYPE_GYROSCOPE) {
                     val ts = event.timestamp
                     if (lastGyroNs != 0L) {
                         val dt = ((ts - lastGyroNs) * 1e-9f).coerceIn(0f, 0.05f)
-                        // Gyro Y = yaw (left/right turn), Gyro X = pitch (up/down tilt)
-                        val wy = event.values.getOrNull(1) ?: 0f
-                        val wx = event.values.getOrNull(0) ?: 0f
-                        synchronized(stateLock) {
-                            gyroBoostX = (gyroBoostX * 0.90f + wy * dt * 0.55f).coerceIn(-0.45f, 0.45f)
-                            gyroBoostY = (gyroBoostY * 0.90f + wx * dt * 0.55f).coerceIn(-0.45f, 0.45f)
-                        }
-                        if (faceActive && now - lastFaceMs < 400L) {
-                            emit(
-                                (targetFaceX + gyroBoostX).coerceIn(-1.2f, 1.2f),
-                                (targetFaceY + gyroBoostY).coerceIn(-1.2f, 1.2f),
-                                targetFaceZ,
-                                fromFace = true,
-                            )
+                        val wy = event.values.getOrNull(1) ?: 0f // yaw (turning phone right = head appears left)
+                        val wx = event.values.getOrNull(0) ?: 0f // pitch
+                        synchronized(targetState.lock) {
+                            // Subtle high-frequency gyro bridge between 30fps camera frames (heavily decayed so zero drift)
+                            gyroMicroX = (gyroMicroX * 0.86f - wy * dt * 0.38f).coerceIn(-0.22f, 0.22f)
+                            gyroMicroY = (gyroMicroY * 0.86f - wx * dt * 0.38f).coerceIn(-0.22f, 0.22f)
                         }
                     }
                     lastGyroNs = ts
                     return
                 }
 
-                // Gravity / Accelerometer fallback when face isn't locked
-                if (faceActive && now - lastFaceMs < 400L) return
+                // When Face Tracking is enabled, DO NOT fight the graceful return-to-center with gravity jitter;
+                // only use gravity tilt when face tracking is OFF!
+                if (faceActive) return
+
                 val gx = (event.values.getOrNull(0) ?: 0f) / 9.81f
                 val gy = (event.values.getOrNull(1) ?: 0f) / 9.81f
-                if (!baseInit) {
-                    baseInit = true
-                    baseX = gx
-                    baseY = gy
-                } else {
-                    baseX += (gx - baseX) * 0.014f
-                    baseY += (gy - baseY) * 0.014f
+                val dt = if (lastSensorTsMs == 0L) 0.016f else ((now - lastSensorTsMs).coerceIn(4L, 120L) / 1000f)
+                lastSensorTsMs = now
+
+                val shouldRecal = synchronized(targetState.lock) {
+                    if (targetState.requestRecalibrate) {
+                        targetState.requestRecalibrate = false
+                        true
+                    } else false
                 }
-                val rawX = ((gx - baseX) * 2.7f + gyroBoostX * 0.7f).coerceIn(-1.1f, 1.1f)
-                val rawY = ((gy - baseY) * 2.7f + gyroBoostY * 0.7f).coerceIn(-1.1f, 1.1f)
-                emit(rawX, rawY, 0f, fromFace = false)
+                if (!gravInit || shouldRecal) {
+                    gravInit = true
+                    gravBaseX = gx
+                    gravBaseY = gy
+                    filterX.reset(0f)
+                    filterY.reset(0f)
+                    SpatialParallaxPref.calibrated = true
+                } else {
+                    gravBaseX += (gx - gravBaseX) * 0.008f
+                    gravBaseY += (gy - gravBaseY) * 0.008f
+                }
+
+                // Tilting left edge of phone down (gx > base) emulates peeking from the left (headX < 0)
+                val rawHeadX = -((gx - gravBaseX) * 2.4f) + gyroMicroX * 0.5f
+                val rawHeadY = -((gy - gravBaseY) * 2.4f) + gyroMicroY * 0.5f
+                val fx = softClamp(filterX.filter(rawHeadX, dt), ParallaxTuning.SOFT_CLAMP_XY)
+                val fy = softClamp(filterY.filter(rawHeadY, dt), ParallaxTuning.SOFT_CLAMP_XY)
+
+                synchronized(targetState.lock) {
+                    targetState.targetHeadX = fx
+                    targetState.targetHeadY = fy
+                    targetState.targetDistNorm = 1f
+                    targetState.hasFaceLock = false
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
+
         if (sm != null) {
             if (gravSensor != null) runCatching { sm.registerListener(sensorListener, gravSensor, SensorManager.SENSOR_DELAY_GAME) }
             if (gyroSensor != null) runCatching { sm.registerListener(sensorListener, gyroSensor, SensorManager.SENSOR_DELAY_GAME) }
         }
 
-        // 2) Ultra-Low-Latency Camera2 Hardware Eye/Face Tracker
         val faceTracker = if (faceActive) {
-            HardwareEyeFaceTracker(context) { fx, fy, fz ->
+            // Auto-calibration accumulator for resting neutral posture (sitting, standing, or lying down)
+            var calibCount = 0
+            var sumX = 0f
+            var sumY = 0f
+            var sumIpd = 0f
+            var neutralX = 0f
+            var neutralY = 0f
+            var neutralIpd = 0f
+
+            HardwareEyeFaceTracker(context) { rawUx, rawUy, rawIpd ->
+                if (disposed.get()) return@HardwareEyeFaceTracker
                 val now = SystemClock.uptimeMillis()
-                val dtSec = ((now - lastFaceSampleMs).coerceIn(8L, 120L)) / 1000f
-                lastFaceSampleMs = now
-                // Predictive velocity lead (~22 ms) cancels ISP readout latency!
-                val vx = ((fx - prevRawX) / dtSec).coerceIn(-5f, 5f)
-                val vy = ((fy - prevRawY) / dtSec).coerceIn(-5f, 5f)
-                prevRawX = fx
-                prevRawY = fy
-                val predX = (fx + vx * 0.022f).coerceIn(-1.15f, 1.15f)
-                val predY = (fy + vy * 0.022f).coerceIn(-1.15f, 1.15f)
-                synchronized(stateLock) {
-                    targetFaceX = predX
-                    targetFaceY = predY
-                    targetFaceZ = fz
-                    // Gently decay gyro micro-offset as fresh absolute eye position arrives
-                    gyroBoostX *= 0.35f
-                    gyroBoostY *= 0.35f
-                    lastFaceMs = now
+                val dt = if (lastFaceTsMs == 0L) 0.033f else ((now - lastFaceTsMs).coerceIn(8L, 150L) / 1000f)
+                lastFaceTsMs = now
+
+                val needCal = synchronized(targetState.lock) {
+                    if (targetState.requestRecalibrate) {
+                        targetState.requestRecalibrate = false
+                        true
+                    } else false
                 }
-                emit(predX, predY, fz, fromFace = true)
+                if (needCal) {
+                    calibCount = 0
+                    sumX = 0f
+                    sumY = 0f
+                    sumIpd = 0f
+                    filterX.reset(0f)
+                    filterY.reset(0f)
+                    filterDist.reset(1f)
+                }
+
+                // Auto-calibrate resting neutral pose across initial N valid samples
+                if (calibCount < ParallaxTuning.CALIBRATION_FRAMES) {
+                    sumX += rawUx
+                    sumY += rawUy
+                    sumIpd += rawIpd
+                    calibCount++
+                    neutralX = sumX / calibCount
+                    neutralY = sumY / calibCount
+                    neutralIpd = (sumIpd / calibCount).coerceAtLeast(0.05f)
+                    if (calibCount >= ParallaxTuning.CALIBRATION_FRAMES) {
+                        SpatialParallaxPref.calibrated = true
+                    }
+                } else {
+                    // Ultra-gentle posture drift tracking ONLY when viewer is nearly centered/still
+                    val dev = abs(rawUx - neutralX) + abs(rawUy - neutralY)
+                    if (dev < 0.09f) {
+                        neutralX += (rawUx - neutralX) * ParallaxTuning.IDLE_DRIFT_ALPHA
+                        neutralY += (rawUy - neutralY) * ParallaxTuning.IDLE_DRIFT_ALPHA
+                        neutralIpd += (rawIpd - neutralIpd) * (ParallaxTuning.IDLE_DRIFT_ALPHA * 0.5f)
+                    }
+                }
+
+                // Calibrated relative head offset:
+                // rawUx < neutralX => head moved LEFT => headX < 0
+                // rawUy < neutralY => head moved UP   => headY < 0
+                val relHeadX = (rawUx - neutralX) * 2.65f
+                val relHeadY = (rawUy - neutralY) * 2.65f
+
+                // Real physical pinhole distance ratio from Inter-Pupillary Distance (IPD):
+                // distance_norm = neutralIpd / currentIpd (leaning closer => larger IPD => smaller eyeDistanceNorm!)
+                val rawDistNorm = (neutralIpd / rawIpd.coerceAtLeast(0.04f)).coerceIn(0.55f, 1.55f)
+
+                // Exact One-Euro Filter (rock-steady when still, zero lag on fast head turns!)
+                val filteredX = softClamp(filterX.filter(relHeadX, dt), ParallaxTuning.SOFT_CLAMP_XY)
+                val filteredY = softClamp(filterY.filter(relHeadY, dt), ParallaxTuning.SOFT_CLAMP_XY)
+                val zDelta = softClamp(1f - filterDist.filter(rawDistNorm, dt), ParallaxTuning.SOFT_CLAMP_Z)
+                val filteredDist = (1f - zDelta).coerceIn(0.55f, 1.50f)
+
+                synchronized(targetState.lock) {
+                    targetState.targetHeadX = (filteredX + gyroMicroX * 0.35f).coerceIn(-ParallaxTuning.SOFT_CLAMP_XY, ParallaxTuning.SOFT_CLAMP_XY)
+                    targetState.targetHeadY = (filteredY + gyroMicroY * 0.35f).coerceIn(-ParallaxTuning.SOFT_CLAMP_XY, ParallaxTuning.SOFT_CLAMP_XY)
+                    targetState.targetDistNorm = filteredDist
+                    targetState.lastFaceMs = now
+                    targetState.hasFaceLock = true
+                    gyroMicroX *= 0.25f
+                    gyroMicroY *= 0.25f
+                }
             }.also { it.start() }
         } else {
             SpatialParallaxPref.faceLocked = false
@@ -407,19 +822,100 @@ fun rememberSpatialParallax(enabled: Boolean): SpatialParallaxPose {
         }
     }
 
+    // 2) Native 60–120Hz Critically Damped Spring Display Integrator + Graceful Loss Return-to-Center
+    LaunchedEffect(active, faceActive, strength) {
+        if (!active) {
+            pose = SpatialParallaxPose(depthStrength = strength)
+            return@LaunchedEffect
+        }
+        val springX = CriticallyDampedSpring1D(pose.headX)
+        val springY = CriticallyDampedSpring1D(pose.headY)
+        val springDist = CriticallyDampedSpring1D(pose.eyeDistanceNorm)
+        var lastFrameNs = 0L
+
+        while (true) {
+            withFrameNanos { nowNs ->
+                val dt = if (lastFrameNs == 0L) 0.016f else ((nowNs - lastFrameNs) * 1e-9f).coerceIn(0.002f, 0.05f)
+                lastFrameNs = nowNs
+
+                val nowMs = SystemClock.uptimeMillis()
+                var tx: Float
+                var ty: Float
+                var tDist: Float
+                var locked: Boolean
+
+                synchronized(targetState.lock) {
+                    if (faceActive) {
+                        val faceRecent = targetState.hasFaceLock &&
+                            (nowMs - targetState.lastFaceMs) <= ParallaxTuning.TRACKING_LOSS_TIMEOUT_MS
+                        if (faceRecent) {
+                            tx = targetState.targetHeadX
+                            ty = targetState.targetHeadY
+                            tDist = targetState.targetDistNorm
+                            locked = true
+                        } else {
+                            // Graceful loss-of-tracking in low light: smoothly return UI to neutral (0, 0, 1.0)
+                            tx = 0f
+                            ty = 0f
+                            tDist = 1f
+                            locked = false
+                        }
+                    } else {
+                        tx = targetState.targetHeadX
+                        ty = targetState.targetHeadY
+                        tDist = 1f
+                        locked = false
+                    }
+                }
+
+                val omega = if (faceActive && !locked) ParallaxTuning.LOST_RETURN_OMEGA else ParallaxTuning.SPRING_OMEGA
+                val sx = springX.step(tx, dt, omega)
+                val sy = springY.step(ty, dt, omega)
+                val sDist = springDist.step(tDist, dt, omega * 0.78f)
+
+                if (SpatialParallaxPref.faceLocked != locked) {
+                    SpatialParallaxPref.faceLocked = locked
+                }
+
+                // Skip unnecessary state churn when completely settled at rest
+                val changed = abs(sx - pose.headX) > 0.0006f ||
+                    abs(sy - pose.headY) > 0.0006f ||
+                    abs(sDist - pose.eyeDistanceNorm) > 0.0008f ||
+                    pose.faceTracked != locked ||
+                    pose.depthStrength != strength
+
+                if (changed) {
+                    pose = SpatialParallaxPose(
+                        headX = sx,
+                        headY = sy,
+                        eyeDistanceNorm = sDist,
+                        depthStrength = strength,
+                        faceTracked = locked,
+                    )
+                }
+            }
+        }
+    }
+
     return pose
 }
 
+// ============================================================================
+// CAMERA2 HARDWARE EYE-LANDMARK & IPD FACE COORDINATE PROCESSOR
+// ============================================================================
+
 /**
- * Low-latency Camera2 front-camera hardware **Eye & Face Tracker**:
- * - Prefers `STATISTICS_FACE_DETECT_MODE_FULL` (direct hardware left/right eye coordinates!)
- *   with automatic fallback to `SIMPLE` face bounds.
- * - Requests maximum front-camera preview FPS & disables stabilization buffering to keep lag tiny.
- * - Zero extra APK dependencies; drains into a tiny `160×120` YUV `ImageReader`.
+ * Low-latency Camera2 front-camera **Eye-Midpoint & Inter-Pupillary Distance (IPD) Processor**:
+ * - Prefers `STATISTICS_FACE_DETECT_MODE_FULL` (direct hardware left/right eye landmarks for true IPD
+ *   depth calculation!), seamlessly falling back to `SIMPLE` face bounding box width when unsupported.
+ * - Outputs raw orientation-normalized viewer coordinates:
+ *   - `ux`: `-1` (user's LEFT) .. `+1` (user's RIGHT)
+ *   - `uy`: `-1` (user's UP) .. `+1` (user's DOWN)
+ *   - `ipdNorm`: normalized inter-pupillary distance (or face width ratio) inversely proportional to physical Z distance!
  */
 private class HardwareEyeFaceTracker(
     private val context: Context,
-    private val onFace: (x: Float, y: Float, z: Float) -> Unit,
+    private val onFace: (ux: Float, uy: Float, ipdNorm: Float) -> Unit,
 ) {
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
@@ -445,14 +941,12 @@ private class HardwareEyeFaceTracker(
             val activeArray = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
             val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 270
             val modes = chars.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES) ?: IntArray(0)
-            // Prefer FULL mode for actual hardware eye landmark tracking; fallback cleanly to SIMPLE
             val detectMode = if (modes.contains(CaptureRequest.STATISTICS_FACE_DETECT_MODE_FULL)) {
                 CaptureRequest.STATISTICS_FACE_DETECT_MODE_FULL
             } else {
                 CaptureRequest.STATISTICS_FACE_DETECT_MODE_SIMPLE
             }
 
-            // Pick highest-FPS AE range available (e.g. [30, 60] or [30, 30]) to minimize frame delay!
             val fpsRanges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES).orEmpty()
             val bestFps = fpsRanges.maxWithOrNull(compareBy<android.util.Range<Int>> { it.upper }.thenBy { it.lower })
 
@@ -470,8 +964,6 @@ private class HardwareEyeFaceTracker(
                 runCatching { r.acquireLatestImage()?.close() }
             }, h)
             reader = imgReader
-
-            var baseSize = 0f
 
             cm.openCamera(frontId, object : CameraDevice.StateCallback() {
                 override fun onOpened(dev: CameraDevice) {
@@ -517,30 +1009,37 @@ private class HardwareEyeFaceTracker(
                                                     val b = mainFace.bounds
                                                     val aw = activeArray.width().toFloat().coerceAtLeast(1f)
                                                     val ah = activeArray.height().toFloat().coerceAtLeast(1f)
+                                                    val diag = hypot(aw.toDouble(), ah.toDouble()).toFloat().coerceAtLeast(1f)
 
-                                                    // Use real hardware Eye midpoint when FULL mode provides eye landmarks!
+                                                    // True Eye Midpoint & Inter-Pupillary Distance (IPD) when FULL landmarks exist!
                                                     val le = mainFace.leftEyePosition
                                                     val re = mainFace.rightEyePosition
-                                                    val cx = if (le != null && re != null) (le.x + re.x) * 0.5f else b.centerX().toFloat()
-                                                    val cy = if (le != null && re != null) (le.y + re.y) * 0.5f else b.centerY().toFloat()
+                                                    val hasEyes = le != null && re != null &&
+                                                        (le.x != 0 || le.y != 0) && (re.x != 0 || re.y != 0)
+                                                    val cx = if (hasEyes) (le!!.x + re!!.x) * 0.5f else b.centerX().toFloat()
+                                                    val cy = if (hasEyes) (le!!.y + re!!.y) * 0.5f else b.centerY().toFloat()
 
                                                     val sx = ((cx - activeArray.left) / aw - 0.5f) * 2f
                                                     val sy = ((cy - activeArray.top) / ah - 0.5f) * 2f
+                                                    // Orientation-mapped user-space head position:
+                                                    // ux < 0 = user moved LEFT, ux > 0 = user moved RIGHT
+                                                    // uy < 0 = user moved UP,   uy > 0 = user moved DOWN
                                                     val (ux, uy) = when (sensorOrientation) {
                                                         270 -> sy to sx
                                                         90 -> -sy to -sx
                                                         180 -> sx to -sy
                                                         else -> -sx to sy
                                                     }
-                                                    // Stronger off-axis amplification so tilting your head reveals inside the hollow 3D box!
-                                                    val fx = (ux * 2.25f).coerceIn(-1.15f, 1.15f)
-                                                    val fy = (uy * 2.25f).coerceIn(-1.15f, 1.15f)
 
-                                                    val relSize = (b.width().toFloat() / aw).coerceIn(0.05f, 0.9f)
-                                                    if (baseSize == 0f) baseSize = relSize
-                                                    else baseSize += (relSize - baseSize) * 0.006f
-                                                    val fz = (((relSize - baseSize) / baseSize.coerceAtLeast(0.1f)) * 1.05f).coerceIn(-0.55f, 0.55f)
-                                                    onFace(fx, fy, fz)
+                                                    // IPD (scaled to match face-width scale cleanly) or bounding-box width fallback
+                                                    val ipdNorm = if (hasEyes) {
+                                                        val eyeDistPx = hypot((re!!.x - le!!.x).toDouble(), (re.y - le.y).toDouble()).toFloat()
+                                                        ((eyeDistPx / diag) * 2.6f).coerceIn(0.04f, 0.95f)
+                                                    } else {
+                                                        (minOf(b.width(), b.height()).toFloat() / minOf(aw, ah)).coerceIn(0.05f, 0.95f)
+                                                    }
+
+                                                    onFace(ux, uy, ipdNorm)
                                                 }
                                             },
                                             h,

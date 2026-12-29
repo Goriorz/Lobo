@@ -271,9 +271,15 @@
 
     <div class="fs-topbar">
       <div class="fs-context-label" id="fs-context-label">NOW PLAYING</div>
-      <button id="btn-fs-close" class="fs-close-btn" title="Close (Esc)" aria-label="Close">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
-      </button>
+      <div class="fs-topbar-actions">
+        <button id="btn-fs-recenter" class="fs-recenter-btn" title="Re-Center Neutral 3D Head Pose (Ctrl+Shift+R)" aria-label="Re-Center 3D">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+          <span data-i18n="btn_recenter_short">Center</span>
+        </button>
+        <button id="btn-fs-close" class="fs-close-btn" title="Close (Esc)" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
     </div>
 
     <div class="fs-stage split-open" id="fs-stage">
@@ -380,6 +386,31 @@
       </label>
     </div>
     <div class="pop-divider"></div>
+    <div class="pop-group">
+      <label class="pop-row clickable">
+        <span data-i18n="setting_spatial_3d">Off-Axis 3D Spatial Parallax</span>
+        <input id="toggle-spatial" type="checkbox" class="ios-switch" checked />
+      </label>
+      <label class="pop-row clickable">
+        <span class="pop-row-stack">
+          <span data-i18n="setting_face_track">3D Webcam Eye &amp; Face Tracker</span>
+          <span id="face-track-status" class="pop-sub-status">Cursor fallback</span>
+        </span>
+        <input id="toggle-face-track" type="checkbox" class="ios-switch" />
+      </label>
+      <div class="pop-slider-row">
+        <div class="pop-slider-head">
+          <span data-i18n="setting_depth_strength">3D Depth Strength</span>
+          <span id="depth-val-label" class="pop-ver">1.4×</span>
+        </div>
+        <input id="range-depth" type="range" class="pop-range" min="0.5" max="2.4" step="0.05" value="1.35" />
+      </div>
+      <div class="pop-row">
+        <span class="pop-sub-hint" data-i18n="setting_recenter_hint">Auto-calibrates neutral head pose</span>
+        <button id="btn-recenter-3d" class="action-pill compact" data-i18n="btn_recenter">Re-Center</button>
+      </div>
+    </div>
+    <div class="pop-divider"></div>
     <div class="pop-footer">
       <div id="engine-status" class="pop-engine-status">Starting engine…</div>
       <div class="pop-actions">
@@ -433,6 +464,7 @@
     </div>
   </div>
 
+  <script src="./spatial-parallax.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

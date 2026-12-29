@@ -111,6 +111,10 @@ import com.music.spotui.di.LocalRepeat
 import com.music.spotui.di.SongPlayer
 import com.music.spotui.jam.LoboJamManager
 import com.music.spotui.ui.look.LocalSpatialParallax
+import com.music.spotui.ui.look.ParallaxTuning
+import com.music.spotui.ui.look.SpatialZLayer
+import com.music.spotui.ui.look.offAxisDynamicShadow
+import com.music.spotui.ui.look.offAxisParallaxLayer
 import com.music.spotui.ui.navigation.PlayerSheet
 import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.navigation.TabReselect
@@ -146,12 +150,13 @@ fun KineticShell(navController: NavHostController) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        if (KineticPref.parallax3d && pose.active) {
-                            translationX = pose.x * 4.dp.toPx()
-                            translationY = pose.y * 3.dp.toPx()
-                        }
-                    }
+                    .offAxisParallaxLayer(
+                        layer = SpatialZLayer.FOREGROUND_WIDGET,
+                        cornerRadius = 28.dp,
+                        depthMultiplier = 0.28f,
+                        shadowAlpha = 0.22f,
+                        enabled = KineticPref.parallax3d && pose.active,
+                    )
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -656,18 +661,42 @@ private fun KineticPlayerContent(navController: NavHostController) {
                                     showDiscSpindle = true,
                                     modifier = Modifier
                                         .fillMaxSize()
+                                        .offAxisDynamicShadow(
+                                            zDp = SpatialZLayer.FOREGROUND_CARD.zDp,
+                                            cornerRadius = 10.dp,
+                                            shadowAlpha = 0.42f,
+                                            enabled = parallaxOn && pose.active,
+                                        )
                                         .graphicsLayer {
-                                            val px = if (parallaxOn) pose.x else 0f
-                                            val py = if (parallaxOn) pose.y else 0f
-                                            val pz = if (parallaxOn) pose.z else 0f
-                                            translationX = px * 16.dp.toPx()
-                                            translationY = py * 13.dp.toPx()
-                                            rotationY = caseRotY.value + px * 16f
-                                            rotationX = caseRotX.value - py * 13f
-                                            val sc = playScale * (1f + pz * 0.08f)
+                                            var txPx = 0f
+                                            var tyPx = 0f
+                                            var ryParallax = 0f
+                                            var rxParallax = 0f
+                                            var zScale = 1f
+                                            var camDist = 9.5f
+                                            if (parallaxOn && pose.active) {
+                                                val strength = pose.depthStrength.coerceIn(0.4f, 2.4f)
+                                                val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
+                                                    pose.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                                                val zVal = SpatialZLayer.FOREGROUND_CARD.zDp.value * strength.coerceIn(0.65f, 1.75f)
+                                                val denom = (eyeZ - zVal).coerceAtLeast(135f)
+                                                val projRatio = -zVal / denom
+                                                val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                                                txPx = (projRatio * pose.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx()
+                                                tyPx = (projRatio * pose.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f).dp.toPx()
+                                                ryParallax = -pose.headX * 14f * closeness
+                                                rxParallax = pose.headY * 11.5f * closeness
+                                                zScale = (1f + (zVal / denom) * pose.z * 0.52f).coerceIn(0.92f, 1.15f)
+                                                camDist = 9.5f * pose.eyeDistanceNorm.coerceIn(0.75f, 1.35f)
+                                            }
+                                            translationX = txPx
+                                            translationY = tyPx
+                                            rotationY = caseRotY.value + ryParallax
+                                            rotationX = caseRotX.value + rxParallax
+                                            val sc = playScale * zScale
                                             scaleX = sc
                                             scaleY = sc
-                                            cameraDistance = 9.5f * this.density
+                                            cameraDistance = camDist * this.density
                                             shadowElevation = 24.dp.toPx()
                                         },
                                 )
