@@ -22,6 +22,8 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Size
+import android.view.Surface
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -396,10 +398,11 @@ fun Modifier.offAxisDynamicShadow(
     return this.drawBehind {
         val zNorm = (zDp.value / 76f).coerceIn(0.25f, 1.4f)
         val spreadPx = (10f + 14f * zNorm).dp.toPx()
-        // Shadow shifts OPPOSITE the floating card's foreground offset (reinforcing physical height!)
+        // Shadow sits behind the card (untranslated by the card's foreground graphicsLayer) and shifts
+        // gently opposite the foreground offset (+headX, +headY) to reinforce physical elevation.
         val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
-        val offX = (pose.headX * 16f * zNorm * depthMultiplier * closeness).dp.toPx()
-        val offY = (8f * zNorm + pose.headY * 14f * zNorm * depthMultiplier * closeness).dp.toPx()
+        val offX = (pose.headX * 10f * zNorm * depthMultiplier * closeness).dp.toPx()
+        val offY = (8f * zNorm + pose.headY * 9f * zNorm * depthMultiplier * closeness).dp.toPx()
         val cr = CornerRadius((cornerRadius.toPx() + spreadPx * 0.4f), (cornerRadius.toPx() + spreadPx * 0.4f))
         // Two-pass soft penumbra + umbra shadow (works cleanly on all Android API levels)
         drawRoundRect(
@@ -707,9 +710,10 @@ fun rememberSpatialParallax(enabled: Boolean): SpatialParallaxPose {
                     gravBaseY += (gy - gravBaseY) * 0.008f
                 }
 
-                // Tilting left edge of phone down (gx > base) emulates peeking from the left (headX < 0)
+                // Tilting right edge of phone down (gx < base) => viewer peeking from RIGHT (headX > 0) => foreground shifts LEFT
+                // Tilting top of phone away from viewer (gy < base) => viewer looking from ABOVE (headY < 0) => foreground shifts DOWN
                 val rawHeadX = -((gx - gravBaseX) * 2.4f) + gyroMicroX * 0.5f
-                val rawHeadY = -((gy - gravBaseY) * 2.4f) + gyroMicroY * 0.5f
+                val rawHeadY = ((gy - gravBaseY) * 2.4f) + gyroMicroY * 0.5f
                 val fx = softClamp(filterX.filter(rawHeadX, dt), ParallaxTuning.SOFT_CLAMP_XY)
                 val fy = softClamp(filterY.filter(rawHeadY, dt), ParallaxTuning.SOFT_CLAMP_XY)
 
@@ -1021,12 +1025,26 @@ private class HardwareEyeFaceTracker(
 
                                                     val sx = ((cx - activeArray.left) / aw - 0.5f) * 2f
                                                     val sy = ((cy - activeArray.top) / ah - 0.5f) * 2f
-                                                    // Orientation-mapped user-space head position:
-                                                    // ux < 0 = user moved LEFT, ux > 0 = user moved RIGHT
-                                                    // uy < 0 = user moved UP,   uy > 0 = user moved DOWN
-                                                    val (ux, uy) = when (sensorOrientation) {
-                                                        270 -> sy to sx
-                                                        90 -> -sy to -sx
+                                                    // Account for BOTH physical sensor mounting angle and live display rotation:
+                                                    // 1) Rotate (sx, sy) clockwise by totalRot = (sensorOrientation + displayDeg) % 360
+                                                    // 2) Mirror horizontally in screen space for LENS_FACING_FRONT so:
+                                                    //    ux < 0 = viewer moved LEFT,  ux > 0 = viewer moved RIGHT (peek behind right edge!)
+                                                    //    uy < 0 = viewer moved UP,    uy > 0 = viewer moved DOWN  (peek behind bottom edge!)
+                                                    @Suppress("DEPRECATION")
+                                                    val displayRot = runCatching {
+                                                        val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                                                        wm?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+                                                    }.getOrDefault(Surface.ROTATION_0)
+                                                    val displayDeg = when (displayRot) {
+                                                        Surface.ROTATION_90 -> 90
+                                                        Surface.ROTATION_180 -> 180
+                                                        Surface.ROTATION_270 -> 270
+                                                        else -> 0
+                                                    }
+                                                    val totalRot = (sensorOrientation + displayDeg) % 360
+                                                    val (ux, uy) = when (totalRot) {
+                                                        270 -> -sy to -sx
+                                                        90 -> sy to sx
                                                         180 -> sx to -sy
                                                         else -> -sx to sy
                                                     }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta.15
+- **Android Off-Axis 3D Parallax Direction Fix (Camera2 Front-Camera Mirror + 4-Way Rotation):**
+  - Fixed the inverted X & Y axis mapping on Android front cameras (`sensorOrientation = 270°` now maps `-sy to -sx` with live portrait/landscape `displayRotation` compensation) plus aligned Gravity Y tilt so moving your head **RIGHT** genuinely shifts foreground elements **LEFT** and lets you **peek behind the right edge** (and moving **LEFT** shifts foreground **RIGHT** to peek behind the left edge!).
+  - Refined dynamic drop-shadow offset behind elevated cards so shadows track crisply without over-detaching.
+  - Full Desktop (`Windows x64` + `macOS Apple Silicon arm64` on `macos-latest` + `macOS Intel x64`) installers included cleanly in `v1.0.0-beta.15`.
+
 ## 1.0.0-beta.14
 - **True Off-Axis Window-Box 3D Projection Engine (Android + Windows & macOS Desktop!):**
   - **Physically Correct Off-Axis Frustum Math**: Properly inverted virtual camera — moving your head **LEFT** shifts elevated foreground cards/widgets **RIGHT** relative to the frame (`projRatio = -z / (eyeZ - z)`), midground stays anchored at the `Z = 0` focal plane, and background walls (`Z = -100` / `-150`) move slowest with `1.18×–1.30×` overscan and a mathematical edge-clipping guard so blank borders never appear.
