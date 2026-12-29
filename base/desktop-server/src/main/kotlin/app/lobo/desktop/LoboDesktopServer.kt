@@ -172,6 +172,15 @@ class LoboDesktopServer(
                         val uri = readJsonBody(ex).optString("uri", "")
                         withApi(ex) { if (uri.isNotBlank()) it.player.addToQueue(listOf(uri)); okJson() }
                     }
+                    path == "/api/library/contains" -> {
+                        val uri = queryParams(ex)["uri"].orEmpty()
+                        withApi(ex) {
+                            val saved = if (uri.isNotBlank()) {
+                                runCatching { it.library.contains(listOf(uri)).firstOrNull() == true }.getOrDefault(false)
+                            } else false
+                            JSONObject().put("uri", uri).put("saved", saved)
+                        }
+                    }
                     path == "/api/library/save" && isPost(ex) -> {
                         val body = readJsonBody(ex)
                         val uri = body.optString("uri", "")

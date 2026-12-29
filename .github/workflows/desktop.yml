@@ -1,12 +1,13 @@
-# Desktop builds (Windows & macOS) are currently paused — Android-only focus.
-# Trigger manually via Actions -> Desktop -> Run workflow whenever Desktop builds are needed again.
 name: Desktop
 
 on:
+  push:
+    branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional GitHub Release tag to attach Desktop installers to (e.g. v1.0.0-beta.11)"
+        description: "Optional GitHub Release tag to attach Desktop installers to (e.g. v1.0.0-beta.13)"
         required: false
         default: ""
 
@@ -109,6 +110,9 @@ jobs:
       - name: Package Windows installers (.exe)
         working-directory: desktop
         run: |
+          node --check main.js
+          node --check preload.js
+          node --check renderer/app.js
           npm install --no-audit --no-fund
           npx electron-builder --win nsis portable --x64
 

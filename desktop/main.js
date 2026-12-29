@@ -164,20 +164,24 @@ function createWindow() {
   const iconPath = path.join(__dirname, 'build-resources', isMac ? 'icon.png' : 'icon.ico');
 
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 940,
-    minHeight: 620,
-    backgroundColor: '#090b0f',
+    width: 1360,
+    height: 860,
+    minWidth: 960,
+    minHeight: 640,
+    backgroundColor: '#000000',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac
-      ? { trafficLightPosition: { x: 16, y: 14 } }
+      ? {
+          trafficLightPosition: { x: 18, y: 19 },
+          vibrancy: 'under-window',
+          visualEffectState: 'active',
+        }
       : {
           titleBarOverlay: {
-            color: '#090b0f',
-            symbolColor: '#e8eef7',
-            height: 38,
+            color: '#000000',
+            symbolColor: '#d4d4d8',
+            height: 48,
           },
         }),
     webPreferences: {
@@ -193,6 +197,20 @@ function createWindow() {
     mainWindow = null;
   });
 }
+
+ipcMain.handle('lobo:set-window-look', (_ev, look) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (process.platform === 'win32' && typeof mainWindow.setTitleBarOverlay === 'function') {
+    const isImmersive = look === 'immersive';
+    try {
+      mainWindow.setTitleBarOverlay({
+        color: isImmersive ? '#0b0b0e' : '#000000',
+        symbolColor: isImmersive ? '#e5e5ea' : '#b3b3b3',
+        height: isImmersive ? 44 : 52,
+      });
+    } catch (_) {}
+  }
+});
 
 ipcMain.handle('lobo:config', () => ({
   apiBase: `http://127.0.0.1:${backendPort}`,

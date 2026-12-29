@@ -1,94 +1,150 @@
 <!doctype html>
-<html lang="en" data-look="immersive">
+<html lang="en" data-look="classic">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lobo Desktop</title>
+  <title>Lobo</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Dynamic ambient artwork glow for Immersive look -->
-  <div id="ambient-bg" class="ambient-bg"></div>
-  <!-- Animated retro CRT filter overlay for Playful look -->
-  <div id="playful-crt-overlay" class="playful-crt-overlay"></div>
+  <!-- Subtle living ambient mesh wash for iPad Immersive mode (hidden in Spotify PC Classic) -->
+  <div id="ambient-bg" class="ambient-bg" aria-hidden="true">
+    <div class="ambient-blob blob-1"></div>
+    <div class="ambient-blob blob-2"></div>
+    <div class="ambient-blob blob-3"></div>
+  </div>
 
-  <!-- Custom cross-platform title bar (macOS traffic lights / Windows overlay) -->
-  <header class="titlebar">
-    <div class="titlebar-left">
-      <div class="brand-pill">
-        <svg class="brand-logo" viewBox="0 0 108 108" width="22" height="22" aria-hidden="true">
+  <!-- Global Top Chrome: authentic Spotify PC #000000 top bar in Classic / clean iPadOS strip in Immersive -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark" id="btn-brand-home" title="Lobo">
+        <svg class="brand-svg" viewBox="0 0 108 108" width="26" height="26" aria-hidden="true">
           <rect width="108" height="108" rx="26" fill="#0D0F0E"/>
-          <path fill="#0DFF78" fill-rule="evenodd" d="M36.80,17.92L37.46,17.76L38.52,18.26L42.76,21.76L46.67,27.46L48.58,33.12L48.58,34.89L48.23,36.30L46.83,37.72L46.72,40.19L47.00,42.46L47.29,41.60L47.71,41.53L48.03,43.02L47.44,46.55L47.00,46.87L47.24,45.14L47.00,43.19L46.94,43.37L45.71,48.68L44.80,50.44L44.76,51.86L43.42,55.75L42.88,58.58L42.01,60.34L41.16,63.53L40.29,65.22L35.69,71.66L33.77,75.19L31.98,77.67L31.84,78.02L32.25,78.73L31.45,80.14L31.40,80.85L31.80,80.84L33.57,78.79L34.63,78.53L35.69,77.82L36.50,76.61L40.99,73.30L46.30,70.58L47.71,69.32L57.26,65.19L60.44,64.64L65.39,61.04L69.98,59.55L79.53,60.58L80.95,61.25L81.89,62.11L83.43,64.23L85.23,68.12L85.80,72.01L86.97,74.13L87.40,75.55L87.58,77.31L87.29,78.02L86.25,78.24L84.48,76.82L80.92,73.07L79.28,70.24L73.88,68.48L72.91,67.77L73.87,66.81L76.17,66.71L71.05,65.82L70.69,65.87L69.98,66.71L69.40,66.35L69.28,65.64L67.86,65.26L62.56,65.62L61.15,65.85L57.26,67.32L47.71,71.39L43.89,72.72L44.17,73.03L45.94,72.56L46.51,72.72L46.29,73.07L40.83,75.90L39.93,76.87L38.87,76.53L35.10,79.08L30.03,83.09L28.21,85.09L24.73,88.03L22.61,89.36L20.49,90.24L17.66,89.74L15.81,88.63L15.00,87.21L15.10,84.74L17.76,77.67L19.25,72.01L19.78,71.68L20.13,72.26L21.01,69.54L22.61,68.51L23.67,68.66L24.38,69.10L25.25,70.24L25.93,72.36L26.01,74.13L25.46,76.61L25.79,76.89L27.91,75.65L29.36,73.78L29.24,72.36L30.36,68.12L31.45,67.46L32.18,68.12L31.09,71.91L33.57,69.47L35.69,65.80L37.89,63.17L38.80,61.05L41.40,56.81L44.10,50.09L44.94,46.91L45.10,44.43L45.85,40.54L45.68,39.48L44.42,38.42L44.37,36.30L44.97,33.83L44.10,32.77L44.92,32.06L44.26,29.23L43.22,27.46L42.41,26.60L42.05,26.67L43.91,30.29L43.82,31.05L41.70,28.46L40.06,32.06L37.81,34.57L32.86,36.20L31.80,35.97L31.41,35.24L32.17,32.41L33.21,31.77L34.63,32.10L34.98,31.86L37.49,29.23L38.23,27.82L38.32,25.69L37.53,23.93L36.40,23.08L34.28,22.48L33.38,21.45L33.42,20.39L33.92,19.64ZM46.51,48.32L47.00,48.14L47.07,48.68L45.76,52.56L45.24,53.09L44.99,51.86L45.51,50.09ZM21.97,60.70L24.73,60.62L25.53,61.05L25.67,62.11L24.73,63.28L22.61,64.43L21.55,64.75L20.13,64.43L19.29,63.53L19.42,62.46L20.13,61.70ZM55.72,68.83L56.90,68.49L57.61,68.83L57.69,69.54L57.29,70.24L56.55,70.68L55.49,70.45L55.16,69.54ZM90.81,73.43L91.20,73.23L91.99,74.13L93.00,77.67L91.20,83.23L90.49,84.14L89.43,84.53L88.45,84.39L87.46,83.68L82.71,78.63L79.88,76.19L79.53,76.00L78.12,76.20L77.39,75.19L77.76,74.72L78.47,74.73L79.53,75.30L81.30,75.71L83.42,76.96L86.76,80.50L88.52,83.32L89.43,83.82L90.55,82.97L91.01,79.79L92.04,77.67L91.62,75.19ZM30.94,79.08L31.23,79.08L31.18,79.44L30.03,81.12L29.68,81.25L29.56,80.50Z"/>
+          <path fill="#1ED760" fill-rule="evenodd" d="M36.80,17.92L37.46,17.76L38.52,18.26L42.76,21.76L46.67,27.46L48.58,33.12L48.58,34.89L48.23,36.30L46.83,37.72L46.72,40.19L47.00,42.46L47.29,41.60L47.71,41.53L48.03,43.02L47.44,46.55L47.00,46.87L47.24,45.14L47.00,43.19L46.94,43.37L45.71,48.68L44.80,50.44L44.76,51.86L43.42,55.75L42.88,58.58L42.01,60.34L41.16,63.53L40.29,65.22L35.69,71.66L33.77,75.19L31.98,77.67L31.84,78.02L32.25,78.73L31.45,80.14L31.40,80.85L31.80,80.84L33.57,78.79L34.63,78.53L35.69,77.82L36.50,76.61L40.99,73.30L46.30,70.58L47.71,69.32L57.26,65.19L60.44,64.64L65.39,61.04L69.98,59.55L79.53,60.58L80.95,61.25L81.89,62.11L83.43,64.23L85.23,68.12L85.80,72.01L86.97,74.13L87.40,75.55L87.58,77.31L87.29,78.02L86.25,78.24L84.48,76.82L80.92,73.07L79.28,70.24L73.88,68.48L72.91,67.77L73.87,66.81L76.17,66.71L71.05,65.82L70.69,65.87L69.98,66.71L69.40,66.35L69.28,65.64L67.86,65.26L62.56,65.62L61.15,65.85L57.26,67.32L47.71,71.39L43.89,72.72L44.17,73.03L45.94,72.56L46.51,72.72L46.29,73.07L40.83,75.90L39.93,76.87L38.87,76.53L35.10,79.08L30.03,83.09L28.21,85.09L24.73,88.03L22.61,89.36L20.49,90.24L17.66,89.74L15.81,88.63L15.00,87.21L15.10,84.74L17.76,77.67L19.25,72.01L19.78,71.68L20.13,72.26L21.01,69.54L22.61,68.51L23.67,68.66L24.38,69.10L25.25,70.24L25.93,72.36L26.01,74.13L25.46,76.61L25.79,76.89L27.91,75.65L29.36,73.78L29.24,72.36L30.36,68.12L31.45,67.46L32.18,68.12L31.09,71.91L33.57,69.47L35.69,65.80L37.89,63.17L38.80,61.05L41.40,56.81L44.10,50.09L44.94,46.91L45.10,44.43L45.85,40.54L45.68,39.48L44.42,38.42L44.37,36.30L44.97,33.83L44.10,32.77L44.92,32.06L44.26,29.23L43.22,27.46L42.41,26.60L42.05,26.67L43.91,30.29L43.82,31.05L41.70,28.46L40.06,32.06L37.81,34.57L32.86,36.20L31.80,35.97L31.41,35.24L32.17,32.41L33.21,31.77L34.63,32.10L34.98,31.86L37.49,29.23L38.23,27.82L38.32,25.69L37.53,23.93L36.40,23.08L34.28,22.48L33.38,21.45L33.42,20.39L33.92,19.64ZM46.51,48.32L47.00,48.14L47.07,48.68L45.76,52.56L45.24,53.09L44.99,51.86L45.51,50.09ZM21.97,60.70L24.73,60.62L25.53,61.05L25.67,62.11L24.73,63.28L22.61,64.43L21.55,64.75L20.13,64.43L19.29,63.53L19.42,62.46L20.13,61.70ZM55.72,68.83L56.90,68.49L57.61,68.83L57.69,69.54L57.29,70.24L56.55,70.68L55.49,70.45L55.16,69.54ZM90.81,73.43L91.20,73.23L91.99,74.13L93.00,77.67L91.20,83.23L90.49,84.14L89.43,84.53L88.45,84.39L87.46,83.68L82.71,78.63L79.88,76.19L79.53,76.00L78.12,76.20L77.39,75.19L77.76,74.72L78.47,74.73L79.53,75.30L81.30,75.71L83.42,76.96L86.76,80.50L88.52,83.32L89.43,83.82L90.55,82.97L91.01,79.79L92.04,77.67L91.62,75.19ZM30.94,79.08L31.23,79.08L31.18,79.44L30.03,81.12L29.68,81.25L29.56,80.50Z"/>
         </svg>
-        <span class="brand-name">LOBO</span>
-        <span id="version-badge" class="version-pill">desktop</span>
       </div>
-      <div class="nav-history">
-        <button id="btn-back" class="icon-btn" title="Back" disabled>←</button>
-      </div>
-    </div>
-
-    <div class="titlebar-center">
-      <div class="search-bar-wrap">
-        <span class="search-icon">⌕</span>
-        <input id="global-search" type="search" placeholder="Search songs, artists, albums..." autocomplete="off" />
+      <div class="nav-arrows">
+        <button id="btn-back" class="nav-arrow-btn" title="Back" disabled aria-label="Back">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M11.03.47a.75.75 0 0 1 0 1.06L4.56 8l6.47 6.47a.75.75 0 1 1-1.06 1.06L2.44 8 9.97.47a.75.75 0 0 1 1.06 0z"/></svg>
+        </button>
+        <button id="btn-forward" class="nav-arrow-btn" title="Forward" disabled aria-label="Forward">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M4.97.47a.75.75 0 0 0 0 1.06L11.44 8l-6.47 6.47a.75.75 0 1 0 1.06 1.06L13.56 8 6.03.47a.75.75 0 0 0-1.06 0z"/></svg>
+        </button>
       </div>
     </div>
 
-    <div class="titlebar-right">
-      <button id="btn-update" class="pill-btn accent hidden"></button>
-      <button id="btn-look" class="pill-btn" title="Switch Immersive / Playful / Classic look">Immersive</button>
-      <button id="btn-lang" class="pill-btn" title="Language">ID</button>
-      <button id="btn-auth-pill" class="pill-btn auth-pill">Connect Spotify</button>
+    <!-- Exact Spotify PC Center: Circular Home button + 474px Search Pill (hidden in iPad Immersive where search lives in sidebar!) -->
+    <div class="topbar-center classic-only-flex">
+      <button id="btn-home-circle" class="home-circle-btn active" title="Home" aria-label="Home">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 1.515a3 3 0 0 0-3 0L3 5.845a2 2 0 0 0-1 1.732V21a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-6h4v6a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V7.577a2 2 0 0 0-1-1.732l-7.5-4.33z"/></svg>
+      </button>
+      <div class="spotify-search-pill">
+        <span class="search-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M10.533 1.27893C5.35215 1.27893 1.12598 5.41887 1.12598 10.5579C1.12598 15.697 5.35215 19.8369 10.533 19.8369C12.767 19.8369 14.8235 19.0671 16.4402 17.7794L20.7929 22.132C21.1834 22.5226 21.8166 22.5226 22.2071 22.132C22.5976 21.7415 22.5976 21.1083 22.2071 20.7178L17.8634 16.3741C19.1616 14.7849 19.94 12.7634 19.94 10.5579C19.94 5.41887 15.7138 1.27893 10.533 1.27893ZM3.12598 10.5579C3.12598 6.55226 6.42768 3.27893 10.533 3.27893C14.6383 3.27893 17.94 6.55226 17.94 10.5579C17.94 14.5636 14.6383 17.8369 10.533 17.8369C6.42768 17.8369 3.12598 14.5636 3.12598 10.5579Z"/></svg>
+        </span>
+        <input id="global-search" type="search" placeholder="What do you want to play?" autocomplete="off" />
+        <button id="btn-search-clear" class="search-clear-btn hidden" title="Clear" aria-label="Clear">✕</button>
+        <span class="search-divider" aria-hidden="true"></span>
+        <button id="btn-browse-all" class="search-browse-btn" title="Browse" aria-label="Browse">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M15 15.5c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/><path fill="currentColor" d="M1.513 9.37A1 1 0 0 1 2.291 9h19.418a1 1 0 0 1 .979 1.208l-2.339 11a1 1 0 0 1-.978.792H4.63a1 1 0 0 1-.978-.792l-2.339-11a1 1 0 0 1 .201-.837zM3.525 11l1.913 9h13.123l1.913-9H3.525zM4 2a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v4h-2V3H6v3H4V2z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btn-update" class="top-update-pill hidden"></button>
+      <div class="look-segment" id="look-segment" role="tablist" aria-label="Appearance">
+        <button class="look-seg-btn active" data-set-look="classic" title="Spotify PC Classic">Classic</button>
+        <button class="look-seg-btn" data-set-look="immersive" title="iPadOS Liquid Glass Immersive">Immersive</button>
+      </div>
+      <button id="btn-top-jam" class="top-icon-btn classic-only-grid" title="Lobo Jam">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7 1a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 19c0-2.8 2.7-5 6-5s6 2.2 6 5H3Zm12.5 0c0-1.6-.6-3-1.6-4 .7-.3 1.4-.5 2.2-.5 2.7 0 4.9 1.9 4.9 4.5h-5.5Z"/></svg>
+        <span class="status-dot hidden" id="jam-dot"></span>
+      </button>
+      <button id="btn-top-band" class="top-icon-btn classic-only-grid" title="Lobo Band Studio">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 10h2.2v4H4v-4Zm4-4h2.2v12H8V6Zm4-3h2.2v18H12V3Zm4 4h2.2v10H16V7Zm4 3h2.2v4H20v-4Z"/></svg>
+      </button>
+      <button id="btn-settings" class="top-icon-btn" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+      </button>
+      <button id="btn-auth-pill" class="avatar-auth-btn" title="Account">
+        <span id="auth-btn-label">Log in</span>
+      </button>
     </div>
   </header>
 
-  <div class="workspace">
-    <!-- Left Navigation Sidebar -->
-    <aside class="sidebar">
-      <nav class="nav-list">
-        <button class="nav-item active" data-tab="home"><span class="nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3 10.5V21h6.5v-6h5v6H21V10.5L12 3Z"/></svg></span><span data-i18n="nav_home">Home</span></button>
-        <button class="nav-item" data-tab="search"><span class="nav-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><span data-i18n="nav_search">Search</span></button>
-        <button class="nav-item" data-tab="library"><span class="nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 5h2.5v14H4V5Zm5.5 0H12v14H9.5V5Zm5.2.7 2.4-.6L20.5 19l-2.4.6L14.7 5.7Z"/></svg></span><span data-i18n="nav_library">Library</span></button>
-        <button class="nav-item" data-tab="jam"><span class="nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7 1a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 19c0-2.8 2.7-5 6-5s6 2.2 6 5H3Zm12.5 0c0-1.6-.6-3-1.6-4 .7-.3 1.4-.5 2.2-.5 2.7 0 4.9 1.9 4.9 4.5h-5.5Z"/></svg></span><span data-i18n="nav_jam">Lobo Jam</span></button>
-        <button class="nav-item" data-tab="band"><span class="nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 10h2.5v4H4v-4Zm4-4h2.5v12H8V6Zm4-3h2.5v18H12V3Zm4 4h2.5v10H16V7Zm4 3h2.5v4H20v-4Z"/></svg></span><span data-i18n="nav_band">Band</span></button>
-      </nav>
+  <!-- Main 3-Panel Desktop Workspace -->
+  <div class="workspace" id="workspace">
+    <!-- Left Sidebar: Spotify PC "Your Library" panel OR Apple Music iPad translucent sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <!-- iPadOS Apple Music sidebar search & navigation (visible ONLY in Immersive!) -->
+      <div class="ipad-sidebar-top immersive-only">
+        <div class="ipad-search-field">
+          <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M10.533 1.27893C5.35215 1.27893 1.12598 5.41887 1.12598 10.5579C1.12598 15.697 5.35215 19.8369 10.533 19.8369C12.767 19.8369 14.8235 19.0671 16.4402 17.7794L20.7929 22.132C21.1834 22.5226 21.8166 22.5226 22.2071 22.132C22.5976 21.7415 22.5976 21.1083 22.2071 20.7178L17.8634 16.3741C19.1616 14.7849 19.94 12.7634 19.94 10.5579C19.94 5.41887 15.7138 1.27893 10.533 1.27893ZM3.12598 10.5579C3.12598 6.55226 6.42768 3.27893 10.533 3.27893C14.6383 3.27893 17.94 6.55226 17.94 10.5579C17.94 14.5636 14.6383 17.8369 10.533 17.8369C6.42768 17.8369 3.12598 14.5636 3.12598 10.5579Z"/></svg>
+          <input id="ipad-search" type="search" placeholder="Search" autocomplete="off" />
+        </div>
+        <nav class="ipad-nav-list">
+          <button class="ipad-nav-item active" data-tab="home">
+            <span class="ipad-nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 3 10.5V21h6.2v-6.2h5.6V21H21V10.5L12 3Z"/></svg></span>
+            <span data-i18n="nav_home">Home</span>
+          </button>
+          <button class="ipad-nav-item" data-tab="search">
+            <span class="ipad-nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z"/></svg></span>
+            <span data-i18n="nav_browse">Browse</span>
+          </button>
+          <button class="ipad-nav-item" data-tab="library">
+            <span class="ipad-nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 6h2.2v12H4V6Zm4.6 0H11v12H8.6V6Zm4.8.6 2.3-.5L19 18l-2.3.5L13.4 6.6Z"/></svg></span>
+            <span data-i18n="nav_library">Library</span>
+          </button>
+          <button class="ipad-nav-item" data-tab="jam">
+            <span class="ipad-nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7 1a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 19c0-2.8 2.7-5 6-5s6 2.2 6 5H3Zm12.5 0c0-1.6-.6-3-1.6-4 .7-.3 1.4-.5 2.2-.5 2.7 0 4.9 1.9 4.9 4.5h-5.5Z"/></svg></span>
+            <span data-i18n="nav_jam">Lobo Jam</span>
+          </button>
+          <button class="ipad-nav-item" data-tab="band">
+            <span class="ipad-nav-ico"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 10h2.2v4H4v-4Zm4-4h2.2v12H8V6Zm4-3h2.2v18H12V3Zm4 4h2.2v10H16V7Zm4 3h2.2v4H20v-4Z"/></svg></span>
+            <span data-i18n="nav_band">Band</span>
+          </button>
+        </nav>
+      </div>
 
-      <div class="sidebar-section">
-        <div class="sidebar-heading" data-i18n="sidebar_quick">Quick Access</div>
-        <button id="btn-liked-shortcut" class="sidebar-quick-btn">
-          <span class="liked-heart">♥</span>
-          <span data-i18n="liked_songs">Liked Songs</span>
+      <!-- Library Panel Header (Spotify PC "Your Library" collapsible header / iPadOS "LIBRARY" group label) -->
+      <div class="library-panel-header">
+        <button id="btn-collapse-sidebar" class="library-toggle-btn" title="Collapse Your Library">
+          <svg class="lib-books-ico" viewBox="0 0 24 24"><path fill="currentColor" d="M3 22a1 1 0 0 1-1-1V3a1 1 0 0 1 2 0v18a1 1 0 0 1-1 1zM15.5 2.134A1 1 0 0 0 14 3v18a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V6.464a1 1 0 0 0-.5-.866l-6-3.464zM9 2a1 1 0 0 0-1 1v18a1 1 0 1 0 2 0V3a1 1 0 0 0-1-1z"/></svg>
+          <span class="lib-header-text" data-i18n="your_library">Your Library</span>
         </button>
+        <div class="library-header-actions">
+          <button id="btn-lib-refresh" class="subtle-icon-btn" title="Refresh Library" aria-label="Refresh">
+            <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M13.65 2.35A8 8 0 1 0 15.73 10h-2.08A6 6 0 1 1 8 2c1.66 0 3.14.69 4.22 1.78L9 7h7V0l-2.35 2.35z"/></svg>
+          </button>
+        </div>
       </div>
 
-      <div class="sidebar-footer">
-        <label class="toggle-row">
-          <span data-i18n="setting_logos">Artist &amp; album logos</span>
-          <input id="toggle-logos" type="checkbox" checked />
-        </label>
-        <label class="toggle-row">
-          <span>Discord Rich Presence</span>
-          <input id="toggle-rpc" type="checkbox" checked />
-        </label>
-        <label class="toggle-row playful-only">
-          <span>CRT Filter</span>
-          <input id="toggle-crt" type="checkbox" checked />
-        </label>
-        <label class="toggle-row playful-only">
-          <span>Balatro Shake</span>
-          <input id="toggle-shake" type="checkbox" checked />
-        </label>
-        <div id="engine-status" class="engine-status">Starting engine…</div>
+      <!-- Library Filter Chips (Playlists / Albums / Artists) -->
+      <div class="library-filters" id="library-filters">
+        <button class="lib-chip" data-lib-filter="PLAYLIST" data-i18n="filter_playlists">Playlists</button>
+        <button class="lib-chip" data-lib-filter="ALBUM" data-i18n="filter_albums">Albums</button>
+        <button class="lib-chip" data-lib-filter="ARTIST" data-i18n="filter_artists">Artists</button>
       </div>
+
+      <!-- Inline Search in Your Library (Spotify PC detail!) -->
+      <div class="library-search-row" id="library-search-row">
+        <div class="lib-mini-search">
+          <svg viewBox="0 0 16 16" width="13" height="13"><path fill="currentColor" d="M7 1.75a5.25 5.25 0 1 0 0 10.5 5.25 5.25 0 0 0 0-10.5zM.25 7a6.75 6.75 0 1 1 12.096 4.12l3.184 3.185a.75.75 0 1 1-1.06 1.06L11.304 12.2A6.75 6.75 0 0 1 .25 7z"/></svg>
+          <input id="lib-search-input" type="text" placeholder="Search in Your Library" autocomplete="off" />
+        </div>
+      </div>
+
+      <!-- Live Scrollable User Library Items -->
+      <div class="library-list" id="sidebar-library-list"></div>
     </aside>
 
-    <!-- Main Content Viewport -->
-    <main class="main-stage">
-      <!-- Standard Music / Jam views -->
+    <!-- Main Center Panel -->
+    <main class="main-stage" id="main-stage">
+      <div class="stage-ambient-wash" id="stage-ambient-wash" aria-hidden="true"></div>
       <section id="content-view" class="content-scroll"></section>
 
-      <!-- Persistent Band tab (BS-01 BANDSYNC live webview) so playback doesn't reload when switching tabs -->
+      <!-- Persistent Band Stage (BS-01 BANDSYNC live webview) -->
       <section id="band-view" class="band-stage hidden">
         <div class="band-toolbar">
           <div class="band-title-wrap">
@@ -96,10 +152,10 @@
             <span class="band-sub" data-i18n="band_live_sub">Live from band.keroyokan.com · Auto-updates</span>
           </div>
           <div class="band-actions">
-            <button id="btn-band-import" class="pill-btn accent" data-i18n="band_import">+ Import WAV (4-Stem)</button>
-            <button id="btn-band-songs" class="pill-btn" data-i18n="band_local_list">Lobo Songs (0)</button>
-            <button id="btn-band-reload" class="pill-btn" title="Reload BandSync">↻</button>
-            <button id="btn-band-ext" class="pill-btn" title="Open in Browser">↗</button>
+            <button id="btn-band-import" class="action-pill primary" data-i18n="band_import">+ Import WAV (4-Stem)</button>
+            <button id="btn-band-songs" class="action-pill" data-i18n="band_local_list">Lobo Songs (0)</button>
+            <button id="btn-band-reload" class="subtle-icon-btn" title="Reload BandSync">↻</button>
+            <button id="btn-band-ext" class="subtle-icon-btn" title="Open in Browser">↗</button>
           </div>
         </div>
         <div id="band-import-status" class="band-banner hidden"></div>
@@ -113,50 +169,225 @@
       </section>
     </main>
 
-    <!-- Collapsible Right Drawer (Lyrics & Queue) -->
-    <aside id="right-drawer" class="right-drawer hidden">
-      <div class="drawer-tabs">
-        <button id="drawer-tab-lyrics" class="drawer-tab active" data-i18n="lyrics">Lyrics</button>
-        <button id="drawer-tab-queue" class="drawer-tab" data-i18n="queue">Queue</button>
-        <button id="btn-close-drawer" class="icon-btn">✕</button>
+    <!-- Right Panel: Spotify PC "Now Playing View" / Queue / Lyrics -->
+    <aside id="right-panel" class="right-panel hidden">
+      <div class="right-panel-header">
+        <div class="rp-tabs">
+          <button id="rp-tab-np" class="rp-tab active" data-i18n="now_playing">Now Playing</button>
+          <button id="rp-tab-queue" class="rp-tab" data-i18n="queue">Queue</button>
+          <button id="rp-tab-lyrics" class="rp-tab" data-i18n="lyrics">Lyrics</button>
+        </div>
+        <button id="btn-close-rp" class="subtle-icon-btn" title="Close" aria-label="Close">✕</button>
       </div>
-      <div id="drawer-body" class="drawer-body"></div>
+      <div id="right-panel-body" class="right-panel-body"></div>
     </aside>
   </div>
 
-  <!-- Bottom Playback Bar -->
-  <footer class="player-bar">
+  <!-- Bottom Playback Bar: Exact Spotify PC 76px #000000 bar in Classic / Floating iPadOS Liquid Glass Capsule in Immersive -->
+  <footer class="player-bar" id="player-bar">
+    <div class="capsule-rgb-wave" id="capsule-rgb-wave" aria-hidden="true"></div>
+
     <div class="player-track">
-      <img id="np-cover" class="np-cover hidden" alt="" />
-      <div id="np-cover-placeholder" class="np-cover placeholder">♫</div>
+      <div class="np-cover-wrap" id="btn-open-fs-cover" title="Expand Now Playing">
+        <img id="np-cover" class="np-cover hidden" alt="" />
+        <div id="np-cover-placeholder" class="np-cover placeholder">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z"/></svg>
+        </div>
+      </div>
       <div class="np-meta">
         <div id="np-title" class="np-title">Not playing</div>
         <div id="np-artist" class="np-artist">Connect Spotify to play</div>
       </div>
+      <button id="btn-np-like" class="ctrl-icon-btn like-btn hidden" title="Save to Liked Songs" aria-label="Save">
+        <svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8z"/><path fill="currentColor" d="M11.75 8a.75.75 0 0 1-.75.75H8.75V11a.75.75 0 0 1-1.5 0V8.75H5a.75.75 0 0 1 0-1.5h2.25V5a.75.75 0 0 1 1.5 0v2.25H11a.75.75 0 0 1 .75.75z"/></svg>
+      </button>
     </div>
 
     <div class="player-center">
       <div class="player-controls">
-        <button id="btn-shuffle" class="ctrl-btn" title="Shuffle"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
-        <button id="btn-prev" class="ctrl-btn" title="Previous"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 5h2.4v14H6V5Zm3.8 7 9.2 6.5v-13L9.8 12Z"/></svg></button>
-        <button id="btn-playpause" class="play-btn" title="Play / Pause"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6L19.2 12 8 5.2Z"/></svg></button>
-        <button id="btn-next" class="ctrl-btn" title="Next"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M15.6 5H18v14h-2.4V5ZM5 18.5 14.2 12 5 5.5v13Z"/></svg></button>
-        <button id="btn-repeat" class="ctrl-btn" title="Repeat"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+        <button id="btn-shuffle" class="ctrl-icon-btn" title="Shuffle" aria-label="Shuffle">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M13.151.922a.75.75 0 1 0-1.06 1.06L13.109 3H11.16a3.75 3.75 0 0 0-2.873 1.34l-6.173 7.356A2.25 2.25 0 0 1 .39 12.5H0V14h.391a3.75 3.75 0 0 0 2.873-1.34l6.173-7.356a2.25 2.25 0 0 1 1.724-.804h1.947l-1.017 1.018a.75.75 0 0 0 1.06 1.06L15.98 3.75 13.15.922zM.391 3.5H0V2h.391c1.109 0 2.16.49 2.873 1.34L4.89 5.277l-.979 1.167-1.796-2.14A2.25 2.25 0 0 0 .39 3.5z"/><path fill="currentColor" d="m7.5 10.723.98-1.167.957 1.14a2.25 2.25 0 0 0 1.724.804h1.947l-1.017-1.018a.75.75 0 1 1 1.06-1.06l2.829 2.828-2.829 2.828a.75.75 0 1 1-1.06-1.06L13.109 13H11.16a3.75 3.75 0 0 1-2.873-1.34l-.787-.938z"/></svg>
+        </button>
+        <button id="btn-prev" class="ctrl-icon-btn" title="Previous" aria-label="Previous">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M3.3 1a.7.7 0 0 1 .7.7v5.15l9.95-5.744a.7.7 0 0 1 1.05.606v12.575a.7.7 0 0 1-1.05.607L4 9.149V14.3a.7.7 0 0 1-.7.7H1.7a.7.7 0 0 1-.7-.7V1.7a.7.7 0 0 1 .7-.7h1.6z"/></svg>
+        </button>
+        <button id="btn-playpause" class="play-circle-btn" title="Play / Pause" aria-label="Play / Pause">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 1.713a.7.7 0 0 1 1.05-.607l10.89 6.288a.7.7 0 0 1 0 1.212L4.05 14.894A.7.7 0 0 1 3 14.288V1.713z"/></svg>
+        </button>
+        <button id="btn-next" class="ctrl-icon-btn" title="Next" aria-label="Next">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M12.7 1a.7.7 0 0 0-.7.7v5.15L2.05 1.107A.7.7 0 0 0 1 1.712v12.575a.7.7 0 0 0 1.05.607L12 9.149V14.3a.7.7 0 0 0 .7.7h1.6a.7.7 0 0 0 .7-.7V1.7a.7.7 0 0 0-.7-.7h-1.6z"/></svg>
+        </button>
+        <button id="btn-repeat" class="ctrl-icon-btn" title="Repeat" aria-label="Repeat">
+          <svg viewBox="0 0 16 16"><path fill="currentColor" d="M0 4.75A3.75 3.75 0 0 1 3.75 1h8.5A3.75 3.75 0 0 1 16 4.75v5a3.75 3.75 0 0 1-3.75 3.75H9.81l1.018 1.018a.75.75 0 1 1-1.06 1.06L6.939 12.75l2.829-2.828a.75.75 0 1 1 1.06 1.06L9.811 12h2.439a2.25 2.25 0 0 0 2.25-2.25v-5a2.25 2.25 0 0 0-2.25-2.25h-8.5A2.25 2.25 0 0 0 1.5 4.75v5A2.25 2.25 0 0 0 3.75 12H5v1.5H3.75A3.75 3.75 0 0 1 0 9.75v-5z"/></svg>
+        </button>
       </div>
       <div class="seek-row">
         <span id="time-elapsed" class="time-label">0:00</span>
-        <input id="seek-slider" type="range" min="0" max="1000" value="0" />
+        <div class="scrub-track" id="seek-bar" role="slider" tabindex="0" aria-label="Playback position">
+          <div class="scrub-rail">
+            <div class="scrub-fill" id="seek-fill"></div>
+          </div>
+          <div class="scrub-thumb" id="seek-thumb"></div>
+        </div>
         <span id="time-total" class="time-label">0:00</span>
       </div>
     </div>
 
     <div class="player-right">
-      <button id="btn-lyrics" class="ctrl-btn" title="Lyrics"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m7-4v5a2 2 0 1 1-1.5-1.94V11l4-1v2"/></svg></button>
-      <button id="btn-queue" class="ctrl-btn" title="Queue"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-      <span class="vol-icon"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 9.5v5h4l5 4.2V5.3L8 9.5H4Zm11.5 2.5a3.5 3.5 0 0 0-1.9-3.1v6.2a3.5 3.5 0 0 0 1.9-3.1Zm-1.9-6.9v2.1a5.5 5.5 0 0 1 0 9.6v2.1a7.6 7.6 0 0 0 0-13.8Z"/></svg></span>
-      <input id="volume-slider" type="range" min="0" max="100" value="80" />
+      <button id="btn-np-panel" class="ctrl-icon-btn classic-only-flex" title="Now Playing View" aria-label="Now Playing View">
+        <svg viewBox="0 0 16 16"><path fill="currentColor" d="M11.196 8 6 5v6l5.196-3z"/><path fill="currentColor" d="M15.002 1.75A1.75 1.75 0 0 0 13.252 0h-10.5a1.75 1.75 0 0 0-1.75 1.75v12.5c0 .966.783 1.75 1.75 1.75h10.5a1.75 1.75 0 0 0 1.75-1.75V1.75zm-1.75-.25a.25.25 0 0 1 .25.25v12.5a.25.25 0 0 1-.25.25h-10.5a.25.25 0 0 1-.25-.25V1.75a.25.25 0 0 1 .25-.25h10.5z"/></svg>
+      </button>
+      <button id="btn-lyrics" class="ctrl-icon-btn" title="Lyrics" aria-label="Lyrics">
+        <svg viewBox="0 0 16 16"><path fill="currentColor" d="M13.426 2.574a2.831 2.831 0 0 0-4.797 1.55l3.247 3.247a2.831 2.831 0 0 0 1.55-4.797zM10.5 8.118l-2.619-2.62A63303.13 63303.13 0 0 0 4.74 9.075L2.065 12.12a1.287 1.287 0 0 0 1.816 1.816l3.06-2.688 3.56-3.129zM7.12 4.094a4.331 4.331 0 1 1 4.786 4.786l-3.974 3.493-3.06 2.689a2.787 2.787 0 0 1-3.933-3.933l2.676-3.045 3.505-3.99z"/></svg>
+      </button>
+      <button id="btn-queue" class="ctrl-icon-btn" title="Queue" aria-label="Queue">
+        <svg viewBox="0 0 16 16"><path fill="currentColor" d="M15 15H1v-1.5h14V15zm0-4.5H1V9h14v1.5zm-14-7A2.5 2.5 0 0 1 3.5 1h9a2.5 2.5 0 0 1 0 5h-9A2.5 2.5 0 0 1 1 3.5zm2.5-1a1 1 0 0 0 0 2h9a1 1 0 1 0 0-2h-9z"/></svg>
+      </button>
+      <button id="btn-mute" class="ctrl-icon-btn vol-btn" title="Mute" aria-label="Mute">
+        <svg viewBox="0 0 16 16"><path fill="currentColor" d="M9.741.85a.75.75 0 0 1 .375.65v13a.75.75 0 0 1-1.125.65l-6.925-4a3.642 3.642 0 0 1-1.33-4.967 3.639 3.639 0 0 1 1.33-1.332l6.925-4a.75.75 0 0 1 .75 0zm-6.924 5.3a2.139 2.139 0 0 0 0 3.7l5.8 3.35V2.8l-5.8 3.35zm8.683 4.29V5.56a2.75 2.75 0 0 1 0 4.88z"/><path fill="currentColor" d="M11.5 13.614a5.752 5.752 0 0 0 0-11.228v1.55a4.252 4.252 0 0 1 0 8.127v1.55z"/></svg>
+      </button>
+      <div class="scrub-track vol-track" id="vol-bar" role="slider" tabindex="0" aria-label="Volume">
+        <div class="scrub-rail">
+          <div class="scrub-fill" id="vol-fill" style="width:80%"></div>
+        </div>
+        <div class="scrub-thumb" id="vol-thumb" style="left:80%"></div>
+      </div>
+      <button id="btn-fullscreen" class="ctrl-icon-btn" title="Full Screen Player" aria-label="Full Screen">
+        <svg viewBox="0 0 16 16"><path fill="currentColor" d="M6.53 9.47a.75.75 0 0 1 0 1.06l-2.72 2.72h1.018a.75.75 0 0 1 0 1.5H1.25v-3.579a.75.75 0 0 1 1.5 0v1.018l2.72-2.72a.75.75 0 0 1 1.06 0zm2.94-2.94a.75.75 0 0 1 0-1.06l2.72-2.72h-1.018a.75.75 0 1 1 0-1.5h3.578v3.579a.75.75 0 0 1-1.5 0V3.81l-2.72 2.72a.75.75 0 0 1-1.06 0z"/></svg>
+      </button>
     </div>
   </footer>
+
+  <!-- Authentic iPad Apple Music Full-Screen Split Now Playing Overlay (Mesh Gradient + Blurred Synced Lyrics!) -->
+  <div id="fs-player" class="fs-player hidden" aria-hidden="true">
+    <div class="fs-mesh-backdrop" id="fs-mesh">
+      <div class="fs-art-blur" id="fs-bg-art"></div>
+      <div class="fs-blob fs-b1"></div>
+      <div class="fs-blob fs-b2"></div>
+      <div class="fs-blob fs-b3"></div>
+      <div class="fs-blob fs-b4"></div>
+      <div class="fs-vignette"></div>
+    </div>
+
+    <div class="fs-topbar">
+      <div class="fs-context-label" id="fs-context-label">NOW PLAYING</div>
+      <button id="btn-fs-close" class="fs-close-btn" title="Close (Esc)" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+
+    <div class="fs-stage split-open" id="fs-stage">
+      <!-- Left Column: Floating 3D Parallax Cover + Controls -->
+      <div class="fs-left">
+        <div class="fs-art-wrap" id="fs-art-wrap">
+          <img id="fs-cover" class="fs-cover" alt="" />
+          <div class="fs-art-sheen" aria-hidden="true"></div>
+          <div class="fs-rgb-wave" id="fs-rgb-wave" aria-hidden="true"></div>
+        </div>
+
+        <div class="fs-meta-row">
+          <div class="fs-meta-text">
+            <div id="fs-title" class="fs-title">Not playing</div>
+            <div id="fs-artist" class="fs-artist"></div>
+          </div>
+          <button id="fs-like" class="fs-glass-circle" title="Favorite" aria-label="Favorite">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="m12 17.27 6.18 3.73-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+          </button>
+        </div>
+
+        <div class="fs-scrub-wrap">
+          <div class="fs-scrub-track" id="fs-seek-bar">
+            <div class="fs-scrub-fill" id="fs-seek-fill"></div>
+          </div>
+          <div class="fs-time-row">
+            <span id="fs-time-cur">0:00</span>
+            <span id="fs-time-rem">-0:00</span>
+          </div>
+        </div>
+
+        <div class="fs-transport">
+          <button id="fs-prev" class="fs-glyph-btn" aria-label="Previous">
+            <svg viewBox="0 0 24 24" width="34" height="34"><path fill="currentColor" d="M6 6h2.2v12H6V6Zm3.5 6 8.8 6V6l-8.8 6Z"/></svg>
+          </button>
+          <button id="fs-playpause" class="fs-glyph-btn fs-play-main" aria-label="Play / Pause">
+            <svg viewBox="0 0 24 24" width="48" height="48"><path fill="currentColor" d="M8 5.14v13.72L19 12 8 5.14Z"/></svg>
+          </button>
+          <button id="fs-next" class="fs-glyph-btn" aria-label="Next">
+            <svg viewBox="0 0 24 24" width="34" height="34"><path fill="currentColor" d="M15.8 6H18v12h-2.2V6ZM5.7 18l8.8-6-8.8-6v12Z"/></svg>
+          </button>
+        </div>
+
+        <div class="fs-vol-row">
+          <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M5 9v6h4l5 5V4L9 9H5Z"/></svg>
+          <div class="fs-scrub-track fs-vol-track" id="fs-vol-bar">
+            <div class="fs-scrub-fill" id="fs-vol-fill" style="width:80%"></div>
+          </div>
+          <svg viewBox="0 0 24 24" width="17" height="17"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3Zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02ZM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77Z"/></svg>
+        </div>
+
+        <div class="fs-bottom-actions">
+          <button id="fs-btn-lyrics" class="fs-mode-btn active" title="Synced Lyrics">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 5h16v2H4V5Zm0 5h12v2H4v-2Zm0 5h9v2H4v-2Zm13.5-2.5v5.1a2.2 2.2 0 1 1-1.5-2.08V10.5l5-1.2v2.2l-3.5.85v.15Z"/></svg>
+          </button>
+          <button id="fs-btn-queue" class="fs-mode-btn" title="Playing Next">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h12v2H3v-2Z"/></svg>
+          </button>
+          <button id="fs-btn-shuffle" class="fs-mode-btn" title="Shuffle">
+            <svg viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor" d="M13.151.922a.75.75 0 1 0-1.06 1.06L13.109 3H11.16a3.75 3.75 0 0 0-2.873 1.34l-6.173 7.356A2.25 2.25 0 0 1 .39 12.5H0V14h.391a3.75 3.75 0 0 0 2.873-1.34l6.173-7.356a2.25 2.25 0 0 1 1.724-.804h1.947l-1.017 1.018a.75.75 0 0 0 1.06 1.06L15.98 3.75 13.15.922zM.391 3.5H0V2h.391c1.109 0 2.16.49 2.873 1.34L4.89 5.277l-.979 1.167-1.796-2.14A2.25 2.25 0 0 0 .39 3.5z"/><path fill="currentColor" d="m7.5 10.723.98-1.167.957 1.14a2.25 2.25 0 0 0 1.724.804h1.947l-1.017-1.018a.75.75 0 1 1 1.06-1.06l2.829 2.828-2.829 2.828a.75.75 0 1 1-1.06-1.06L13.109 13H11.16a3.75 3.75 0 0 1-2.873-1.34l-.787-.938z"/></svg>
+          </button>
+          <button id="fs-btn-repeat" class="fs-mode-btn" title="Repeat">
+            <svg viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor" d="M0 4.75A3.75 3.75 0 0 1 3.75 1h8.5A3.75 3.75 0 0 1 16 4.75v5a3.75 3.75 0 0 1-3.75 3.75H9.81l1.018 1.018a.75.75 0 1 1-1.06 1.06L6.939 12.75l2.829-2.828a.75.75 0 1 1 1.06 1.06L9.811 12h2.439a2.25 2.25 0 0 0 2.25-2.25v-5a2.25 2.25 0 0 0-2.25-2.25h-8.5A2.25 2.25 0 0 0 1.5 4.75v5A2.25 2.25 0 0 0 3.75 12H5v1.5H3.75A3.75 3.75 0 0 1 0 9.75v-5z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Column: Apple Music iPad Blurred Synced Lyrics OR Playing Next Queue -->
+      <div class="fs-right" id="fs-right">
+        <div class="fs-lyrics-scroll" id="fs-lyrics-scroll"></div>
+        <div class="fs-queue-scroll hidden" id="fs-queue-scroll"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clean Native Settings Popover (keeps sidebar 100% uncluttered!) -->
+  <div id="settings-popover" class="settings-popover hidden">
+    <div class="pop-header">
+      <span class="pop-title" data-i18n="settings">Settings</span>
+      <span id="version-badge" class="pop-ver">desktop</span>
+    </div>
+    <div class="pop-group">
+      <div class="pop-row">
+        <span data-i18n="setting_look">Desktop Look</span>
+        <select id="select-look" class="pop-select">
+          <option value="classic">Spotify PC (Classic)</option>
+          <option value="immersive">iPad Immersive</option>
+        </select>
+      </div>
+      <div class="pop-row">
+        <span data-i18n="setting_lang">Language</span>
+        <select id="select-lang" class="pop-select">
+          <option value="id">Indonesia</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <label class="pop-row clickable">
+        <span data-i18n="setting_logos">Official Artist &amp; Album Logos</span>
+        <input id="toggle-logos" type="checkbox" class="ios-switch" checked />
+      </label>
+      <label class="pop-row clickable">
+        <span>Discord Rich Presence</span>
+        <input id="toggle-rpc" type="checkbox" class="ios-switch" checked />
+      </label>
+    </div>
+    <div class="pop-divider"></div>
+    <div class="pop-footer">
+      <div id="engine-status" class="pop-engine-status">Starting engine…</div>
+      <div class="pop-actions">
+        <button id="btn-pop-reconnect" class="action-pill" data-i18n="btn_signin">Sign in Spotify</button>
+        <button id="btn-pop-logout" class="action-pill danger hidden" data-i18n="btn_logout">Sign out</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Band WAV Import Modal -->
   <div id="modal-band-import" class="modal-backdrop hidden">
@@ -167,7 +398,7 @@
         <label>WAV File</label>
         <div class="inline-row">
           <input id="imp-wav-path" type="text" readonly placeholder="Choose a 16-bit WAV file..." />
-          <button id="btn-pick-wav" class="pill-btn">Browse…</button>
+          <button id="btn-pick-wav" class="action-pill">Browse…</button>
         </div>
       </div>
       <div class="form-row">
@@ -196,8 +427,8 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button id="btn-imp-cancel" class="pill-btn">Cancel</button>
-        <button id="btn-imp-submit" class="pill-btn accent">Separate &amp; Add to BandSync</button>
+        <button id="btn-imp-cancel" class="action-pill">Cancel</button>
+        <button id="btn-imp-submit" class="action-pill primary">Separate &amp; Add to BandSync</button>
       </div>
     </div>
   </div>
