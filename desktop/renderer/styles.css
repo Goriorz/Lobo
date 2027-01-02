@@ -36,22 +36,26 @@
   --bg-scale: 1;
   --bg-rx: 0deg;
   --bg-ry: 0deg;
+  --bg-rz: 0deg;
   --dbg-tx: 0px;
   --dbg-ty: 0px;
   --dbg-scale: 1.24;
   --mid-rx: 0deg;
   --mid-ry: 0deg;
+  --mid-rz: 0deg;
   --fg-tx: 0px;
   --fg-ty: 0px;
   --fg-scale: 1;
   --fg-rx: 0deg;
   --fg-ry: 0deg;
+  --fg-rz: 0deg;
   --fg-shx: 0px;
   --fg-shy: 24px;
   --wid-tx: 0px;
   --wid-ty: 0px;
   --wid-rx: 0deg;
   --wid-ry: 0deg;
+  --wid-rz: 0deg;
   --wid-shx: 0px;
   --wid-shy: 14px;
   --sheen-x: 0px;
@@ -116,7 +120,7 @@ html[data-look="immersive"] .classic-only-grid { display: none !important; }
 html[data-look="immersive"] .ambient-bg { opacity: 1; }
 /* Off-Axis Background Layer (Z = -100px): slowest movement + 1.18x overscan prevents edge clipping */
 html.spatial-3d-on .ambient-bg {
-  transform: perspective(var(--sp-persp)) translate3d(var(--bg-tx), var(--bg-ty), 0) rotateY(var(--bg-ry)) rotateX(var(--bg-rx)) scale(var(--bg-scale));
+  transform: perspective(var(--sp-persp)) translate3d(var(--bg-tx), var(--bg-ty), 0) rotateY(var(--bg-ry)) rotateX(var(--bg-rx)) rotateZ(var(--bg-rz)) scale(var(--bg-scale));
 }
 .ambient-blob {
   position: absolute;
@@ -1031,7 +1035,7 @@ html[data-look="immersive"] .hero-cover {
 }
 /* Off-Axis Foreground Card (Z = +52px) + opposite-direction dynamic drop shadow */
 html.spatial-3d-on .hero-cover {
-  transform: perspective(var(--sp-persp)) translate3d(calc(var(--fg-tx) * 0.65), calc(var(--fg-ty) * 0.65), 0) rotateY(calc(var(--fg-ry) * 0.72)) rotateX(calc(var(--fg-rx) * 0.72)) scale(var(--fg-scale));
+  transform: perspective(var(--sp-persp)) translate3d(calc(var(--fg-tx) * 0.65), calc(var(--fg-ty) * 0.65), 0) rotateY(calc(var(--fg-ry) * 0.72)) rotateX(calc(var(--fg-rx) * 0.72)) rotateZ(calc(var(--fg-rz) * 0.72)) scale(var(--fg-scale));
   box-shadow: var(--fg-shx) var(--fg-shy) 48px rgba(0, 0, 0, 0.62), 0 8px 22px rgba(0, 0, 0, 0.36);
 }
 .hero-cover.liked-grad {
@@ -1347,7 +1351,7 @@ html[data-look="immersive"] .player-bar {
   will-change: transform, box-shadow;
 }
 html[data-look="immersive"].spatial-3d-on .player-bar {
-  transform: translateX(-50%) perspective(var(--sp-persp)) translate3d(var(--wid-tx), var(--wid-ty), 0) rotateY(var(--wid-ry)) rotateX(var(--wid-rx));
+  transform: translateX(-50%) perspective(var(--sp-persp)) translate3d(var(--wid-tx), var(--wid-ty), 0) rotateY(var(--wid-ry)) rotateX(var(--wid-rx)) rotateZ(var(--wid-rz));
   box-shadow: var(--wid-shx) var(--wid-shy) 54px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
@@ -1612,7 +1616,7 @@ html:not(.spatial-3d-on) .fs-recenter-btn { display: none; }
 /* Off-Axis Foreground Card (Z = +52px): driven at 60–240Hz by One-Euro + Critically Damped Spring (no CSS lag!) */
 html.spatial-3d-on .fs-art-wrap {
   transition: none;
-  transform: perspective(var(--sp-persp)) translate3d(var(--fg-tx), var(--fg-ty), 0) rotateY(var(--fg-ry)) rotateX(var(--fg-rx)) scale(var(--fg-scale));
+  transform: perspective(var(--sp-persp)) translate3d(var(--fg-tx), var(--fg-ty), 0) rotateY(var(--fg-ry)) rotateX(var(--fg-rx)) rotateZ(var(--fg-rz)) scale(var(--fg-scale));
   box-shadow: var(--fg-shx) var(--fg-shy) 72px rgba(0, 0, 0, 0.66), 0 12px 30px rgba(0, 0, 0, 0.42);
 }
 /* Apple Music signature pause step-back */

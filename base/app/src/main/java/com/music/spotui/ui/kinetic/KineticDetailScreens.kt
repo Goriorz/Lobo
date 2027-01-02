@@ -547,19 +547,23 @@ fun KineticContextScreen(navController: NavController, type: String, id: String)
                                         if (KineticPref.parallax3d && pose.active) {
                                             val strength = (pose.depthStrength * 0.90f).coerceIn(0.35f, 2.4f)
                                             val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
-                                                pose.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                                                pose.eyeDistanceNorm.coerceIn(0.52f, 1.54f)
                                             val zVal = SpatialZLayer.FOREGROUND_CARD.zDp.value * strength.coerceIn(0.65f, 1.75f)
                                             val denom = (eyeZ - zVal).coerceAtLeast(135f)
                                             val projRatio = -zVal / denom
-                                            val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                                            val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f))
+                                            val effYaw = pose.headX + pose.headYaw * ParallaxTuning.YAW_TILT_BLEND
+                                            val effPitch = pose.headY + pose.headPitch * ParallaxTuning.PITCH_TILT_BLEND
                                             translationX = (projRatio * pose.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx()
                                             translationY = (projRatio * pose.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f).dp.toPx()
-                                            rotationY = -8f - pose.headX * 12.5f * closeness
-                                            rotationX = 4f + pose.headY * 10.5f * closeness
-                                            val s = (1f + (zVal / denom) * pose.z * 0.50f).coerceIn(0.92f, 1.14f)
+                                            rotationY = -8f - effYaw * 12.5f * closeness
+                                            rotationX = 4f + effPitch * 10.5f * closeness
+                                            rotationZ = (-pose.headRollDeg * ParallaxTuning.ROLL_HORIZON_WEIGHT * 0.85f).coerceIn(-8f, 8f)
+                                            val s = (1f + (0.14f + (zVal / denom) * 0.85f) * pose.z * ParallaxTuning.Z_DISTANCE_ZOOM_GAIN)
+                                                .coerceIn(0.88f, 1.20f)
                                             scaleX = s
                                             scaleY = s
-                                            cameraDistance = (10.5f * pose.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
+                                            cameraDistance = (10.5f * pose.eyeDistanceNorm.coerceIn(0.64f, 1.42f)) * this.density
                                         }
                                         shadowElevation = 20.dp.toPx()
                                     },
@@ -716,8 +720,9 @@ fun KineticSettingsScreen(navController: NavController) {
                     expanded = expanded == "homemode",
                     onToggle = { expanded = if (expanded == "homemode") null else "homemode" },
                     options = listOf(
-                        KineticOption(KineticHomeMode.CORRIDOR, "Corridor", "Vertical scroll dives inside a 3D wireframe gallery"),
-                        KineticOption(KineticHomeMode.DISC, "Disc", "Horizontal 3D polycarbonate CD jewel case archive"),
+                        KineticOption(KineticHomeMode.FLOW, "Flow", "Fluid vertical feed + horizontal 3D shelves over corridor"),
+                        KineticOption(KineticHomeMode.CORRIDOR, "Corridor", "Pure 1-point perspective 3D wireframe tunnel"),
+                        KineticOption(KineticHomeMode.DISC, "Disc", "Full-screen horizontal 3D polycarbonate CD archive"),
                     ),
                     selectedValue = homeMode,
                     onSelect = { expanded = null; KineticPref.setHomeMode(context, it) },
@@ -826,10 +831,15 @@ fun KineticSettingsScreen(navController: NavController) {
                 KineticSettingRow(
                     icon = Icons.Rounded.CropFree,
                     title = "Viewfinder Landing Page",
-                    subtitle = "Show pure-black Most Played mosaic & START on launch",
+                    subtitle = "Show pure-black Most Played mosaic & START once on cold launch",
                     modifier = Modifier.padding(horizontal = 20.dp),
                 ) {
-                    KineticToggle(checked = KineticPref.landingOnLaunch, onCheckedChange = { KineticPref.setLandingOnLaunch(context, it) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        KineticPill(text = "Preview", selected = false) {
+                            KineticLandingController.replay()
+                        }
+                        KineticToggle(checked = KineticPref.landingOnLaunch, onCheckedChange = { KineticPref.setLandingOnLaunch(context, it) })
+                    }
                 }
             }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -41,8 +42,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +74,7 @@ import com.bumptech.glide.integration.compose.GlideImage
 import com.bumptech.glide.integration.compose.placeholder
 import com.music.spotui.di.Haptics
 import com.music.spotui.ui.look.LocalSpatialParallax
+import com.music.spotui.ui.look.ParallaxTuning
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -105,7 +110,20 @@ fun KineticCorridorBackground(
     val lineColor = Kinetic.GridLine
     val isLight = Kinetic.isLight
 
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(
+        modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                if (parallaxOn && pose.active) {
+                    // Counter-horizon roll + slight overscan so edges stay 100% covered during head roll
+                    val roll = (-pose.headRollDeg * 0.22f).coerceIn(-5.5f, 5.5f)
+                    rotationZ = roll
+                    val overscan = 1.06f + (abs(roll) * 0.012f)
+                    scaleX = overscan
+                    scaleY = overscan
+                }
+            },
+    ) {
         val w = size.width
         val h = size.height
         if (w <= 2f || h <= 2f) return@Canvas
@@ -120,15 +138,19 @@ fun KineticCorridorBackground(
 
         if (!showWireframe) return@Canvas
 
-        // Eye-tracked vanishing chamber offset (inverted from viewer head for true hollow-box optics)
+        // 6-DOF Eye-tracked vanishing chamber offset + real head-distance (IPD) window expansion!
         val px = if (parallaxOn) pose.x else 0f
         val py = if (parallaxOn) pose.y else 0f
         val pz = if (parallaxOn) pose.z else 0f
+        val closeness = if (parallaxOn) (1f / pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f)) else 1f
+        val effYaw = if (parallaxOn) (pose.headX + pose.headYaw * ParallaxTuning.YAW_TILT_BLEND) else 0f
+        val effPitch = if (parallaxOn) (pose.headY + pose.headPitch * ParallaxTuning.PITCH_TILT_BLEND) else 0f
 
-        val vpX = w * 0.5f - px * 104.dp.toPx()
-        val vpY = h * 0.44f - py * 88.dp.toPx()
+        val vpX = w * 0.5f + effYaw * 108.dp.toPx() * closeness
+        val vpY = h * 0.44f + effPitch * 92.dp.toPx() * closeness
 
-        val zExpand = 1f + pz * 0.16f
+        // Leaning closer visibly widens the 3D tunnel opening (true window-box FOV expansion!)
+        val zExpand = (1f + pz * 0.36f).coerceIn(0.76f, 1.38f)
         val innerW = w * 0.24f * zExpand
         val innerH = h * 0.18f * zExpand
         val innerL = vpX - innerW * 0.5f
@@ -227,7 +249,12 @@ fun <T> Kinetic3dCorridorGallery(
     val pose = LocalSpatialParallax.current
     val parallaxOn = KineticPref.parallax3d
     val maxIdx = (items.size - 1).coerceAtLeast(0).toFloat()
-    val cameraZ = remember { Animatable(0f) }
+    var savedCamZ by rememberSaveable { mutableFloatStateOf(0f) }
+    val cameraZ = remember { Animatable(savedCamZ.coerceIn(0f, maxIdx)) }
+
+    androidx.compose.runtime.LaunchedEffect(cameraZ.value) {
+        savedCamZ = cameraZ.value
+    }
 
     androidx.compose.runtime.LaunchedEffect(externalJumpIndex, items.size) {
         if (externalJumpIndex != null && items.isNotEmpty()) {
@@ -243,21 +270,27 @@ fun <T> Kinetic3dCorridorGallery(
             .pointerInput(items.size) {
                 if (items.isEmpty()) return@pointerInput
                 val tracker = VelocityTracker()
-                detectVerticalDragGestures(
+                detectDragGestures(
                     onDragStart = { tracker.resetTracking() },
-                    onVerticalDrag = { change, dragAmount ->
+                    onDrag = { change, dragAmount ->
                         change.consume()
                         tracker.addPosition(change.uptimeMillis, change.position)
                         scope.launch {
-                            // Natural scroll direction: swipe UP (negative dragAmount) = dive deeper IN (+cameraZ)
-                            val next = (cameraZ.value - dragAmount / 230f).coerceIn(0f, maxIdx)
+                            // Supports BOTH vertical dive (swipe up = dive deeper IN) AND horizontal swipe left/right!
+                            val delta = if (abs(dragAmount.x) > abs(dragAmount.y) * 1.15f) {
+                                -dragAmount.x / 210f
+                            } else {
+                                -dragAmount.y / 230f
+                            }
+                            val next = (cameraZ.value + delta).coerceIn(0f, maxIdx)
                             cameraZ.snapTo(next)
                         }
                     },
                     onDragEnd = {
-                        val vy = tracker.calculateVelocity().y
+                        val v = tracker.calculateVelocity()
                         scope.launch {
-                            val projected = (cameraZ.value - vy / 1650f).roundToInt().coerceIn(0, items.lastIndex).toFloat()
+                            val dominant = if (abs(v.x) > abs(v.y) * 1.15f) -v.x / 1450f else -v.y / 1650f
+                            val projected = (cameraZ.value + dominant).roundToInt().coerceIn(0, items.lastIndex).toFloat()
                             cameraZ.animateTo(projected, Kinetic.morphSpring())
                         }
                     },
@@ -345,7 +378,7 @@ fun <T> Kinetic3dCorridorGallery(
                     // Project toward vanishing point as item goes deeper into the corridor
                     val projX = vpX * (1f - persp) + baseX * persp + px * 26f * persp
                     val projY = vpY * (1f - persp) + baseY * persp + py * 20f * persp
-                    val scale = (persp * (0.94f + 0.12f * focus) * (1f + pz * 0.07f)).coerceIn(0.16f, 1.85f)
+                    val scale = (persp * (0.94f + 0.12f * focus) * (1f + pz * 0.18f)).coerceIn(0.16f, 1.95f)
 
                     // Atmospheric depth fade: deep items emerge softly from pitch black, passing items dissolve overhead
                     val depthAlpha = when {
@@ -364,12 +397,16 @@ fun <T> Kinetic3dCorridorGallery(
                             .size(cardSize)
                             .offset { IntOffset(projX.roundToInt(), projY.roundToInt()) }
                             .graphicsLayer {
+                                val closeness = if (parallaxOn) (1f / pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f)) else 1f
+                                val effYaw = if (parallaxOn) (pose.headX + pose.headYaw * ParallaxTuning.YAW_TILT_BLEND) else 0f
+                                val effPitch = if (parallaxOn) (pose.headY + pose.headPitch * ParallaxTuning.PITCH_TILT_BLEND) else 0f
                                 scaleX = scale
                                 scaleY = scale
-                                rotationY = wallRotY + px * 11f
-                                rotationX = wallRotX - py * 9f
+                                rotationY = wallRotY - effYaw * 12f * closeness
+                                rotationX = wallRotX + effPitch * 9.5f * closeness
+                                rotationZ = if (parallaxOn) (-pose.headRollDeg * 0.28f * focus).coerceIn(-7f, 7f) else 0f
                                 alpha = depthAlpha
-                                cameraDistance = 10.5f * this.density
+                                cameraDistance = (10.5f * pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f)) * this.density
                                 shadowElevation = (24f * focus).dp.toPx()
                                 shape = cardShape
                                 clip = true
@@ -728,7 +765,12 @@ fun <T> DiscArchiveStage(
     val pose = LocalSpatialParallax.current
     val parallaxOn = KineticPref.parallax3d
     val maxIdx = (items.size - 1).coerceAtLeast(0).toFloat()
-    val pos = remember { Animatable(0f) }
+    var savedPos by rememberSaveable { mutableFloatStateOf(0f) }
+    val pos = remember { Animatable(savedPos.coerceIn(0f, maxIdx)) }
+
+    androidx.compose.runtime.LaunchedEffect(pos.value) {
+        savedPos = pos.value
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -820,13 +862,15 @@ fun <T> DiscArchiveStage(
                         .size(width = 236.dp, height = 214.dp)
                         .offset { IntOffset(dx.roundToInt(), dy.roundToInt()) }
                         .graphicsLayer {
-                            rotationY = rotY
-                            rotationX = rotX
-                            rotationZ = rotZ
-                            scaleX = sc
-                            scaleY = sc
+                            val closeness = if (parallaxOn) (1f / pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f)) else 1f
+                            val zZoom = if (parallaxOn) (1f + pose.z * 0.16f * focus).coerceIn(0.90f, 1.18f) else 1f
+                            rotationY = rotY - (if (parallaxOn) pose.headYaw * 6f * closeness else 0f)
+                            rotationX = rotX + (if (parallaxOn) pose.headPitch * 5f * closeness else 0f)
+                            rotationZ = rotZ + if (parallaxOn) (-pose.headRollDeg * 0.28f * focus).coerceIn(-7f, 7f) else 0f
+                            scaleX = sc * zZoom
+                            scaleY = sc * zZoom
                             alpha = cardAlpha
-                            cameraDistance = 10f * this.density
+                            cameraDistance = (10f * pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f)) * this.density
                             shadowElevation = (16f * focus).dp.toPx()
                         }
                         .clickable {
@@ -967,36 +1011,44 @@ fun <T> Kinetic3dCarousel(
         modifier = modifier.fillMaxWidth(),
     ) {
         itemsIndexed(items, key = key) { idx, item ->
-            val info = rowState.layoutInfo
-            val itemInfo = info.visibleItemsInfo.firstOrNull { it.index == idx }
-            val vpW = info.viewportSize.width.toFloat().coerceAtLeast(1f)
-            val normX = if (itemInfo != null) {
-                val center = itemInfo.offset + itemInfo.size * 0.5f
-                ((center - vpW * 0.5f) / (vpW * 0.55f)).coerceIn(-1.25f, 1.25f)
-            } else 0f
-            val centerFocus = (1f - abs(normX).coerceIn(0f, 1f))
-
+            // ZERO-RECOMPOSITION 120FPS 3D CAROUSEL: layoutInfo & spatial pose are read strictly inside
+            // graphicsLayer { ... } so horizontal scrolling triggers 0 item recompositions!
             Box(
                 modifier = Modifier
                     .padding(vertical = if (mode == KineticCarouselMode.WAVE) 10.dp else 4.dp)
                     .graphicsLayer {
-                        val isWave = mode == KineticCarouselMode.WAVE
-                        val yWave = if (isWave) sin(normX * (PI * 0.5)).toFloat() * 10.dp.toPx() else 0f
-                        val rotY = if (isWave) -normX * 26f else -normX * 14f
-                        val rotZ = if (isWave) -normX * 3.5f else 0f
-                        val sc = if (isWave) 0.90f + 0.11f * centerFocus else 0.94f + 0.06f * centerFocus
+                        val info = rowState.layoutInfo
+                        val itemInfo = info.visibleItemsInfo.firstOrNull { it.index == idx }
+                        val vpW = info.viewportSize.width.toFloat().coerceAtLeast(1f)
+                        val normX = if (itemInfo != null) {
+                            val center = itemInfo.offset + itemInfo.size * 0.5f
+                            ((center - vpW * 0.5f) / (vpW * 0.56f)).coerceIn(-1.25f, 1.25f)
+                        } else 0f
+                        val centerFocus = (1f - abs(normX).coerceIn(0f, 1f))
 
-                        translationY = yWave + if (parallaxOn && pose.active) pose.y * 4.dp.toPx() else 0f
-                        translationX = if (parallaxOn && pose.active) pose.x * 6.dp.toPx() else 0f
-                        rotationY = rotY + if (parallaxOn && pose.active) pose.x * 8f else 0f
-                        rotationX = if (parallaxOn && pose.active) -pose.y * 7f else 0f
-                        rotationZ = rotZ
-                        scaleX = sc
-                        scaleY = sc
-                        cameraDistance = 11f * this.density
+                        val isWave = mode == KineticCarouselMode.WAVE
+                        val yWave = if (isWave) sin(normX * (PI * 0.5)).toFloat() * 9.dp.toPx() else 0f
+                        val rotY = if (isWave) -normX * 24f else -normX * 13f
+                        val rotZ = if (isWave) -normX * 3.2f else 0f
+                        val baseSc = if (isWave) 0.91f + 0.10f * centerFocus else 0.95f + 0.05f * centerFocus
+
+                        val active6 = parallaxOn && pose.active
+                        val closeness = if (active6) (1f / pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f)) else 1f
+                        val effYaw = if (active6) (pose.headX + pose.headYaw * ParallaxTuning.YAW_TILT_BLEND) else 0f
+                        val effPitch = if (active6) (pose.headY + pose.headPitch * ParallaxTuning.PITCH_TILT_BLEND) else 0f
+                        val zZoom = if (active6) (1f + pose.z * 0.11f * centerFocus).coerceIn(0.92f, 1.14f) else 1f
+
+                        translationY = yWave + if (active6) pose.y * 4.5.dp.toPx() * closeness else 0f
+                        translationX = if (active6) pose.x * 6.5.dp.toPx() * closeness else 0f
+                        rotationY = rotY - if (active6) effYaw * 9.5f * closeness else 0f
+                        rotationX = if (active6) effPitch * 7.5f * closeness else 0f
+                        rotationZ = rotZ + if (active6) (-pose.headRollDeg * 0.24f * centerFocus).coerceIn(-6f, 6f) else 0f
+                        scaleX = baseSc * zZoom
+                        scaleY = baseSc * zZoom
+                        cameraDistance = (11.5f * pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f)) * this.density
                     },
             ) {
-                itemContent(idx, item, centerFocus)
+                itemContent(idx, item, 1f)
             }
         }
     }
@@ -1056,12 +1108,16 @@ fun Modifier.kineticCorridorRow(
             ((center - vpH * 0.44f) / (vpH * 0.65f)).coerceIn(-1.15f, 1.15f)
         } else 0f
 
-        val sc = (1f - abs(normY) * 0.045f).coerceIn(0.92f, 1f)
+        val sc = (1f - abs(normY) * 0.042f).coerceIn(0.92f, 1f)
+        val active6 = parallaxOn && pose.active
+        val effYaw = if (active6) (pose.headX + pose.headYaw * ParallaxTuning.YAW_TILT_BLEND) else 0f
+        val effPitch = if (active6) (pose.headY + pose.headPitch * ParallaxTuning.PITCH_TILT_BLEND) else 0f
         scaleX = sc
         scaleY = sc
-        rotationX = -normY * 4f + if (parallaxOn && pose.active) -pose.y * 4f * tiltFactor else 0f
-        rotationY = if (parallaxOn && pose.active) pose.x * 5f * tiltFactor else 0f
-        cameraDistance = 12f * this.density
+        rotationX = -normY * 3.8f + if (active6) effPitch * 4.2f * tiltFactor else 0f
+        rotationY = if (active6) -effYaw * 5.2f * tiltFactor else 0f
+        rotationZ = if (active6) (-pose.headRollDeg * 0.12f * tiltFactor).coerceIn(-3.5f, 3.5f) else 0f
+        cameraDistance = (12f * pose.eyeDistanceNorm.coerceIn(0.68f, 1.40f)) * this.density
     }
 }
 

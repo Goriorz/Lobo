@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta.17
+- **6-DOF Head Angle (Roll / Yaw / Pitch) + Palpable Head Distance (IPD Z-Depth) Parallax (Android + Desktop):**
+  - Android Camera2 (`STATISTICS_FACE_DETECT_MODE_FULL`) & Desktop Webcam (`FaceDetector` + covariance fallback) now compute real **Head Roll** (ear-to-shoulder tilt from eye line -> counter-horizon `rotationZ`), **Head Yaw & Pitch** (turning/nodding orientation from eye + mouth landmarks vs face box -> natural 3D perspective tilt), AND boosted **IPD Head Distance Z-Depth** (`cameraDistance` FOV widening + up to `1.22×` foreground magnification + expanding 3D corridor tunnel when leaning closer to the screen!), all auto-calibrated to your resting posture and smoothed via One-Euro + 120Hz Critically Damped Spring.
+- **Rebuilt Kinetic 3D Home (`Flow` Default) — Silky 120FPS Vertical + Horizontal Left-Right 3D Scrolling:**
+  - Replaced the single-axis Home layout with the new unified **`Flow`** 3D Home over the live 6-DOF wireframe corridor: horizontal Facet filter pills (`All · Music · Podcasts`), 2-column Quick Rotation glass shortcuts, a Featured **3D DISC™ horizontal swipe carousel** (`Wave | Shelf` toggle + opposite-direction shadows), AND every Spotify Home shelf flowing vertically with native **120FPS zero-recomposition horizontal left↔right 3D scrolling** (keeping `Corridor` with dual-axis vertical + horizontal drag & `Disc` 1 tap away!).
+- **Fixed Home Navigation, Sub-Page Exit & `START` Landing Loop Bugs:**
+  - Fixed `KineticBottomDock` so tapping Home/any tab while on a sub-page cleanly exits back to the tab root WITHOUT firing `TabReselect` (no unwanted scroll reset or forced `vm.refresh()`), and tapping Home from any other tab always lands cleanly on Home root.
+  - Fixed `KineticLandingController` (`visible = false` by default, strict single cold-boot launch guard, `BackHandler` dismiss, and moved Landing preview cleanly into Settings instead of an accidental Home header button) + persisted `Corridor`/`Disc` scroll positions with `rememberSaveable` so Home never loops back to `START` or resets to item #0.
+
 ## 1.0.0-beta.16
 - **Android Fix — Eliminated Random Auto-Pause Right After Switching to Lossless Source:**
   - Fixed a 3-way race during the overlapping **Spotify-first → Lossless** crossfade (`playFromStandby` + `pauseSlowly`):

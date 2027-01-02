@@ -240,22 +240,44 @@ private fun KineticBottomDock(navController: NavHostController, currentRoute: St
                             indication = null,
                         ) {
                             Haptics.click()
+                            if (PlayerSheet.open.value) PlayerSheet.close()
                             if (tab.route == selectedTab.value) {
                                 if (currentRoute != tab.route) {
+                                    // Exiting a sub-page (Artist/Album/Playlist/Settings) back to this tab's root:
+                                    // NEVER emit TabReselect on the 1st tap so Home keeps its exact scroll spot!
                                     if (!navController.popBackStack(tab.route, inclusive = false)) {
                                         navController.navigate(tab.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) { saveState = false }
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                inclusive = false
+                                                saveState = false
+                                            }
                                             launchSingleTop = true
                                         }
                                     }
+                                } else {
+                                    // Already on the root tab (2nd tap): smooth scroll back to top
+                                    TabReselect.emit(tab.route)
                                 }
-                                TabReselect.emit(tab.route)
                             } else {
                                 selectedTab.value = tab.route
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = tab.route != Routes.Home.route
+                                if (tab.route == Routes.Home.route) {
+                                    // Always exit cleanly to Home root (never trapped on an old sub-page!)
+                                    if (!navController.popBackStack(Routes.Home.route, inclusive = false)) {
+                                        navController.navigate(Routes.Home.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                inclusive = false
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = false
+                                        }
+                                    }
+                                } else {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 }
                             }
                         },
@@ -672,27 +694,33 @@ private fun KineticPlayerContent(navController: NavHostController) {
                                             var tyPx = 0f
                                             var ryParallax = 0f
                                             var rxParallax = 0f
+                                            var rzParallax = 0f
                                             var zScale = 1f
                                             var camDist = 9.5f
                                             if (parallaxOn && pose.active) {
                                                 val strength = pose.depthStrength.coerceIn(0.4f, 2.4f)
                                                 val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
-                                                    pose.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                                                    pose.eyeDistanceNorm.coerceIn(0.52f, 1.54f)
                                                 val zVal = SpatialZLayer.FOREGROUND_CARD.zDp.value * strength.coerceIn(0.65f, 1.75f)
                                                 val denom = (eyeZ - zVal).coerceAtLeast(135f)
                                                 val projRatio = -zVal / denom
-                                                val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                                                val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f))
+                                                val effYaw = pose.headX + pose.headYaw * ParallaxTuning.YAW_TILT_BLEND
+                                                val effPitch = pose.headY + pose.headPitch * ParallaxTuning.PITCH_TILT_BLEND
                                                 txPx = (projRatio * pose.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx()
                                                 tyPx = (projRatio * pose.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f).dp.toPx()
-                                                ryParallax = -pose.headX * 14f * closeness
-                                                rxParallax = pose.headY * 11.5f * closeness
-                                                zScale = (1f + (zVal / denom) * pose.z * 0.52f).coerceIn(0.92f, 1.15f)
-                                                camDist = 9.5f * pose.eyeDistanceNorm.coerceIn(0.75f, 1.35f)
+                                                ryParallax = -effYaw * 14.5f * closeness
+                                                rxParallax = effPitch * 11.8f * closeness
+                                                rzParallax = (-pose.headRollDeg * ParallaxTuning.ROLL_HORIZON_WEIGHT).coerceIn(-8.5f, 8.5f)
+                                                zScale = (1f + (0.14f + (zVal / denom) * 0.90f) * pose.z * ParallaxTuning.Z_DISTANCE_ZOOM_GAIN)
+                                                    .coerceIn(0.88f, 1.22f)
+                                                camDist = 9.5f * pose.eyeDistanceNorm.coerceIn(0.64f, 1.42f)
                                             }
                                             translationX = txPx
                                             translationY = tyPx
                                             rotationY = caseRotY.value + ryParallax
                                             rotationX = caseRotX.value + rxParallax
+                                            rotationZ = rzParallax
                                             val sc = playScale * zScale
                                             scaleX = sc
                                             scaleY = sc

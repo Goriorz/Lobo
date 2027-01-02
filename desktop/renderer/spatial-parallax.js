@@ -42,13 +42,18 @@
 
     // Smooth tanh soft-clamp limits (prevents robotic hard stops & exposed screen edges)
     SOFT_CLAMP_XY: 1.15,
-    SOFT_CLAMP_Z: 0.58,
+    SOFT_CLAMP_Z: 0.62,
+    SOFT_CLAMP_ROLL_DEG: 22,
+    SOFT_CLAMP_ANGLE: 1.0,
+    YAW_TILT_BLEND: 0.50,
+    ROLL_HORIZON_WEIGHT: 0.34,
+    Z_DISTANCE_ZOOM_GAIN: 1.18,
 
     // Virtual off-axis pinhole camera geometry (in CSS px):
     // Decrease EYE_DISTANCE_NEUTRAL_PX (e.g. 340) => deeper "hollow monitor" portal effect.
     // Increase EYE_DISTANCE_NEUTRAL_PX (e.g. 580) => subtler telephoto depth.
-    EYE_DISTANCE_NEUTRAL_PX: 420,
-    MAX_HEAD_TRAVEL_PX: 148,
+    EYE_DISTANCE_NEUTRAL_PX: 400,
+    MAX_HEAD_TRAVEL_PX: 152,
     // Far-wall perspective compression so Background (-100px) always moves slower than Foreground (+52..+76px)
     BACKGROUND_PARALLAX_DAMPING: 0.42,
 
@@ -277,6 +282,8 @@
               let cx = box.x + box.width * 0.5;
               let cy = box.y + box.height * 0.5;
               let ipdNorm;
+              let rollDeg = 0;
+              let yawNorm = 0;
 
               if (eyes.length >= 2) {
                 const e1 = eyes[0].locations[0];
@@ -286,6 +293,14 @@
                 const ipdPx = Math.hypot(e2.x - e1.x, e2.y - e1.y);
                 const diag = Math.hypot(vw, vh) || 1;
                 ipdNorm = clamp((ipdPx / diag) * 2.6, 0.04, 0.95);
+                // Mirrored head roll angle in degrees from left/right eye line
+                const m1x = -e1.x, m2x = -e2.x;
+                const dx = m2x >= m1x ? (m2x - m1x) : (m1x - m2x);
+                const dy = m2x >= m1x ? (e2.y - e1.y) : (e1.y - e2.y);
+                if (dx > 2) rollDeg = clamp((Math.atan2(dy, dx) * 180) / Math.PI, -35, 35);
+                // Head yaw from eye midpoint asymmetry inside face box
+                const boxCx = box.x + box.width * 0.5;
+                yawNorm = clamp(-((cx - boxCx) / Math.max(10, box.width)) * 2.4, -1.2, 1.2);
                 this.engineMode = 'native-ipd';
               } else {
                 ipdNorm = clamp(Math.min(box.width, box.height) / Math.min(vw, vh), 0.06, 0.95);
@@ -295,7 +310,7 @@
               // Mirror X so moving your real head LEFT gives rawUx < 0!
               const rawUx = -((cx / vw - 0.5) * 2);
               const rawUy = (cy / vh - 0.5) * 2;
-              sample = { ux: rawUx, uy: rawUy, ipdNorm, mode: this.engineMode };
+              sample = { ux: rawUx, uy: rawUy, ipdNorm, rollDeg, yawNorm, mode: this.engineMode };
             } else {
               this.nativeMissStreak++;
             }
@@ -312,7 +327,7 @@
         }
 
         if (sample) {
-          this.onSample(sample.ux, sample.uy, sample.ipdNorm, sample.mode);
+          this.onSample(sample.ux, sample.uy, sample.ipdNorm, sample.rollDeg || 0, sample.yawNorm || 0, sample.mode);
         }
       } finally {
         this.detectBusy = false;
@@ -332,6 +347,8 @@
       let sumX = 0;
       let sumY = 0;
       let sumX2 = 0;
+      let sumY2 = 0;
+      let sumXY = 0;
       let count = 0;
 
       for (let y = 2; y < h - 2; y++) {
@@ -353,6 +370,8 @@
             sumX += x * centerBias;
             sumY += y * centerBias;
             sumX2 += x * x * centerBias;
+            sumY2 += y * y * centerBias;
+            sumXY += x * y * centerBias;
             count++;
           }
         }
@@ -363,14 +382,19 @@
 
       const meanX = sumX / sumW;
       const meanY = sumY / sumW;
-      const varianceX = Math.max(1, (sumX2 / sumW) - meanX * meanX);
-      const faceWidthNorm = clamp((Math.sqrt(varianceX) * 3.4) / w, 0.08, 0.85);
+      const varX = Math.max(1, (sumX2 / sumW) - meanX * meanX);
+      const varY = Math.max(1, (sumY2 / sumW) - meanY * meanY);
+      const covXY = (sumXY / sumW) - meanX * meanY;
+      const faceWidthNorm = clamp((Math.sqrt(varX) * 3.4) / w, 0.08, 0.85);
+      // Principal-axis orientation of the vertical oval head cluster gives approximate roll angle
+      const rollRad = 0.5 * Math.atan2(-2 * covXY, Math.max(0.5, varY - varX));
+      const rollDeg = clamp((rollRad * 180) / Math.PI, -28, 28);
 
       // Mirror X so moving your head LEFT gives ux < 0!
       const rawUx = -((meanX / w - 0.5) * 2);
       const rawUy = (meanY / h - 0.5) * 2;
       this.engineMode = 'skin-fallback';
-      return { ux: rawUx, uy: rawUy, ipdNorm: faceWidthNorm, mode: 'skin-fallback' };
+      return { ux: rawUx, uy: rawUy, ipdNorm: faceWidthNorm, rollDeg, yawNorm: 0, mode: 'skin-fallback' };
     }
   }
 
@@ -378,31 +402,39 @@
   const root = document.documentElement;
   const filterX = new OneEuroFilter1D();
   const filterY = new OneEuroFilter1D();
-  const filterDist = new OneEuroFilter1D(0.65, 0.25, 1.0);
+  const filterDist = new OneEuroFilter1D(0.72, 0.35, 1.0);
+  const filterRoll = new OneEuroFilter1D(0.75, 0.42, 1.0);
+  const filterYaw = new OneEuroFilter1D(0.80, 0.45, 1.0);
 
   const springX = new CriticallyDampedSpring1D(0);
   const springY = new CriticallyDampedSpring1D(0);
   const springDist = new CriticallyDampedSpring1D(1);
+  const springRoll = new CriticallyDampedSpring1D(0);
+  const springYaw = new CriticallyDampedSpring1D(0);
 
   const state = {
     enabled: localStorage.getItem('lobo.spatial3d') !== '0',
     faceTracking: localStorage.getItem('lobo.faceTrack3d') === '1',
     depthStrength: clamp(Number(localStorage.getItem('lobo.depthStrength') ?? 1.35) || 1.35, 0.5, 2.4),
-    status: 'off', // 'off' | 'starting' | 'calibrating' | 'locked-ipd' | 'locked-face' | 'low-light' | 'mouse' | 'denied' | 'unavailable'
+    status: 'off',
     calibrated: false,
     faceLocked: false,
-    // Calibration accumulators
     calibCount: 0,
     sumX: 0,
     sumY: 0,
     sumIpd: 0,
+    sumRoll: 0,
+    sumYaw: 0,
     neutralX: 0,
     neutralY: 0,
     neutralIpd: 0.24,
-    // Target pose fed by webcam or mouse
+    neutralRoll: 0,
+    neutralYaw: 0,
     targetHeadX: 0,
     targetHeadY: 0,
     targetDistNorm: 1,
+    targetRollDeg: 0,
+    targetYaw: 0,
     lastFaceMs: 0,
     lastSampleMs: 0,
     lastMouseMs: 0,
@@ -424,16 +456,20 @@
     state.sumX = 0;
     state.sumY = 0;
     state.sumIpd = 0;
+    state.sumRoll = 0;
+    state.sumYaw = 0;
     state.calibrated = false;
     filterX.reset(0);
     filterY.reset(0);
     filterDist.reset(1);
+    filterRoll.reset(0);
+    filterYaw.reset(0);
     if (state.faceTracking && webcam.running) {
       emitStatus('calibrating');
     }
   }
 
-  function onWebcamSample(rawUx, rawUy, rawIpd, mode) {
+  function onWebcamSample(rawUx, rawUy, rawIpd, rawRollDeg, rawYaw, mode) {
     const now = performance.now();
     const dt = state.lastSampleMs ? clamp((now - state.lastSampleMs) / 1000, 0.008, 0.15) : 0.033;
     state.lastSampleMs = now;
@@ -442,36 +478,43 @@
       state.sumX += rawUx;
       state.sumY += rawUy;
       state.sumIpd += rawIpd;
+      state.sumRoll += rawRollDeg;
+      state.sumYaw += rawYaw;
       state.calibCount++;
       state.neutralX = state.sumX / state.calibCount;
       state.neutralY = state.sumY / state.calibCount;
       state.neutralIpd = Math.max(0.05, state.sumIpd / state.calibCount);
+      state.neutralRoll = state.sumRoll / state.calibCount;
+      state.neutralYaw = state.sumYaw / state.calibCount;
       if (state.calibCount >= PARALLAX_TUNING.CALIBRATION_FRAMES) {
         state.calibrated = true;
       }
     } else {
-      // Gentle posture drift tracking only when head sits near neutral
       const dev = Math.abs(rawUx - state.neutralX) + Math.abs(rawUy - state.neutralY);
       if (dev < 0.09) {
         state.neutralX += (rawUx - state.neutralX) * PARALLAX_TUNING.IDLE_DRIFT_ALPHA;
         state.neutralY += (rawUy - state.neutralY) * PARALLAX_TUNING.IDLE_DRIFT_ALPHA;
-        state.neutralIpd += (rawIpd - state.neutralIpd) * (PARALLAX_TUNING.IDLE_DRIFT_ALPHA * 0.5);
+        state.neutralIpd += (rawIpd - state.neutralIpd) * (PARALLAX_TUNING.IDLE_DRIFT_ALPHA * 0.45);
+        state.neutralRoll += (rawRollDeg - state.neutralRoll) * PARALLAX_TUNING.IDLE_DRIFT_ALPHA;
+        state.neutralYaw += (rawYaw - state.neutralYaw) * PARALLAX_TUNING.IDLE_DRIFT_ALPHA;
       }
     }
 
-    // Calibrated head displacement: head LEFT => headX < 0, head UP => headY < 0
     const relHeadX = (rawUx - state.neutralX) * 2.55;
     const relHeadY = (rawUy - state.neutralY) * 2.55;
-    // Physical pinhole distance ratio from IPD / face width (leaning closer => larger IPD => smaller eyeDistanceNorm!)
-    const rawDistNorm = clamp(state.neutralIpd / Math.max(0.04, rawIpd), 0.58, 1.50);
+    const rawDistNorm = clamp(state.neutralIpd / Math.max(0.04, rawIpd), 0.52, 1.56);
 
     const fx = softClamp(filterX.filter(relHeadX, dt), PARALLAX_TUNING.SOFT_CLAMP_XY);
     const fy = softClamp(filterY.filter(relHeadY, dt), PARALLAX_TUNING.SOFT_CLAMP_XY);
     const zDelta = softClamp(1 - filterDist.filter(rawDistNorm, dt), PARALLAX_TUNING.SOFT_CLAMP_Z);
+    const fRoll = softClamp(filterRoll.filter(rawRollDeg - state.neutralRoll, dt), PARALLAX_TUNING.SOFT_CLAMP_ROLL_DEG);
+    const fYaw = softClamp(filterYaw.filter((rawYaw - state.neutralYaw) * 1.4, dt), PARALLAX_TUNING.SOFT_CLAMP_ANGLE);
 
     state.targetHeadX = fx;
     state.targetHeadY = fy;
-    state.targetDistNorm = clamp(1 - zDelta, 0.58, 1.48);
+    state.targetDistNorm = clamp(1 - zDelta, 0.52, 1.54);
+    state.targetRollDeg = fRoll;
+    state.targetYaw = fYaw;
     state.lastFaceMs = now;
     state.faceLocked = true;
     emitStatus(mode === 'native-ipd' ? 'locked-ipd' : 'locked-face');
@@ -502,6 +545,8 @@
     state.targetHeadX = softClamp(filterX.filter(rawHeadX, dt), 0.92);
     state.targetHeadY = softClamp(filterY.filter(rawHeadY, dt), 0.92);
     state.targetDistNorm = 1;
+    state.targetRollDeg = 0;
+    state.targetYaw = 0;
   }, { passive: true });
 
   document.addEventListener('mouseleave', () => {
@@ -509,6 +554,8 @@
       state.targetHeadX = 0;
       state.targetHeadY = 0;
       state.targetDistNorm = 1;
+      state.targetRollDeg = 0;
+      state.targetYaw = 0;
     }
   });
 
@@ -523,61 +570,65 @@
     s.setProperty('--bg-scale', '1');
     s.setProperty('--bg-rx', '0deg');
     s.setProperty('--bg-ry', '0deg');
+    s.setProperty('--bg-rz', '0deg');
     s.setProperty('--dbg-tx', '0px');
     s.setProperty('--dbg-ty', '0px');
     s.setProperty('--dbg-scale', '1.18');
     s.setProperty('--mid-rx', '0deg');
     s.setProperty('--mid-ry', '0deg');
+    s.setProperty('--mid-rz', '0deg');
     s.setProperty('--fg-tx', '0px');
     s.setProperty('--fg-ty', '0px');
     s.setProperty('--fg-scale', '1');
     s.setProperty('--fg-rx', '0deg');
     s.setProperty('--fg-ry', '0deg');
+    s.setProperty('--fg-rz', '0deg');
     s.setProperty('--fg-shx', '0px');
     s.setProperty('--fg-shy', '24px');
     s.setProperty('--wid-tx', '0px');
     s.setProperty('--wid-ty', '0px');
     s.setProperty('--wid-rx', '0deg');
     s.setProperty('--wid-ry', '0deg');
+    s.setProperty('--wid-rz', '0deg');
     s.setProperty('--wid-shx', '0px');
     s.setProperty('--wid-shy', '14px');
     s.setProperty('--sheen-x', '0px');
     s.setProperty('--sheen-y', '0px');
   }
 
-  function computeOffAxisLayer(layer, headX, headY, distNorm, strength, vw, vh) {
-    const zProx = clamp(1 - distNorm, -0.55, 0.65);
-    const eyeZ = (PARALLAX_TUNING.EYE_DISTANCE_NEUTRAL_PX / Math.max(0.65, strength)) * clamp(distNorm, 0.58, 1.50);
+  function computeOffAxisLayer(layer, headX, headY, distNorm, rollDeg, yawNorm, strength, vw, vh) {
+    const zProx = clamp(1 - distNorm, -0.62, 0.72);
+    const eyeZ = (PARALLAX_TUNING.EYE_DISTANCE_NEUTRAL_PX / Math.max(0.65, strength)) * clamp(distNorm, 0.52, 1.54);
     const zVal = layer.zPx * clamp(strength, 0.65, 1.75);
-    const denom = Math.max(140, eyeZ - zVal);
+    const denom = Math.max(135, eyeZ - zVal);
 
-    // True off-axis frustum projection:
-    // - Foreground (zVal > 0): head LEFT (headX < 0) => projRatio < 0 => tx > 0 (shifts RIGHT, fastest!)
-    // - Midground  (zVal == 0): neutral focal plane (0px translation, subtle tilt)
-    // - Background (zVal < 0): damped far-wall motion (slowest!) + strict overscan edge guard!
     const rawProj = -zVal / denom;
     const projRatio = zVal < 0 ? rawProj * PARALLAX_TUNING.BACKGROUND_PARALLAX_DAMPING : rawProj;
 
     let tx = projRatio * headX * PARALLAX_TUNING.MAX_HEAD_TRAVEL_PX;
     let ty = projRatio * headY * PARALLAX_TUNING.MAX_HEAD_TRAVEL_PX * 0.85;
 
+    // Palpable head-distance FOV magnification when leaning closer/farther
+    const zWeight = zVal > 0 ? clamp(zVal / denom, 0.10, 0.55) : 0;
     const relScale = zVal >= 0
-      ? clamp(1 + (zVal / denom) * zProx * 0.54, 0.92, 1.15)
-      : clamp(1 + zProx * 0.05, 0.98, 1.09);
+      ? clamp(1 + (0.14 + zWeight * 0.90) * zProx * PARALLAX_TUNING.Z_DISTANCE_ZOOM_GAIN, 0.88, 1.22)
+      : clamp(1 + zProx * 0.09, 0.96, 1.14);
     const scale = layer.baseScale * relScale;
 
-    // Mathematical overscan edge-clipping guard for background layers
     if (zVal < 0 && scale > 1.01) {
-      const maxSafeX = Math.max(8, vw * (scale - 1) * 0.40);
-      const maxSafeY = Math.max(8, vh * (scale - 1) * 0.40);
+      const maxSafeX = Math.max(8, vw * (scale - 1) * 0.38);
+      const maxSafeY = Math.max(8, vh * (scale - 1) * 0.38);
       tx = softClamp(tx, maxSafeX);
       ty = softClamp(ty, maxSafeY);
     }
 
-    const closeness = 1 / clamp(distNorm, 0.72, 1.35);
-    const ry = -headX * layer.maxTiltDeg * closeness;
+    const closeness = 1 / clamp(distNorm, 0.65, 1.40);
+    const effYaw = headX + yawNorm * PARALLAX_TUNING.YAW_TILT_BLEND;
+    const ry = -effYaw * layer.maxTiltDeg * closeness;
     const rx = headY * layer.maxTiltDeg * 0.85 * closeness;
-    return { tx, ty, scale, rx, ry };
+    const rollWeight = zVal > 60 ? 1.1 : zVal > 10 ? 1.0 : zVal >= 0 ? 0.42 : 0.22;
+    const rz = clamp(-rollDeg * PARALLAX_TUNING.ROLL_HORIZON_WEIGHT * rollWeight, -8.5, 8.5);
+    return { tx, ty, scale, rx, ry, rz };
   }
 
   function frameLoop(nowMs) {
@@ -592,15 +643,14 @@
     let tx = state.targetHeadX;
     let ty = state.targetHeadY;
     let tDist = state.targetDistNorm;
+    let tRoll = state.targetRollDeg;
+    let tYaw = state.targetYaw;
     let omega = PARALLAX_TUNING.SPRING_OMEGA;
 
     if (state.faceTracking) {
       const faceFresh = state.lastFaceMs > 0 && (nowMs - state.lastFaceMs) <= PARALLAX_TUNING.TRACKING_LOSS_TIMEOUT_MS;
       if (!faceFresh) {
-        // Low light or viewer stepped away: smoothly return UI to neutral (0, 0, 1.0)
-        tx = 0;
-        ty = 0;
-        tDist = 1;
+        tx = 0; ty = 0; tDist = 1; tRoll = 0; tYaw = 0;
         omega = PARALLAX_TUNING.LOST_RETURN_OMEGA;
         if (state.faceLocked) {
           state.faceLocked = false;
@@ -611,22 +661,23 @@
 
     const headX = springX.step(tx, dt, omega);
     const headY = springY.step(ty, dt, omega);
-    const distNorm = springDist.step(tDist, dt, omega * 0.78);
+    const distNorm = springDist.step(tDist, dt, omega * 0.82);
+    const rollDeg = springRoll.step(tRoll, dt, omega * 0.85);
+    const yawNorm = springYaw.step(tYaw, dt, omega * 0.90);
     const strength = state.depthStrength;
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
 
     const L = PARALLAX_TUNING.LAYERS;
-    const bg = computeOffAxisLayer(L.BACKGROUND, headX, headY, distNorm, strength, vw, vh);
-    const dbg = computeOffAxisLayer(L.DEEP_BACKGROUND, headX, headY, distNorm, strength, vw, vh);
-    const mid = computeOffAxisLayer(L.MIDGROUND, headX, headY, distNorm, strength, vw, vh);
-    const fg = computeOffAxisLayer(L.FOREGROUND_CARD, headX, headY, distNorm, strength, vw, vh);
-    const wid = computeOffAxisLayer(L.FOREGROUND_WID, headX, headY, distNorm, strength * 0.55, vw, vh);
+    const bg = computeOffAxisLayer(L.BACKGROUND, headX, headY, distNorm, rollDeg, yawNorm, strength, vw, vh);
+    const dbg = computeOffAxisLayer(L.DEEP_BACKGROUND, headX, headY, distNorm, rollDeg, yawNorm, strength, vw, vh);
+    const mid = computeOffAxisLayer(L.MIDGROUND, headX, headY, distNorm, rollDeg, yawNorm, strength, vw, vh);
+    const fg = computeOffAxisLayer(L.FOREGROUND_CARD, headX, headY, distNorm, rollDeg, yawNorm, strength, vw, vh);
+    const wid = computeOffAxisLayer(L.FOREGROUND_WID, headX, headY, distNorm, rollDeg, yawNorm, strength * 0.55, vw, vh);
 
-    const closeness = 1 / clamp(distNorm, 0.72, 1.35);
-    const perspPx = Math.round(920 * clamp(distNorm, 0.68, 1.40));
+    const closeness = 1 / clamp(distNorm, 0.65, 1.40);
+    const perspPx = Math.round(920 * Math.pow(clamp(distNorm, 0.60, 1.42), 1.22));
 
-    // Dynamic drop shadows shift OPPOSITE the floating element's parallax offset (+headX / +headY)
     const fgShX = headX * 26 * closeness * clamp(strength / 1.35, 0.5, 1.6);
     const fgShY = 26 + headY * 22 * closeness * clamp(strength / 1.35, 0.5, 1.6);
     const widShX = headX * 18 * closeness;
@@ -634,7 +685,6 @@
 
     const s = root.style;
     s.setProperty('--sp-persp', `${perspPx}px`);
-    // Camera-inverted legacy vars (+ when head moves LEFT)
     s.setProperty('--px', (-headX).toFixed(4));
     s.setProperty('--py', (-headY).toFixed(4));
 
@@ -643,6 +693,7 @@
     s.setProperty('--bg-scale', bg.scale.toFixed(4));
     s.setProperty('--bg-rx', `${bg.rx.toFixed(2)}deg`);
     s.setProperty('--bg-ry', `${bg.ry.toFixed(2)}deg`);
+    s.setProperty('--bg-rz', `${bg.rz.toFixed(2)}deg`);
 
     s.setProperty('--dbg-tx', `${dbg.tx.toFixed(2)}px`);
     s.setProperty('--dbg-ty', `${dbg.ty.toFixed(2)}px`);
@@ -650,12 +701,14 @@
 
     s.setProperty('--mid-rx', `${mid.rx.toFixed(2)}deg`);
     s.setProperty('--mid-ry', `${mid.ry.toFixed(2)}deg`);
+    s.setProperty('--mid-rz', `${mid.rz.toFixed(2)}deg`);
 
     s.setProperty('--fg-tx', `${fg.tx.toFixed(2)}px`);
     s.setProperty('--fg-ty', `${fg.ty.toFixed(2)}px`);
     s.setProperty('--fg-scale', fg.scale.toFixed(4));
     s.setProperty('--fg-rx', `${fg.rx.toFixed(2)}deg`);
     s.setProperty('--fg-ry', `${fg.ry.toFixed(2)}deg`);
+    s.setProperty('--fg-rz', `${fg.rz.toFixed(2)}deg`);
     s.setProperty('--fg-shx', `${fgShX.toFixed(1)}px`);
     s.setProperty('--fg-shy', `${fgShY.toFixed(1)}px`);
 
@@ -663,6 +716,7 @@
     s.setProperty('--wid-ty', `${clamp(wid.ty, -10, 10).toFixed(2)}px`);
     s.setProperty('--wid-rx', `${(wid.rx * 0.42).toFixed(2)}deg`);
     s.setProperty('--wid-ry', `${(wid.ry * 0.42).toFixed(2)}deg`);
+    s.setProperty('--wid-rz', `${(wid.rz * 0.35).toFixed(2)}deg`);
     s.setProperty('--wid-shx', `${widShX.toFixed(1)}px`);
     s.setProperty('--wid-shy', `${widShY.toFixed(1)}px`);
 
@@ -689,6 +743,8 @@
     springX.snap(0);
     springY.snap(0);
     springDist.snap(1);
+    springRoll.snap(0);
+    springYaw.snap(0);
     clearCssVars();
   }
 
@@ -746,6 +802,8 @@
         state.targetHeadX = 0;
         state.targetHeadY = 0;
         state.targetDistNorm = 1;
+        state.targetRollDeg = 0;
+        state.targetYaw = 0;
         emitStatus(state.enabled ? 'mouse' : 'off');
         return false;
       }
@@ -761,6 +819,8 @@
       state.targetHeadX = 0;
       state.targetHeadY = 0;
       state.targetDistNorm = 1;
+      state.targetRollDeg = 0;
+      state.targetYaw = 0;
     },
 
     init() {

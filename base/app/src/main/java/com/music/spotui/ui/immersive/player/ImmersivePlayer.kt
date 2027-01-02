@@ -821,18 +821,22 @@ fun ImmersivePlayer(
                                     val mult = if (heroMode) 0.45f else 1f
                                     val strength = (spatial.depthStrength * mult).coerceIn(0.35f, 2.4f)
                                     val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
-                                        spatial.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                                        spatial.eyeDistanceNorm.coerceIn(0.52f, 1.54f)
                                     val zVal = SpatialZLayer.FOREGROUND_CARD.zDp.value * strength.coerceIn(0.65f, 1.75f)
                                     val denom = (eyeZ - zVal).coerceAtLeast(135f)
                                     val projRatio = -zVal / denom
-                                    val closeness = (1f / spatial.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                                    val closeness = (1f / spatial.eyeDistanceNorm.coerceIn(0.65f, 1.40f))
+                                    val effYaw = spatial.headX + spatial.headYaw * ParallaxTuning.YAW_TILT_BLEND
+                                    val effPitch = spatial.headY + spatial.headPitch * ParallaxTuning.PITCH_TILT_BLEND
                                     // Head LEFT (headX < 0) => projRatio < 0 => positive translationX (shifts RIGHT!)
                                     translationX = (projRatio * spatial.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP * coverDepth).dp.toPx()
                                     translationY = (projRatio * spatial.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f * coverDepth).dp.toPx()
-                                    rotationY = -spatial.headX * SpatialZLayer.FOREGROUND_CARD.maxTiltDeg * closeness * coverDepth * mult
-                                    rotationX = spatial.headY * (SpatialZLayer.FOREGROUND_CARD.maxTiltDeg * 0.85f) * closeness * coverDepth * mult
-                                    cameraDistance = (11.0f * spatial.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
-                                    val zScale = (1f + (zVal / denom) * spatial.z * 0.56f * coverDepth).coerceIn(0.92f, 1.15f)
+                                    rotationY = -effYaw * SpatialZLayer.FOREGROUND_CARD.maxTiltDeg * closeness * coverDepth * mult
+                                    rotationX = effPitch * (SpatialZLayer.FOREGROUND_CARD.maxTiltDeg * 0.85f) * closeness * coverDepth * mult
+                                    rotationZ = (-spatial.headRollDeg * ParallaxTuning.ROLL_HORIZON_WEIGHT * coverDepth * mult).coerceIn(-8.5f, 8.5f)
+                                    cameraDistance = (11.0f * spatial.eyeDistanceNorm.coerceIn(0.64f, 1.42f)) * this.density
+                                    val zScale = (1f + (0.14f + (zVal / denom) * 0.90f) * spatial.z * ParallaxTuning.Z_DISTANCE_ZOOM_GAIN * coverDepth * mult)
+                                        .coerceIn(0.88f, 1.22f)
                                     scaleX = zScale
                                     scaleY = zScale
                                 }
@@ -1540,25 +1544,30 @@ private fun LandscapePlayer(
                                             var parallaxTx = 0f
                                             var parallaxTy = 0f
                                             var zScale = 1f
+                                            var rollZ = 0f
                                             if (landSpatial.active) {
                                                 val strength = (landSpatial.depthStrength * 0.88f).coerceIn(0.35f, 2.4f)
                                                 val eyeZ = (ParallaxTuning.EYE_DISTANCE_NEUTRAL_DP / strength.coerceAtLeast(0.65f)) *
-                                                    landSpatial.eyeDistanceNorm.coerceIn(0.58f, 1.50f)
+                                                    landSpatial.eyeDistanceNorm.coerceIn(0.52f, 1.54f)
                                                 val zVal = SpatialZLayer.FOREGROUND_CARD.zDp.value * strength.coerceIn(0.65f, 1.75f)
                                                 val denom = (eyeZ - zVal).coerceAtLeast(135f)
                                                 val projRatio = -zVal / denom
-                                                val closeness = (1f / landSpatial.eyeDistanceNorm.coerceIn(0.72f, 1.35f))
+                                                val closeness = (1f / landSpatial.eyeDistanceNorm.coerceIn(0.65f, 1.40f))
+                                                val effYaw = landSpatial.headX + landSpatial.headYaw * ParallaxTuning.YAW_TILT_BLEND
+                                                val effPitch = landSpatial.headY + landSpatial.headPitch * ParallaxTuning.PITCH_TILT_BLEND
                                                 parallaxTx = (projRatio * landSpatial.headX * ParallaxTuning.MAX_HEAD_TRAVEL_DP).dp.toPx()
                                                 parallaxTy = (projRatio * landSpatial.headY * ParallaxTuning.MAX_HEAD_TRAVEL_DP * 0.85f).dp.toPx()
-                                                zScale = (1f + (zVal / denom) * landSpatial.z * 0.50f).coerceIn(0.92f, 1.14f)
-                                                rotationY = -landSpatial.headX * 10.5f * closeness
-                                                rotationX = landSpatial.headY * 9.0f * closeness
-                                                cameraDistance = (11.5f * landSpatial.eyeDistanceNorm.coerceIn(0.75f, 1.35f)) * this.density
+                                                zScale = (1f + (0.14f + (zVal / denom) * 0.88f) * landSpatial.z * ParallaxTuning.Z_DISTANCE_ZOOM_GAIN)
+                                                    .coerceIn(0.88f, 1.20f)
+                                                rotationY = -effYaw * 10.5f * closeness
+                                                rotationX = effPitch * 9.0f * closeness
+                                                rollZ = (-landSpatial.headRollDeg * ParallaxTuning.ROLL_HORIZON_WEIGHT * 0.85f).coerceIn(-8f, 8f)
+                                                cameraDistance = (11.5f * landSpatial.eyeDistanceNorm.coerceIn(0.64f, 1.42f)) * this.density
                                             }
                                             val s = pauseScale.value * beat * (1f - 0.06f * dragFrac) * zScale
                                             translationX = dx + parallaxTx
                                             translationY = parallaxTy
-                                            rotationZ = (dx / span) * 4.5f
+                                            rotationZ = (dx / span) * 4.5f + rollZ
                                             scaleX = s
                                             scaleY = s
                                             alpha = (1f - 0.20f * dragFrac) * coverSwipe.enterAlpha.value

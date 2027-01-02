@@ -16,8 +16,9 @@ enum class KineticThemeMode(val label: String, val subtitle: String) {
     LIGHT("Studio Gallery", "Crisp #E6E6E8 silver studio canvas with ink type"),
 }
 
-/** Home browse spatial view: Ref 2 3D Corridor Tunnel or Ref 3 DISC™ 3D CD Archive. */
+/** Home browse spatial view: Fluid hybrid 3D Flow (default), Ref 2 3D Corridor Tunnel, or Ref 3 DISC™ 3D Archive. */
 enum class KineticHomeMode(val label: String) {
+    FLOW("Flow"),
     CORRIDOR("Corridor"),
     DISC("Disc"),
 }
@@ -42,7 +43,7 @@ enum class KineticLibraryMode(val label: String) {
 object KineticPref {
     private const val PREFS = "lobo_kinetic_3d"
     private const val KEY_THEME = "theme_mode"
-    private const val KEY_HOME_MODE = "home_mode"
+    private const val KEY_HOME_MODE = "home_mode_v2"
     private const val KEY_CAROUSEL = "carousel_mode"
     private const val KEY_LIBRARY_MODE = "library_mode"
     private const val KEY_LANDING = "landing_on_launch"
@@ -51,7 +52,7 @@ object KineticPref {
 
     var themeMode by mutableStateOf(KineticThemeMode.DARK)
         private set
-    var homeMode by mutableStateOf(KineticHomeMode.CORRIDOR)
+    var homeMode by mutableStateOf(KineticHomeMode.FLOW)
         private set
     var carouselMode by mutableStateOf(KineticCarouselMode.WAVE)
         private set
@@ -72,8 +73,8 @@ object KineticPref {
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         themeMode = runCatching { KineticThemeMode.valueOf(p.getString(KEY_THEME, null) ?: "DARK") }
             .getOrDefault(KineticThemeMode.DARK)
-        homeMode = runCatching { KineticHomeMode.valueOf(p.getString(KEY_HOME_MODE, null) ?: "CORRIDOR") }
-            .getOrDefault(KineticHomeMode.CORRIDOR)
+        homeMode = runCatching { KineticHomeMode.valueOf(p.getString(KEY_HOME_MODE, null) ?: "FLOW") }
+            .getOrDefault(KineticHomeMode.FLOW)
         carouselMode = runCatching { KineticCarouselMode.valueOf(p.getString(KEY_CAROUSEL, null) ?: "WAVE") }
             .getOrDefault(KineticCarouselMode.WAVE)
         libraryMode = runCatching { KineticLibraryMode.valueOf(p.getString(KEY_LIBRARY_MODE, null) ?: "RING") }
@@ -139,26 +140,30 @@ object KineticPref {
 
 /**
  * Cold-launch state controller for Ref 5 Viewfinder Landing Page.
- * Appears automatically once on launch (when [KineticPref.landingOnLaunch] is true),
- * and can be replayed via the Home header viewfinder icon.
+ * Starts hidden by default so it NEVER flashes or loops back to START when switching tabs,
+ * navigating back to Home, or rotating the screen; opens at most once per cold process boot
+ * (when [KineticPref.landingOnLaunch] is true), or when explicitly replayed from Settings.
  */
 object KineticLandingController {
-    var visible by mutableStateOf(true)
+    var visible by mutableStateOf(false)
         private set
-    private var dismissedOnce = false
+    @Volatile private var launchSynced = false
 
-    fun syncForLaunch(enabled: Boolean) {
-        if (!dismissedOnce) {
-            visible = enabled
+    fun syncForLaunch(enabled: Boolean, onHomeRoute: Boolean) {
+        if (launchSynced) return
+        launchSynced = true
+        if (enabled && onHomeRoute) {
+            visible = true
         }
     }
 
     fun dismiss() {
-        dismissedOnce = true
+        launchSynced = true
         visible = false
     }
 
     fun replay() {
+        launchSynced = true
         visible = true
     }
 }

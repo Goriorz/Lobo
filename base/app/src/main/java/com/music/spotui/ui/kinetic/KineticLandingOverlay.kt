@@ -1,5 +1,6 @@
 package com.music.spotui.ui.kinetic
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -115,7 +116,11 @@ fun KineticLandingOverlay(navController: NavController) {
 
     LaunchedEffect(Unit) {
         KineticPref.ensureLoaded(context)
-        KineticLandingController.syncForLaunch(KineticPref.landingOnLaunch)
+        val curRoute = navController.currentBackStackEntry?.destination?.route
+        KineticLandingController.syncForLaunch(
+            enabled = KineticPref.landingOnLaunch,
+            onHomeRoute = curRoute == null || curRoute == Routes.Home.route,
+        )
         vm.refreshIfStale()
     }
 
@@ -166,6 +171,8 @@ fun KineticLandingOverlay(navController: NavController) {
             flyThrough.snapTo(0f)
         }
     }
+
+    BackHandler(enabled = KineticLandingController.visible) { enterApp() }
 
     AnimatedVisibility(
         visible = KineticLandingController.visible,
@@ -294,14 +301,16 @@ fun KineticLandingOverlay(navController: NavController) {
                         .fillMaxWidth()
                         .graphicsLayer {
                             if (parallaxOn) {
-                                translationX = pose.x * 16.dp.toPx()
-                                translationY = pose.y * 13.dp.toPx()
-                                rotationY = pose.x * 10f
-                                rotationX = -pose.y * 8f
-                                val zs = 1f + pose.z * 0.07f
+                                val closeness = (1f / pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f))
+                                translationX = pose.x * 18.dp.toPx() * closeness
+                                translationY = pose.y * 14.dp.toPx() * closeness
+                                rotationY = -(pose.headX + pose.headYaw * 0.5f) * 11f * closeness
+                                rotationX = (pose.headY + pose.headPitch * 0.45f) * 9f * closeness
+                                rotationZ = (-pose.headRollDeg * 0.32f).coerceIn(-8f, 8f)
+                                val zs = (1f + pose.z * 0.16f).coerceIn(0.88f, 1.20f)
                                 scaleX = zs
                                 scaleY = zs
-                                cameraDistance = 11f * this.density
+                                cameraDistance = (11f * pose.eyeDistanceNorm.coerceIn(0.65f, 1.40f)) * this.density
                             }
                         },
                 ) {
