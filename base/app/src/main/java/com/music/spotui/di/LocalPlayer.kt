@@ -278,6 +278,21 @@ object LocalPlayer {
         }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             log("playWhenReady $playWhenReady (${PLAY_WHEN_READY_REASONS.getOrElse(reason - 1) { "reason $reason" }})")
+            // Ignore transient Android audio-focus bounce while Spotify is finishing its overlapping
+            // crossfade fade-out (never overrides an explicit user pause!).
+            if (!playWhenReady &&
+                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS &&
+                SongPlayer.isHandoffAudioFocusProtected() &&
+                !handoffPausedByUser
+            ) {
+                log("ignoring transient audio-focus loss during Spotify->Lossless handoff")
+                handler.post {
+                    if (exo === p && active.value && !handoffPausedByUser && !p.playWhenReady && p.playerError == null) {
+                        p.play()
+                    }
+                }
+                return
+            }
             // A song on repeat paused at its end (see LocalRepeat): it starts again at 0:00.
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && playAgain(p)) return
             // A pause (or a lost focus) during a fade stops the fading-out song too.
@@ -584,11 +599,32 @@ object LocalPlayer {
         handler.post { runCatching { standby.stop(); standby.release() } }
     }
 
+    /** Tracks explicit user pause during an active Spotify->Lossless handoff so focus-recovery never overrides it. */
+    @Volatile private var handoffPausedByUser = false
+
+    /**
+     * Called by [SongPlayer.finishOverlappingLocalHandoff] ONLY after Spotify's `pauseSlowly` has
+     * actually settled to paused: claims AudioFocus + noisy-audio handling cleanly and publishes
+     * so [AccountSync] starts from a clean paused Spotify state without ever echoing a fake pause.
+     */
+    fun claimHandoffAudioFocus(standby: ExoPlayer) {
+        handler.post {
+            if (exo !== standby || !active.value) return@post
+            standby.setAudioAttributes(audioAttributes, managesAudioFocus)
+            standby.setHandleAudioBecomingNoisy(true)
+            if (!handoffPausedByUser && !standby.playWhenReady && standby.playerError == null) {
+                log("re-asserting play after Spotify->Lossless handoff focus claim")
+                standby.play()
+            }
+            publish()
+        }
+    }
+
     /**
      * Promotes an already-buffered, phase-locked [standby] deck (from [prepareSynchronizedStandby])
-     * straight into the main player with a silky equal-power fade-in (`360 ms`).
+     * straight into the main player with a silky equal-power fade-in (`380 ms`).
      * When [delayFocusUntilFaded] is true, Spotify is simultaneously fading out via `pauseSlowly`,
-     * so audio focus is claimed cleanly right as the crossfade completes — ZERO cut, ZERO silence!
+     * and [claimHandoffAudioFocus] claims focus only once Spotify's pause actually settles — ZERO cut, ZERO spurious pause!
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun playFromStandby(
@@ -604,6 +640,7 @@ object LocalPlayer {
         delayFocusUntilFaded: Boolean = false,
     ) {
         if (list.isEmpty()) { releaseStandby(standby); return }
+        handoffPausedByUser = false
         MixedPlaylistQueue.clear()
         val shown = SongPlayer.nowPlaying.value.uri.substringAfterLast(':')
         val picked = list.getOrNull(index.coerceIn(0, list.lastIndex))?.let(::spotifyId).orEmpty()
@@ -672,14 +709,6 @@ object LocalPlayer {
             incoming = standby,
             fadingOut = null,
             durationMs = crossfadeMs,
-            onComplete = if (delayFocusUntilFaded) {
-                {
-                    if (exo === standby && active.value) {
-                        standby.setAudioAttributes(audioAttributes, managesAudioFocus)
-                        standby.setHandleAudioBecomingNoisy(true)
-                    }
-                }
-            } else null,
         )
         if (shuffle && !whole) setShuffle(true)
         prefetchNext(standby)
@@ -947,6 +976,8 @@ object LocalPlayer {
 
     /** Back to Spotify: stop and forget the local queue. */
     fun stop() {
+        SongPlayer.clearOverlappingLocalHandoff()
+        handoffPausedByUser = false
         if (!active.value) return
         CastPlayback.stop(back = false)
         endFade()
@@ -2059,6 +2090,7 @@ object LocalPlayer {
 
     /** A player stopped by an error (idle) is prepared again first: a play alone does nothing there. */
     fun resume() {
+        handoffPausedByUser = false
         if (CastPlayback.active) return CastPlayback.play()
         val p = exo ?: return
         if (p.playbackState == Player.STATE_IDLE && p.mediaItemCount > 0) { log("resume after an error: preparing again"); p.prepare() }
@@ -2066,7 +2098,10 @@ object LocalPlayer {
     }
     /** The sleep timer's fade: the player's volume (a crossfade owns it while it runs, the fade then goes on after it). */
     fun setGain(gain: Float) { if (outgoing == null && mix == null) exo?.volume = gain }
-    fun pause() { if (CastPlayback.active) CastPlayback.pause() else exo?.pause() }
+    fun pause() {
+        handoffPausedByUser = true
+        if (CastPlayback.active) CastPlayback.pause() else exo?.pause()
+    }
     private var lastNextAtMs = 0L
     fun next() {
         val now = android.os.SystemClock.elapsedRealtime()

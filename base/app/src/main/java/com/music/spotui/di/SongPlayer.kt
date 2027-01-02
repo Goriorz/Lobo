@@ -495,7 +495,9 @@ object SongPlayer {
         override fun play() { SongPlayer.play(by = "media session"); pushNotification(null, boundState?.likeState?.value ?: false) }
         override fun pause() { SongPlayer.pause(by = "media session"); pushNotification(null, boundState?.likeState?.value ?: false) }
         override fun ignoreSystemPause(): Boolean {
-            if (!LocalPlayer.active.value || !SongPlayer.isPlaying() || !AccountSync.holdsSpotifyPage) return false
+            if (!LocalPlayer.active.value) return false
+            if (isHandoffAudioFocusProtected()) return true
+            if (!SongPlayer.isPlaying() || !AccountSync.holdsSpotifyPage) return false
             return mirrorPauseGuard.echoes(SystemClock.elapsedRealtime())
         }
         override fun next() = SongPlayer.next(by = "media session")
@@ -1996,6 +1998,7 @@ object SongPlayer {
                                 ExtensionAudio.use(trackId, answer.stream)
                                 spotifyPlayed.remove(trackId)
                                 spotifyFallbackId = null; fallbackRest = null
+                                val fadeToken = beginOverlappingLocalHandoff()
                                 intendPaused(); playing = false
                                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
                                     LocalPlayer.playFromStandby(
@@ -2011,9 +2014,14 @@ object SongPlayer {
                                         delayFocusUntilFaded = true,
                                     )
                                 }
-                                // Simultaneously fade Spotify out smoothly over 340 ms & pause cleanly!
-                                runCatching { api.player.pauseSlowly(340L) }
-                                    .onFailure { runCatching { api.player.pause() } }
+                                // Simultaneously fade Spotify out smoothly over 340 ms & pause cleanly,
+                                // then wait for Spotify's paused state to settle BEFORE claiming focus & starting AccountSync.
+                                try {
+                                    runCatching { api.player.pauseSlowly(340L) }
+                                        .onFailure { runCatching { api.player.pause() } }
+                                } finally {
+                                    scope.launch { finishOverlappingLocalHandoff(fadeToken, readyDeck, uri) }
+                                }
                                 AppLog.d("audio: Spotify-first zero-gap 360 ms crossfade to Lossless after ${SystemClock.elapsedRealtime() - issuedAt} ms")
                                 return@withLock liveNow
                             }
@@ -2443,6 +2451,7 @@ object SongPlayer {
                             val stillSame = !LocalPlayer.active.value && trackIdOf(_nowPlaying.value.uri) == trackId && !routing && isPlaying()
                             if (stillSame && standby != null) {
                                 val exactPos = getCurrentPosition()
+                                val fadeToken = beginOverlappingLocalHandoff()
                                 intendPaused(); playing = false
                                 LocalPlayer.playFromStandby(
                                     standby = standby,
@@ -2457,8 +2466,12 @@ object SongPlayer {
                                     delayFocusUntilFaded = true,
                                 )
                                 scope.launch {
-                                    runCatching { api.player.pauseSlowly(340L) }
-                                        .onFailure { runCatching { api.player.pause() } }
+                                    try {
+                                        runCatching { api.player.pauseSlowly(340L) }
+                                            .onFailure { runCatching { api.player.pause() } }
+                                    } finally {
+                                        finishOverlappingLocalHandoff(fadeToken, standby, np.uri)
+                                    }
                                 }
                             } else {
                                 LocalPlayer.releaseStandby(standby)
@@ -4664,6 +4677,7 @@ object SongPlayer {
 
     /** A local file starts: Spotify pauses (wherever it plays). */
     fun pauseEngineForLocal() {
+        clearOverlappingLocalHandoff()
         YtmWebPlayback.stop()
         // A song the extensions were asked for has its answer, or other files play: older answers play nothing.
         invalidateHandoff()
@@ -4678,6 +4692,71 @@ object SongPlayer {
         // The local player keeps the output open itself; the engine's states, which
         // would close the silent stream, are ignored while it plays.
         SpeakerKeepAlive.set(false)
+    }
+
+    /**
+     * Arms all local-playback state guards BEFORE an overlapping Spotify -> Lossless crossfade
+     * without abruptly cutting Spotify (`pauseSlowly` fades Spotify out smoothly alongside `standby`).
+     * While [handoffFadeInFlight] is true:
+     * 1. [engineWhileLocal] ignores Spotify's fading-out states (never stops LocalPlayer!),
+     * 2. [onLocalState] holds off starting [AccountSync] until Spotify's pause settles (so
+     *    SpotifyListenSync never mistakes our own `pauseSlowly` for a remote pause!),
+     * 3. [Controls.ignoreSystemPause] drops any transient MediaSession focus-loss echo.
+     */
+    private val handoffFadeToken = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile internal var handoffFadeInFlight = false
+    @Volatile private var handoffIgnorePauseUntil = 0L
+
+    internal fun isHandoffAudioFocusProtected(): Boolean =
+        handoffFadeInFlight || SystemClock.elapsedRealtime() < handoffIgnorePauseUntil
+
+    internal fun beginOverlappingLocalHandoff(): Int {
+        val token = handoffFadeToken.incrementAndGet()
+        YtmWebPlayback.stop()
+        routeAsk.incrementAndGet(); routingState.value = null
+        localStartedAt = SystemClock.elapsedRealtime()
+        engineUriBeforeLocal = lastPageUri
+        engineRepaused = false
+        handoffFadeInFlight = true
+        handoffIgnorePauseUntil = SystemClock.elapsedRealtime() + 2_400L
+        playing = false
+        SpeakerKeepAlive.set(false)
+        return token
+    }
+
+    internal fun clearOverlappingLocalHandoff() {
+        handoffFadeToken.incrementAndGet()
+        handoffFadeInFlight = false
+    }
+
+    private suspend fun finishOverlappingLocalHandoff(
+        token: Int,
+        standby: androidx.media3.exoplayer.ExoPlayer,
+        trackUri: String,
+    ) {
+        try {
+            // Wait briefly for Spotify's `isPaused = true` state to land (zero audible delay because
+            // Lossless is already playing!) so AudioFocus & AccountSync start from a settled state.
+            val settled = kotlinx.coroutines.withTimeoutOrNull(900L) {
+                api.player.state.first { s -> s == null || s.isPaused || s.item?.uri != trackUri }
+            }
+            if (settled == null && handoffFadeToken.get() == token && LocalPlayer.active.value) {
+                // Safety net: if WebView dropped the pause command inside pauseSlowly, enforce pause once more.
+                runCatching { api.player.pause() }
+                kotlinx.coroutines.withTimeoutOrNull(600L) {
+                    api.player.state.first { s -> s == null || s.isPaused || s.item?.uri != trackUri }
+                }
+            }
+        } finally {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                if (handoffFadeToken.get() == token) {
+                    localStartedAt = SystemClock.elapsedRealtime()
+                    handoffIgnorePauseUntil = SystemClock.elapsedRealtime() + 800L
+                    handoffFadeInFlight = false
+                    LocalPlayer.claimHandoffAudioFocus(standby)
+                }
+            }
+        }
     }
 
     private var localStartedAt = 0L
@@ -4695,6 +4774,8 @@ object SongPlayer {
      * follows those commands instead (see [AccountSync]). True when the state is to be ignored.
      */
     private fun engineWhileLocal(s: PlayerState): Boolean {
+        // Ignore Spotify's fading-out & crossfade-pause states until our overlapping handoff settles.
+        if (handoffFadeInFlight) return true
         // The listen sync's page: its states are another device's commands for the local player
         // to follow, or the echo of the sync's own; never a takeover.
         // On the native engine, the page shows the engine's playback (the mirror's): the sync reads the engine's own.
@@ -4758,7 +4839,7 @@ object SongPlayer {
             pushNotification(song.copy(coverUri = cover), liked)
             if (songChanged) refreshCurrentLiked()
             com.music.spotui.extensions.Extensions.mirrorTick(isPlaying, uri)
-            AccountSync.onLocal(t, isPlaying, pos, dur)
+            if (!handoffFadeInFlight) AccountSync.onLocal(t, isPlaying, pos, dur)
             val source = if (t.uri.scheme == "file") com.music.spotui.data.local.ListenHistory.Source.DOWNLOAD
                 else com.music.spotui.data.local.ListenHistory.Source.LOCAL
             trackListen("local:${t.id}", song, source, isPlaying)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.16
+- **Android Fix — Eliminated Random Auto-Pause Right After Switching to Lossless Source:**
+  - Fixed a 3-way race during the overlapping **Spotify-first → Lossless** crossfade (`playFromStandby` + `pauseSlowly`):
+    1. Added `SongPlayer.beginOverlappingLocalHandoff()` so `localStartedAt`, `engineUriBeforeLocal`, and `handoffFadeInFlight` are armed before `LocalPlayer` activates — preventing `engineWhileLocal()` from mistaking Spotify's fading-out state for a takeover and stopping `LocalPlayer`.
+    2. Gated `AccountSync.onLocal()` (`SpotifyListenSync`) until Spotify's `pauseSlowly` actually settles to `isPaused = true` — preventing `SpotifyListenSync` from misinterpreting our own crossfade pause as `"paused on another device"` (`Follow.Pause` → `LocalPlayer.pause()`).
+    3. Replaced the blind 380 ms AudioFocus timer with `finishOverlappingLocalHandoff()` + `LocalPlayer.claimHandoffAudioFocus()` and transient focus-loss protection (while always honoring an explicit manual user pause!).
+
 ## 1.0.0-beta.15
 - **Android Off-Axis 3D Parallax Direction Fix (Camera2 Front-Camera Mirror + 4-Way Rotation):**
   - Fixed the inverted X & Y axis mapping on Android front cameras (`sensorOrientation = 270°` now maps `-sy to -sx` with live portrait/landscape `displayRotation` compensation) plus aligned Gravity Y tilt so moving your head **RIGHT** genuinely shifts foreground elements **LEFT** and lets you **peek behind the right edge** (and moving **LEFT** shifts foreground **RIGHT** to peek behind the left edge!).
